@@ -20,6 +20,12 @@ Somewhere is a game about recognising places. Keep the path from observing a sce
 
 See the [README](./README.md) for local setup, Google configuration and testing.
 
+## Review checkpoints
+
+- Request independent reviews at feature milestones and before merging a substantial batch into `main`. Group related commits into a single review.
+- Cover gameplay and accessibility, privacy and security, maintainability and scale. Consider the boundary between local play and a future public site. Keep public deployment separate.
+- Resolve findings or explicitly discuss the remaining risk with the user. Recheck significant fixes and run the relevant regression tests.
+
 ## Issues and merges
 
 - Include a separate `Closes #number` for each resolved issue in the PR description or commit reaching `main`. Use `Refs #number` for partial work and explain what remains.

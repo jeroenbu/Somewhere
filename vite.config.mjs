@@ -1,9 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { openQuota } from "./server/quota.mjs";
 
-export default ({ command, mode }) => ({
+export default ({ command, mode, isPreview }) => ({
   // Only the regular dev server should load local keys.
-  ...(command === "serve" && mode !== "demo"
+  ...(command === "serve" && mode === "development" && !isPreview
     ? {}
     : { envDir: false, envPrefix: [] }),
   // Cache the shared world catalogue independently of application changes.
@@ -12,6 +12,7 @@ export default ({ command, mode }) => ({
       output: { codeSplitting: { groups: [{ name: "world-data", test: /world\.json$/ }] } },
     },
   },
+  preview: { host: "127.0.0.1", cors: false },
   server: {
     host: "127.0.0.1",
     port: 5173,
@@ -23,7 +24,7 @@ export default ({ command, mode }) => ({
       deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.somewhere/**"],
     },
   },
-  plugins: [
+  plugins: command !== "serve" || mode !== "development" || isPreview ? [] : [
     {
       name: "somewhere-quota",
       configureServer(server) {

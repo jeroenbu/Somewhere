@@ -1,3 +1,4 @@
+import config from "../../vite.config.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -26,5 +27,18 @@ test("Production output excludes the Maps key even when supplied in the process 
   for (const file of files) {
     const content = file.type === "chunk" ? file.code : file.source;
     assert.ok(!Buffer.from(content).includes(marker), file.fileName);
+  }
+});
+
+test("Only local development enables Maps environment loading and the quota middleware", () => {
+  for (const mode of ["development", "demo", "production", "staging"]) {
+    for (const command of ["build", "serve"]) {
+      for (const isPreview of [true, false]) {
+        const options = config({ mode, command, isPreview });
+        const local = mode === "development" && command === "serve" && !isPreview;
+        assert.equal(options.envDir !== false, local);
+        assert.equal(options.plugins.some(plugin => plugin.name === "somewhere-quota"), local);
+      }
+    }
   }
 });
