@@ -30,6 +30,18 @@ export function updateLists(latest: ReturnType<typeof readLists>, original?: Lis
   return rows;
 }
 
+// Parent regions carry one catalogue name. Translate those with common exonyms:
+// catalogue or local name, then Dutch, English, German and French.
+export const parentNames: Record<string, string[]> = {
+  Toscana: ["Toscana", "Toscane", "Tuscany", "Toskana", "Toscane"],
+  Bretagne: ["Bretagne", "Bretagne", "Brittany", "Bretagne", "Bretagne"],
+  Flemish: ["Flemish", "Vlaanderen", "Flanders", "Flandern", "Flandre"],
+  "Capital Region": ["Capital Region", "Brussels Hoofdstedelijk Gewest", "Brussels-Capital Region", "Region Brüssel-Hauptstadt", "Région de Bruxelles-Capitale"],
+  Sicily: ["Sicilia", "Sicilië", "Sicily", "Sizilien", "Sicile"],
+  Apulia: ["Puglia", "Apulië", "Apulia", "Apulien", "Pouilles"],
+  Walloon: ["Walloon", "Wallonië", "Wallonia", "Wallonien", "Wallonie"],
+};
+
 const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 

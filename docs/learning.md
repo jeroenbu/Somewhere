@@ -30,7 +30,7 @@ Nothing here says why a round went wrong. The text says what happened ("2× pin 
 
 ## Finding the country of a coordinate
 
-The learning tabs and personal practice load the 1:50 million world-atlas dataset on demand. The production app can cache this versioned static file for repeat visits. If it is unavailable, the 1:110 million practice map still works. Only the fallback needs an approximate bounding box for Singapore.
+The learning tabs and My toughest countries load the 1:50 million world-atlas dataset on demand. The production app can cache this versioned static file for repeat visits. If it is unavailable, the 1:110 million practice map still works. Only the fallback needs an approximate bounding box for Singapore.
 
 [countries.ts](../src/learning/countries.ts) filters by bounding box and then checks country polygons. Numeric ISO codes are translated by `isoByNumeric`. Features without a code are skipped. When no polygon matches, the nearest catalogue place within 25 km can still identify a coastal pin.
 

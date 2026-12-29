@@ -72,9 +72,6 @@ select {
   font-weight: 600;
   min-width: 80px;
 }
-#region {
-  min-width: 166px;
-}
 .action {
   background: #124a46;
   color: white;
@@ -109,6 +106,9 @@ summary {
   position: fixed;
   inset: 88px 0 0;
 }
+/* The coast behind the page would peek out above Street View. In the practice
+   round that illustration is the scene itself, so it stays visible there. */
+body:has(#game:not([hidden])):not(:has(#map svg.atlas)) > header { background: var(--paper, #f9f1df); }
 #street {
   height: 100%;
   /* Keep Street View layers below the map panel. */
@@ -175,9 +175,6 @@ input {
   p {
     margin: 12px 0 20px;
   }
-  #region {
-    min-width: 120px;
-  }
   #map {
     height: 26vh;
   }
@@ -189,7 +186,10 @@ input {
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
+  margin: 0 auto 0 18px;
 }
+/* Language and theme keep their place on every page. */
+.display-controls { margin-left: auto; }
 #menu {
   width: min(520px, 48vw);
   margin-left: 9vw;
@@ -242,8 +242,28 @@ input {
 #menu .action:hover {
   background: #08655b;
 }
+/* One field per row, with its name beside the choice where there is room. */
 #settings {
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (min-width: 761px) {
+  #settings > label, #settings > .formats label {
+    grid-template-columns: minmax(0, 37fr) minmax(0, 63fr);
+    align-items: center;
+    padding-block: 8px;
+    font-size: 15px;
+  }
+  #settings label > .choice-help { grid-column: 1 / -1; }
+  #settings > label > select, #region { font-size: 16px; }
+}
+@media (min-width: 761px) and (max-height: 900px) {
+  #start { padding-top: 4vh; }
+}
+/* The form is longer than a phone screen: keep the start button within reach. */
+@media (max-width: 760px) {
+  .start-actions { position: sticky; bottom: 12px; z-index: 1; }
+  .start-actions .action { width: 100%; box-shadow: 0 4px 24px #06242740; }
 }
 #settings label { min-width: 0; max-width: 100%; }
 #movement { max-width: 100%; min-width: 0; }
@@ -266,18 +286,22 @@ input {
   margin: 6px 0;
   max-width: none;
 }
-#note {
-  width: 100%;
-  border: none;
-  font-size: 16px;
-}
 #guess {
   position: sticky;
   bottom: 0;
 }
 #status {
   text-align: center;
+  font-size: 20px;
+  font-weight: 600;
 }
+.score { display: flex; align-items: baseline; gap: 6px 28px; }
+.score:empty { display: none; }
+.score > span { display: inline-flex; align-items: baseline; gap: 10px; font-size: 17px; font-weight: 400; }
+.score b { font: normal 40px/1 Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
+#start .score { margin: 0 0 28px; }
+#start .score > span { font-size: 20px; }
+#start .score b { font-size: 72px; }
 @media (max-width: 900px) {
   #menu {
     margin: 0 auto;
@@ -316,9 +340,14 @@ input {
     gap: 4px;
   }
   #status {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.2;
   }
+  #status.score { justify-content: center; }
+  #status.score > span { font-size: 14px; gap: 6px; }
+  #status.score b { font-size: 20px; }
+  #start .score { margin-bottom: 20px; }
+  #start .score b { font-size: 56px; }
 }
 @media (min-width: 901px) {
   body:has(:where(#menu, #start):not([hidden])) {
@@ -351,17 +380,23 @@ input {
 }
 
 @media (max-width: 760px) {
-  header:has(#back:not([hidden])) {
+  /* The same grid on every page, so language and theme never move. */
+  header {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: auto 1fr auto;
     grid-template-rows: 40px auto;
+    align-content: start;
+    padding-top: 6px;
     gap: 0 8px;
   }
-  header:has(#back:not([hidden])) #status {
+  #home { grid-area: 1 / 1; }
+  #back { grid-area: 1 / 2; justify-self: start; margin: 0; }
+  .display-controls { grid-area: 1 / 3; margin: 0; }
+  #status {
     grid-area: 2 / 1 / 3 / -1;
     align-self: start;
   }
-  header:has(#back:not([hidden])) #language {
+  #language {
     width: 62px;
     padding: 5px;
     font-size: 14px;
@@ -370,13 +405,20 @@ input {
 }
 
 .start-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
-.start-actions a { color: var(--ink, #153e3d); background: var(--paper, #fffcf2); border-radius: 22px; padding: 10px 16px; text-underline-offset: .25em; }
 
 #expand-map { display: block; margin: 0 0 6px auto; font-size: 13px; padding: 3px 8px; text-decoration: underline; }
 #panel.expanded { width: 94vw; }
 #panel.expanded #map { height: min(58dvh, calc(100dvh - 320px)); min-height: 120px; }
 #panel #guess { position: sticky; bottom: 0; z-index: 1; }
-:focus-visible { outline: 3px solid #087ab1; outline-offset: 3px; }
+:root { --focus: #c4482a; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A field inside a card marks the card instead of drawing a box within it. */
+label :is(select, input, textarea):focus-visible { outline: none; }
+label:has(:is(select, input, textarea):focus-visible) { box-shadow: 0 0 0 2px var(--focus); }
+/* High contrast themes drop shadows. */
+@media (forced-colors: active) {
+  label :is(select, input, textarea):focus-visible { outline: 2px solid Highlight; }
+}
 #country { width: 100%; min-width: 0; }
 #panel label:has(#country) { margin-top: 8px; text-align: left; }
 #map svg.atlas g circle { stroke-width: 2; }
@@ -408,12 +450,13 @@ input {
 #settings label:has(> .choice-help) { min-width: min(185px, 100%); }
 #settings label:has(> .choice-help) select { min-width: 0; max-width: 100%; }
 @media (min-width: 960px) and (hover: hover) {
+  /* The explanation sits beside the form. choice-help.ts sets its top to the field's. */
+  #settings { position: relative; }
   #start .choice-help {
     display: none;
-    position: fixed;
-    left: calc(13vw + min(510px, 47vw));
-    top: 50%;
-    transform: translateY(-50%);
+    position: absolute;
+    left: calc(100% + 24px);
+    top: 0;
     width: min(31vw, 350px);
     margin: 0;
     padding: 18px 22px;
@@ -439,3 +482,5 @@ input {
 #panel:not(:has(#hints > button:enabled:not(.return-start))) #shortcuts span:nth-child(2),
 #panel:not(:has(.return-start:not([hidden]))) #shortcuts span:nth-child(3),
 #panel:has(#guess:disabled) #shortcuts span:last-child { display: none; }
+#quota-remaining { display: block; margin: 0 0 6px; font-size: 13px; text-align: center; }
+#quota-remaining:empty { display: none; }

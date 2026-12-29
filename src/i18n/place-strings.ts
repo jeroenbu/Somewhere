@@ -12,14 +12,6 @@ export const placeStrings: Record<string, [string, string, string]> = {
   "Vuurtoren van Texel": ["Texel lighthouse", "Leuchtturm von Texel", "Phare de Texel"],
   "{distance} ernaast": ["{distance} away", "{distance} daneben", "Écart de {distance}"],
   "Totaal {distance}": ["Total {distance}", "Insgesamt {distance}", "Total de {distance}"],
-  "{label} goed! {correct}": ["{label} correct! {correct}", "{label} richtig! {correct}", "{label} : bravo ! {correct}"],
-  "{label}: {correct} (jij koos {choice})": [
-    "{label}: {correct} (you chose {choice})",
-    "{label}: {correct} (dein Tipp: {choice})",
-    "{label} : {correct} (ton choix : {choice})",
-  ],
-  "Binnen je cirkel van {size}": ["Within your {size} radius", "Innerhalb deines Umkreises von {size}", "Dans ton rayon de {size}"],
-  "Buiten je cirkel van {size}": ["Outside your {size} radius", "Außerhalb deines Umkreises von {size}", "Hors de ton rayon de {size}"],
   "Terug naar start": ["Back to start", "Zurück zum Start", "Retour à l’accueil"],
   "Volgende ronde": ["Next round", "Nächste Runde", "Manche suivante"],
   "Dit onderdeel kon niet laden. Ga terug naar het menu en probeer opnieuw.": [

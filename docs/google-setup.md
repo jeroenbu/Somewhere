@@ -41,7 +41,7 @@ pwsh -NoProfile -File ./scripts/setup-google.ps1 -ProjectId somewhere-demo -Appl
 
 Git ignores `.env.local`. Keep the key out of chat, logs and commits. The browser receives the key during use, so keep the development server local and leave the restrictions in place.
 
-The [Street View Service](https://developers.google.com/maps/documentation/javascript/reference/street-view-service) searches by location or panorama ID. Somewhere requests the intersection of Google's official and outdoor collections. It skips isolated panoramas without a link to another panorama. For regional maps and themed journeys, it requests the nearest panorama and checks the search radius. These filters cannot detect a misclassified indoor image. The service has no newest-first filter.
+The [Street View Service](https://developers.google.com/maps/documentation/javascript/reference/street-view-service) searches by location or panorama ID. Somewhere requests the intersection of Google's official and outdoor collections. It skips isolated panoramas without a link to another panorama. For regional maps and themes, it requests the nearest panorama and checks the search radius. These filters cannot detect a misclassified indoor image. The service has no newest-first filter.
 
 ## Daily limit
 

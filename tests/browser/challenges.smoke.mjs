@@ -33,6 +33,12 @@ try {
     await page.goto(url + "?lang=nl#uitdaging");
     const box = page.locator(".challenge-maker");
     const search = box.locator('[type="search"]');
+    // Areas sharing a name read differently: centre, and roads by distance and direction.
+    await search.fill("amster");
+    const amsterdam = await box.locator(".challenge-matches button").allInnerTexts();
+    assert.equal(new Set(amsterdam).size, amsterdam.length, "Every match reads differently");
+    assert.ok(amsterdam.includes("+ Amsterdam · stadscentrum · Nederland"), amsterdam.join("\n"));
+    assert.ok(amsterdam.includes("+ Amsterdam · weg buiten de stad, 19 km ten noorden · Nederland"));
     for (const city of ["Graz", "Vienna", "Bregenz", "Linz", "Salzburg"]) {
       await search.fill(city);
       await box.locator(".challenge-matches button").first().click();

@@ -24,9 +24,54 @@
 .hints details { margin: 0; padding: 6px 8px; background: #f0ede3; }
 .hints details[open] { max-height: 23svh; overflow-y: auto; text-align: left; }
 .hints details p { margin: 8px 0; max-width: 62ch; }
-.hints .jump { color: #153e3d; }
-[data-theme=dark] .hints .jump { color: var(--ink); }
-.hints .jump [aria-disabled] { opacity: .65; cursor: wait; }
-
-.hints .jump[open] { max-width: 100%; }
-.hints .jump button { margin: 3px; font-variant-numeric: tabular-nums; }
+/* Jump ahead floats over the panorama, in the direction the player looks. */
+#street { position: relative; }
+.jump {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.jump button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border: 1px solid #ffffff59;
+  border-radius: 999px;
+  background: #0b2a2a59;
+  color: #fff;
+  font: 600 16px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #0008;
+  backdrop-filter: blur(3px);
+  cursor: pointer;
+  transition: background-color .15s;
+}
+.jump button span:first-child { font-size: 20px; line-height: 1; }
+.jump button:hover, .jump button:focus-visible { background: #0b2a2ab8; }
+.jump button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.jump[hidden] { display: none; }
+.jump [aria-disabled] { opacity: .7; cursor: wait; }
+/* On a low screen the map panel takes the middle, so keep a strip free beside it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .jump { left: auto; right: 14px; transform: none; }
+  #panel:not(.expanded, .folded) { width: min(540px, calc(94vw - 175px)); }
+  #quota-remaining { display: none; }
+}
+.jump p:empty { display: none; }
+.jump p {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #0b2a2acc;
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+}

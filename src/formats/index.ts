@@ -1,12 +1,12 @@
 import { countdown } from "../countdown.ts";
 import { explainChoice } from "../choice-help.ts";
-import { worldAreas, type Place } from "../game/locations.ts";
+import { continents, worldAreas, type Place } from "../game/locations.ts";
 import type { Point } from "../game/game.ts";
 import { areaName } from "../game/world.ts";
 import { locale, localize, t, translatedText } from "../i18n/i18n.ts";
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
-import { attempts, continents, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
+import { attempts, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
 import "./style.css";
 
 const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
@@ -135,7 +135,6 @@ export function createFormats() {
     results.classList.remove("time-up");
     localize(results, () => results.replaceChildren());
     function start() {
-      settings.open = false;
       panel.replaceChildren(status, zoom);
       round = new FormatRound(mode.value as Mode, actual, mode.value === "zoom"
         ? zoomQuestions(target, countries) : []);
@@ -172,6 +171,8 @@ export function createFormats() {
       start();
     };
     settings.append(apply);
+    // Optional extra above the practice map, so it starts collapsed there.
+    settings.open = false;
     panel.prepend(settings);
   }
 
@@ -244,6 +245,8 @@ export function createFormats() {
 
   function setup(root: HTMLElement) {
     root.append(settings);
+    // Ordinary fields on the start form: always open, without a summary to fold them.
+    settings.open = true;
     const answer = document.getElementById("answer")!;
     answer.before(panel);
     answer.after(results);

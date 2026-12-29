@@ -29,7 +29,7 @@ try {
     assert.ok(await guide.isVisible());
     assert.equal(await page.locator(".menu-guide:visible").count(), 1);
     const box = await guide.boundingBox();
-    const nav = await page.locator("#menu nav").boundingBox();
+    const nav = await page.locator("#menu nav:not(.menu-tools)").boundingBox();
     assert.ok(box.x > nav.x + nav.width && box.x + box.width <= 1366);
     const title = await link.evaluate(a => a.firstChild.textContent.trim().replace(" →", ""));
     assert.equal(await guide.locator("h2").innerText(), title);

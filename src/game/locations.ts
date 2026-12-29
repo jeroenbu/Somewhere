@@ -99,7 +99,6 @@ function themedCities(...cities: string[]) {
 
 export const pools: Record<string, Place[]> = {
   Wereld: worldAreas,
-  Europa: [...eu, nl[0]],
   "Vulkaanstreken": themedCities("IT:Catania", "JP:Kagoshima", "NZ:Rotorua", "PE:Arequipa", "IT:Naples", "NZ:Auckland"),
   "Wijnstreken": themedCities("FR:Bordeaux", "PT:Porto", "AR:Mendoza", "FR:Reims", "AU:Adelaide", "IT:Florence", "ZA:Cape Town"),
   "Wereldhavens": journey("Rotterdam", "Sydney", "Singapore", "Kaapstad", "San Francisco", "Den Helder", "New York"),
@@ -154,7 +153,12 @@ export async function loadNetherlands() {
   return national;
 }
 
-export const mapNames = ["Wereld", "Europa", "Nederland", "Mijn gebieden", ...Object.keys(pools).slice(2), "Gericht oefenen", "Herken de plek"];
+export const themes = Object.keys(pools).slice(1);
+export const weakest = "Mijn lastigste landen";
+export const continents = {
+  Europe: "Europa", Asia: "Azië", Africa: "Afrika", Oceania: "Oceanië",
+  NorthAmerica: "Noord-Amerika", SouthAmerica: "Zuid-Amerika",
+};
 
 export type Locality = Point & {
   id: string; name: string; municipality: string; province: string;
@@ -203,10 +207,13 @@ export type Catalogue = {
   neighbourhoods: ListArea[]; localities: Locality[]; regions: Region[]; worldAreas: WorldArea[];
 };
 
+const areaIndex = () =>
+  readShapes<Pick<Catalogue, "localities" | "regions">>(new URL("../../data/area-index.bin", import.meta.url));
+export const regionIndex = async () => (await areaIndex()).regions;
+
 export async function listCatalogue(): Promise<Catalogue> {
   const [response, index] = await Promise.all([
-    fetch(new URL("../../data/netherlands.json", import.meta.url)),
-    readShapes<Pick<Catalogue, "localities" | "regions">>(new URL("../../data/area-index.bin", import.meta.url)),
+    fetch(new URL("../../data/netherlands.json", import.meta.url)), areaIndex(),
   ]);
   if (!response.ok) throw Error("Dutch catalogue unavailable");
   return { neighbourhoods: dutchAreas(await response.json(), {}), worldAreas,

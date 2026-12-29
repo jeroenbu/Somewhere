@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ConflictError, defaults, exportData, previewImport, recoverImport, RecoverySpaceError, RollbackError } from "../../src/settings/storage.ts";
-import { atlasPrefix, journalKey, quizKey, recordKey, recoveryKey, settingsKey, startsKey, worldKey } from "../../src/settings/keys.ts";
+import { atlasPrefix, journalKey, quizKey, favouritesKey, recordKey, recoveryKey, settingsKey, startsKey, worldKey } from "../../src/settings/keys.ts";
 import { languageKey } from "../../src/i18n/i18n.ts";
 import { listStorage } from "../../src/lists.ts";
 import { curatedKey } from "../../src/game/version.ts";
@@ -22,6 +22,7 @@ const data = {
   [listStorage]: [{ id: "one", name: "One", keys: ["C:NL"] }],
   [journalKey]: { one: { title: "Test", text: "Dunes", revisit: true, updated: 1 } },
   [quizKey]: { NL: { asked: 3, correct: 2 } },
+  [favouritesKey]: ["C:NL", "K:Europe"],
 };
 const backup = (values, version = 1) => JSON.stringify({ format: "somewhere", version, data: values });
 
@@ -34,6 +35,7 @@ test("preview is read-only and replacement round trips only known personal data"
   assert.equal(preview.after.lists, 1);
   assert.equal(preview.after.journal, 1);
   assert.equal(preview.after.quiz, 1);
+  assert.equal(preview.after.favourites, 2);
   assert.equal(preview.after.settings.largeMap, true);
   preview.apply();
   assert.equal(local.has(atlasPrefix + "old"), false);
@@ -57,7 +59,7 @@ test("reject malformed or unsupported files without writes", () => {
   const local = new Store([[recordKey, "9"]]);
   for (const raw of ["{", "[]", "null", backup(data, 2), backup({ unknown: 1 }), backup({ [worldKey]: ["0"] }),
     backup({ [journalKey]: { one: { text: [] } } }), backup({ [quizKey]: { NL: { asked: 1, correct: 2 } } }),
-    backup({ [quizKey]: { NL: { asked: 0, correct: 0 } } }), backup({ [recordKey]: -1 }), backup({ [languageKey]: "other" }), backup({ [listStorage]: [{ id: "draft" }] }),
+    backup({ [quizKey]: { NL: { asked: 0, correct: 0 } } }), backup({ [recordKey]: -1 }), backup({ [favouritesKey]: ["C:NL", "C:NL"] }), backup({ [favouritesKey]: [1] }), backup({ [languageKey]: "other" }), backup({ [listStorage]: [{ id: "draft" }] }),
     backup({ [settingsKey]: { ...defaults, rounds: 2 } }), backup({ [settingsKey]: { ...defaults, theme: "bad" } }),
     backup({ [atlasPrefix + "one"]: { ...visit, hints: "1" } }), backup({ [startsKey]: [{ lat: 91, lng: 1 }] }),
     JSON.stringify([{ ...visit, world: { country: "NL" } }]), JSON.stringify([{ ...visit, note: {} }])]) {

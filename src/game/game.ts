@@ -10,11 +10,8 @@ export function distance(a: Point, b: Point) {
     Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * hav(a.lng - b.lng);
   return 2 * earthRadius * Math.asin(Math.sqrt(Math.min(1, h)));
 }
-export const jumps = [
-  { metres: 100, cost: 2 },
-  { metres: 500, cost: 4 },
-  { metres: 1000, cost: 6 },
-] as const;
+// One jump replaces fifty-odd steps for a fixed, lower charge.
+export const jump = { metres: 500, cost: 10 } as const;
 
 // Follow a great-circle bearing from the current panorama, not the round start.
 export function ahead(origin: Point, heading: number, metres: number): Point {
@@ -248,6 +245,59 @@ export function nearbyCity(area: WorldArea, pool: WorldArea[]) {
   if (nearest) return { city: nearest.title, radius: Math.ceil((km + 4) / 50) * 50 };
 }
 
+export const compassPoints = ["noorden", "noordoosten", "oosten", "zuidoosten", "zuiden", "zuidwesten", "westen", "noordwesten"] as const;
+export type CompassPoint = typeof compassPoints[number];
+
+// The initial great-circle bearing from one point to another, as one of eight compass points.
+export function compass(from: Point, to: Point): CompassPoint {
+  const rad = Math.PI / 180;
+  const y = Math.sin((to.lng - from.lng) * rad) * Math.cos(to.lat * rad);
+  const x = Math.cos(from.lat * rad) * Math.sin(to.lat * rad)
+    - Math.sin(from.lat * rad) * Math.cos(to.lat * rad) * Math.cos((to.lng - from.lng) * rad);
+  const bearing = (Math.atan2(y, x) / rad + 360) % 360;
+  return compassPoints[Math.round(bearing / 45) % 8];
+}
+
+export type AreaDetail = { kind: WorldArea["kind"]; direction?: CompassPoint; km?: number; variant?: number };
+
+// Several World areas can share a place name in one country: the centre, the
+// outskirts and roads leading out of town. Name the kind, and when that still
+// repeats, the distance and direction from the town itself (or from the middle
+// of the group).
+export function areaDetails(pool: WorldArea[]) {
+  const groups = new Map<string, WorldArea[]>();
+  for (const area of pool) {
+    const key = area.country + "\u0000" + area.title;
+    groups.set(key, [...groups.get(key) ?? [], area]);
+  }
+  const details = new Map<WorldArea, AreaDetail>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const town = group.find(area => area.kind === "city" || area.kind === "town");
+    const centre = town ?? {
+      lat: group.reduce((sum, area) => sum + area.lat, 0) / group.length,
+      lng: group.reduce((sum, area) => sum + area.lng, 0) / group.length,
+    };
+    for (const area of group) {
+      const repeated = group.filter(other => other.kind === area.kind).length > 1;
+      details.set(area, repeated && area !== town
+        ? { kind: area.kind, direction: compass(centre, area), km: Math.max(1, Math.round(distance(centre, area))) }
+        : { kind: area.kind });
+    }
+    // Number the rare areas that still read the same.
+    const alike = new Map<string, WorldArea[]>();
+    for (const area of group) {
+      const { kind, direction, km } = details.get(area)!;
+      const key = [kind, direction, km].join();
+      alike.set(key, [...alike.get(key) ?? [], area]);
+    }
+    for (const same of alike.values()) {
+      if (same.length > 1) same.forEach((area, i) => { details.get(area)!.variant = i + 1; });
+    }
+  }
+  return details;
+}
+
 // A 250 km miss earns half the maximum. Keep assistance separate from accuracy.
 export function points(km: number, steps = 0, jumpCost = 0) {
   return Math.max(0, Math.round(1000 / (1 + km / 250)) - steps - jumpCost);
@@ -395,17 +445,25 @@ export function listCandidates(pool: ListArea[], recent: string[], random = Math
 
 export function listBounds(areas: ListArea[]) {
   let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+  // Also measure around the date line, where Alaska continues past 180 degrees.
+  const turn = 360e5;
+  let shiftedWest = Infinity, shiftedEast = -Infinity;
   const shapes = new Set(areas.map(p => p.constraint ?? p.boundary));
   for (const shape of shapes) {
     for (const ring of shape) {
       for (let i = 0; i < ring.length; i += 2) {
         west = Math.min(west, ring[i]);
         east = Math.max(east, ring[i]);
+        const shifted = ring[i] < 0 ? ring[i] + turn : ring[i];
+        shiftedWest = Math.min(shiftedWest, shifted);
+        shiftedEast = Math.max(shiftedEast, shifted);
         south = Math.min(south, ring[i + 1]);
         north = Math.max(north, ring[i + 1]);
       }
     }
   }
+  // The box then runs from a western edge below 180 to an eastern edge above -180.
+  if (shiftedEast - shiftedWest < east - west) [west, east] = [shiftedWest, shiftedEast - turn];
   return { west: west / 1e5, east: east / 1e5, south: south / 1e5, north: north / 1e5 };
 }
 

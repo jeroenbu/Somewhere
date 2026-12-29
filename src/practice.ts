@@ -24,7 +24,6 @@ export function renderMap(
   place: (p: Point) => void,
   pin?: Point,
   actual?: Point,
-  radius = 0,
   others: MapMarker[] = [],
   probes: (SearchCircle & { color: string })[] = [],
 ) {
@@ -35,12 +34,8 @@ export function renderMap(
       <text fill="white" text-anchor="middle" y="5" font-size="14">${label}</text>
     </g>`;
   }
-  const area = pin && radius > 0
-    ? geoCircle().center([pin.lng, pin.lat]).radius(radius / earthRadius * 180 / Math.PI)()
-    : null;
   root.innerHTML = `<svg class="atlas" viewBox="0 0 720 360" aria-label="${t("Wereldkaart")}">
     <path fill="#fff5da" stroke="#90a99e" stroke-width=".6" d="${outline}"/>
-    ${area ? `<path d="${path(area)}" fill="#124a4633" stroke="#124a46" stroke-width="2"/>` : ""}
     ${probes.map(({ center, radius, color }) => {
       const circle = geoCircle().center([center.lng, center.lat]).radius(radius / earthRadius * 180 / Math.PI)();
       return `<path d="${path(circle)}" fill="${color}" fill-opacity=".12" stroke="${color}" stroke-width="2"/>`;

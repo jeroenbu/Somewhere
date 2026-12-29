@@ -2,15 +2,45 @@
 .menu-option { display: inline-block; }
 #menu nav .menu-option { display: block; }
 .menu-option button { display: none; }
-.menu-guide {
+/* The right column is one card: learning and settings on top, the guide for the
+   hovered option below. It spans at least the left list and its actions. */
+.menu-options::before {
+  content: "";
   position: absolute;
   top: 0;
   left: calc(100% + 5vw);
   width: min(34vw, 390px);
-  padding: clamp(20px, 2.4vw, 32px);
+  height: max(100%, calc(var(--tools-height, 0px) + var(--guide-height, 0px)));
   border-radius: 18px;
   background: #fffcf2f5;
   box-shadow: 0 8px 36px #153e3d18;
+}
+#menu .menu-tools {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 5vw);
+  width: min(34vw, 390px);
+  max-width: none;
+  margin: 0;
+  padding: clamp(20px, 2.4vw, 32px) clamp(20px, 2.4vw, 32px) 0;
+  border: 0;
+  background: none;
+}
+.menu-tools > h2 {
+  margin: 0 0 4px;
+  font: 600 13px/1.4 system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+#menu .menu-tools a { font-size: 22px; }
+#menu .menu-tools .menu-option:last-of-type a { border-bottom: 1px solid #153e3d40; }
+.menu-tools .menu-guide { top: 100%; left: 0; width: 100%; }
+.menu-guide {
+  position: absolute;
+  top: var(--tools-height, 0);
+  left: calc(100% + 5vw);
+  width: min(34vw, 390px);
+  padding: clamp(20px, 2.4vw, 32px);
   font-size: 16px;
   line-height: 1.55;
 }
@@ -59,6 +89,18 @@
     margin: 0 0 12px;
   }
   .menu-guide p { margin: 6px 0 0; max-width: none; }
+  .menu-options::before { display: none; }
+  #menu .menu-tools .menu-option:last-of-type a { border-bottom: 0; }
+  #menu .menu-tools {
+    position: static;
+    width: auto;
+    margin: 20px 0 0;
+    padding: 12px 0 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    border-top: 1px solid #153e3d40;
+  }
   .menu-guide h2, #guide-intro p + p { display: none; }
   #guide-intro { padding: 0; border: 0; margin: 12px 0; }
 }

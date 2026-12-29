@@ -3,10 +3,6 @@ import type { Place } from "../game/locations.ts";
 
 export type Mode = "classic" | "temperature" | "zoom";
 export const attempts = 4;
-export const continents = {
-  Europe: "Europa", Asia: "Azië", Africa: "Afrika", Oceania: "Oceanië",
-  NorthAmerica: "Noord-Amerika", SouthAmerica: "Zuid-Amerika",
-};
 type Level = "continent" | "country" | "region";
 type Question = { level: Level; answer: string };
 export type Result = { title: string; km: number; hints: number; steps: number; jumpCost?: number; last: boolean; missed?: boolean };

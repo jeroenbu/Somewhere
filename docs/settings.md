@@ -26,10 +26,11 @@ Version 1 has three fields: `format` ("somewhere"), `version` (1) and `data`
 (an object indexed by the recognised local storage keys). Values are decoded
 JSON, except the language which is already plain text. The allowlist in
 [src/settings/storage.ts](../src/settings/storage.ts) covers settings, language,
-atlas visits, place notes, quiz results, area lists, best streak, panorama
+atlas visits, place notes, quiz results, area lists, favourite maps, best streak, panorama
 starts and current catalogue selection history. Other origin data and the
 temporary recovery record are excluded. Unknown versions, keys and malformed
-records are rejected before writes. When damaged entries exist, you can explicitly opt into a partial download of readable entries. A partial backup still replaces all managed data on import. An import can
+records are rejected before writes. A version from before favourite maps therefore
+refuses a backup that contains them. When damaged entries exist, you can explicitly opt into a partial download of readable entries. A partial backup still replaces all managed data on import. An import can
 still replace damaged records; the preview counts unreadable entries separately.
 
 Immediately before replacement, the browser saves and reads back a recovery

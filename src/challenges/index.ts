@@ -1,6 +1,6 @@
 import { explainChoice } from "../choice-help.ts";
 import { worldAreas } from "../game/locations.ts";
-import { areaName } from "../game/world.ts";
+import { areaLabel, areaName } from "../game/world.ts";
 import { locale, localize, translatedText } from "../i18n/i18n.ts";
 import { searchIndex, searchLists } from "../lists.ts";
 import { decodeChallenge, decodeResult, encodeChallenge, encodeResult, maxRounds } from "./codes.ts";
@@ -68,8 +68,7 @@ export function openChallenges(root: HTMLElement): void {
   const chosen = new Set<string>();
   const index = new Map<string, ReturnType<typeof searchIndex>>();
   const name = (key: string) => {
-    const area = worldAreas[Number(key)];
-    return area.title + " · " + areaName(area.country);
+    return areaLabel(worldAreas[Number(key)]);
   };
   function find() {
     matches.replaceChildren();

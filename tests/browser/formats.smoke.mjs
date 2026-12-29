@@ -34,7 +34,6 @@ try {
         { lat: 0, lng: 0 }, () => expirations++);
       window.finish = last => formats.finish({ title: "Test", km: 53, hints: 2, steps: 3, last });
     });
-    await page.click(".formats summary");
     await page.selectOption("#format-mode", "zoom");
     await page.selectOption("#format-budget", "100");
     await page.evaluate(() => begin());
@@ -47,7 +46,6 @@ try {
     assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
     await page.evaluate(() => finish(false));
     assert.match(await page.innerText(".format-results"), /3\/3.*47 km/);
-    await page.click(".formats summary");
     await page.selectOption("#format-mode", "temperature");
     await page.selectOption("#format-timer", "30");
     await page.evaluate(() => {
@@ -86,7 +84,6 @@ try {
     await page.click(".format-results summary");
     assert.equal(await page.locator(".format-results li").count(), 2);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.click(".formats summary");
     await page.selectOption("#format-timer", "300");
     await page.selectOption("#format-budget", "500");
     await page.evaluate(() => begin());

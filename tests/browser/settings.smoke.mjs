@@ -231,8 +231,6 @@ try {
     assert.equal(await page.getAttribute("html", "data-theme"), "dark");
     assert.ok(await page.isEnabled("#guess"));
     await page.click('#themes button[value="light"]');
-    await page.click("#extras summary");
-    await page.fill("#note", "Dunes");
     await page.click("#guess");
     await page.waitForSelector("#answer:not(:empty)");
     await page.goto(url + "#instellingen");
@@ -240,7 +238,7 @@ try {
     const second = page.waitForEvent("download");
     await page.click("#backup-download");
     const { data } = JSON.parse(await readFile(await (await second).path(), "utf8"));
-    assert.ok(Object.values(data).some(row => row.note === "Dunes"));
+    assert.ok(Object.values(data).some(row => row?.title === "Vuurtoren van Texel"));
     await context.close();
   }
   assert.deepEqual(errors, []);

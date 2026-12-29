@@ -35,19 +35,23 @@ html[data-theme=dark] {
   --ink: #fff8e9;
   --surface: #264d4b;
   --accent: #ffae88;
+  --focus: #ffae88;
 }
 html[data-theme=dark] body {
   color: var(--ink);
   background: linear-gradient(110deg, #082523fa, #0b2f2cdb 52%, #09252294), url(/coast.svg) center bottom/cover fixed;
 }
 [data-theme=dark] :is(#panel, #language, #areas, #error:not(:empty), .preferences, .travel-log,
-  .group-panel, .menu-guide, body:has(#map svg.atlas) header) {
+  .group-panel, body:has(#map svg.atlas) header) {
   background: var(--paper);
   color: var(--ink);
 }
+[data-theme=dark] .menu-options::before { background: var(--paper); }
+[data-theme=dark] :is(.menu-guide, #menu .menu-tools) { color: var(--ink); }
+[data-theme=dark] #menu .menu-tools .menu-option:last-of-type a { border-color: #fff8e94d; }
 [data-theme=dark] :is(label, details, .travel-log select, .log-progress,
   .challenge-maker :is(ol, .challenge-matches:not(:empty)), #g-proposals button:disabled,
-  .travel-log li [aria-current=true], #areas .chosen button, .group-panel .chat-box) {
+  .travel-log li [aria-current=true], #areas :is(.chosen button, [aria-pressed=true]), .group-panel .chat-box) {
   background: var(--surface);
   border-color: #fff8e947;
 }
@@ -58,6 +62,9 @@ html[data-theme=dark] body {
 }
 [data-theme=dark] :is(.chat-box .chat-notice, .hints button:disabled) { color: var(--ink); }
 [data-theme=dark] :is(#menu nav, #menu nav .menu-option, .log-actions button, .action) { border-color: #fff8e94d; }
+[data-theme=dark] #areas input { color: var(--ink); background: var(--surface); border-color: #fff8e947; }
+[data-theme=dark] #areas input::placeholder { color: #fff8e9b8; }
+[data-theme=dark] #areas .saved li { border-color: #fff8e926; }
 [data-theme=dark] .action { background: #11766b; }
 [data-theme=dark] :is(#areas button:hover, .travel-log li button:hover, .log-actions button:enabled:hover) {
   background: #366360;
@@ -93,7 +100,7 @@ html[data-theme=dark] body {
 }
 #themes button:hover { background: #daeae3; }
 #themes button[aria-pressed=true] { color: white; background: #124a46; }
-#themes button:focus-visible { outline: 2px solid #ce522d; outline-offset: 1px; }
+#themes button:focus-visible { outline-offset: 1px; }
 #themes button:is(:hover, :focus-visible)::after {
   content: attr(aria-label);
   position: absolute;

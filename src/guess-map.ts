@@ -5,30 +5,23 @@ import { t, translatedText, localize, locale } from "./i18n/i18n.ts";
 
 type Bounds = { west: number; east: number; north: number; south: number };
 export interface GuessMap {
-  start(region: string, bounds?: Bounds): void;
-  mark(pin: Point | undefined, radius: number): void;
+  start(bounds?: Bounds): void;
+  mark(pin: Point | undefined): void;
   reveal(actual: Point, pin?: Point, overview?: boolean): void;
 }
 
 export function googleGuessMap(root: HTMLElement, place: (point: Point) => void): GuessMap {
   const map = createGuessMap(root, place);
-  let circle: google.maps.Circle | undefined;
   let marker: google.maps.Marker | undefined;
   let answer: google.maps.Marker | undefined;
   return {
-    start(region, bounds) {
-      circle?.setMap(null);
+    start(bounds) {
       marker?.setMap(null);
       answer?.setMap(null);
       if (bounds) map.fitBounds(bounds, 28);
-      else centreGuessMap(map, region);
+      else centreGuessMap(map);
     },
-    mark(pin, radius) {
-      circle?.setMap(null);
-      if (pin && radius) circle = new google.maps.Circle({
-        map, center: pin, radius: radius * 1000, clickable: false,
-        strokeColor: "#124a46", fillColor: "#124a46", strokeWeight: 2,
-      });
+    mark(pin) {
       marker?.setMap(null);
       marker = pin ? new google.maps.Marker({ map, position: pin, label: "?" }) : undefined;
     },
@@ -48,11 +41,10 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
 }
 
 export function illustratedGuessMap(root: HTMLElement, place: (point: Point) => void): GuessMap {
-  let size = 0;
   return {
-    start() { size = 0; renderMap(root, place); },
-    mark(pin, radius) { size = radius; renderMap(root, place, pin, undefined, radius); },
-    reveal(actual, pin) { renderMap(root, place, pin, actual, size); },
+    start() { renderMap(root, place); },
+    mark(pin) { renderMap(root, place, pin); },
+    reveal(actual, pin) { renderMap(root, place, pin, actual); },
   };
 }
 

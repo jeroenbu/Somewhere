@@ -59,9 +59,23 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
   let dutch: Awaited<ReturnType<typeof loadNetherlands>>;
   let phase: "start" | "loading" | "guess" | "correct" | "lost" = "start";
   const unfold = mapControls(large, place, () => pin);
-  el("extras").hidden = true;
+  const board = document.createElement("div");
+  board.className = "score";
+  settings.before(board);
+  function figure(label: string, value: number) {
+    const box = document.createElement("span");
+    const number = document.createElement("b");
+    number.textContent = String(value);
+    box.append(label + " ", number);
+    return box;
+  }
   function render() {
-    el("status").textContent = t("Reeks {run} · Record {best}", { run, best });
+    // Large on the start page, where a zero says nothing. In the header while playing.
+    const playing = start.hidden;
+    const streak = figure(t("Reeks"), run), record = figure(t("Record"), best);
+    board.replaceChildren(...(run ? [streak] : []), ...(best ? [record] : []));
+    el("status").classList.add("score");
+    el("status").replaceChildren(...(playing ? [streak, " ", record] : []));
     choice.hidden = el("hints").hidden = phase !== "guess";
     guess.disabled = phase === "loading" || (phase === "guess" && !country.value);
     guess.textContent = t(phase === "guess" ? "Bevestig mijn gok" : phase === "correct" ? "Volgende ronde"
@@ -77,12 +91,12 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
     // Use the panorama boundaries. An ocean click clears any previous choice.
     country.value = boundaries.find(area => insideArea(area, point))?.country
       ?? (dutch.some(area => insideArea(area, point)) ? "NL" : "");
-    map.mark(country.value ? point : undefined, 0);
+    map.mark(country.value ? point : undefined);
     render();
   }
   country.onchange = () => {
     pin = undefined;
-    map.mark(undefined, 0);
+    map.mark(undefined);
     render();
   };
   function setup(message = "") {
@@ -112,7 +126,7 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
       country.value = "";
       pin = undefined;
       map ??= googleGuessMap(el("map"), place);
-      map.start("Wereld");
+      map.start();
       unfold();
       if (viewer) viewer.restart(scene.pano);
       else viewer = showStreet(el("street"), scene.pano, undefined, el("hints"), reason => setup(reason.message), movement.value);

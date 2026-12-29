@@ -23,7 +23,7 @@ Select **Practice round** to make your first guess. You can practise alone or wi
 
 ## Ways to play
 
-- **Where am I?** Choose a region or a themed journey in Street View. Choose one, three or five rounds. Small areas can recur when the actual panorama is far enough from recent starts. Walk around freely, turn and zoom from one spot or study a single fixed view.
+- **Where am I?** Choose an area or a theme in Street View. Choose one, three or five rounds. Small areas can recur when the actual panorama is far enough from recent starts. Walk around freely, turn and zoom from one spot or study a single fixed view.
 - **Game mode** adds [warmer or colder, the zoom challenge, a timer and a distance budget](./docs/formats.md). The defaults keep the original untimed, single-guess game. The last result includes a round-by-round summary.
 - **Challenges** lets you select one to five World areas and share a code. [Compare results](./docs/challenges.md) at different times, including results for the same UTC daily challenge.
 - **Settings** includes preferred rounds, movement and map size. [Back up or restore personal data](./docs/settings.md) in this browser.
@@ -36,11 +36,11 @@ Select **Practice round** to make your first guess. You can practise alone or wi
 
 **Help me look** offers one optional hint at a time. Start with visual clues. World rounds can then reveal the hemisphere, continent, country and a rough search radius around another nearby city when available. Regional maps skip known information. Each player controls their own hints. Hints use local starting area data, require no additional API requests and leave distance scores unchanged.
 
-Click the map and select **Confirm my guess**. In the practice round and Street View, open **How sure are you?** before confirming to choose a radius around your guess and note what caught your eye. In Street View you can also guess the country, or the province on the Netherlands map.
+Click the map and select **Confirm my guess**.
 
 **Walk freely** deducts one point from your accuracy score each time you move to another panorama. Walking back counts too. Turning, zooming and following another player are free. **Back to start location** restores the original panorama, view and zoom for free. It keeps previous deductions. The score stops at zero. The same personal scoring applies in daily and group Street View rounds. Group standings still use distance.
 
-**Jump ahead** looks for a panorama in the direction you are facing. Choose 100 m (2 points), 500 m (4 points) or 1 km (6 points). Each attempt makes a Street View lookup. The distance is approximate and the destination can be on another road. Only a successful jump costs points. It replaces the usual one-point step charge.
+**Jump ahead** is the translucent button at the top of Street View. It looks for a panorama about 500 m away in the direction you are facing, for 10 points. Each attempt makes a Street View lookup. The distance is approximate and the destination can be on another road. Only a successful jump costs points. It replaces the usual one-point step charge.
 
 The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After several rounds, you see the total distance. The atlas marks the selected starting area, which may differ slightly from the actual panorama location.
 
@@ -54,11 +54,11 @@ The result and **My atlas** show your hint count and accuracy score separately. 
 
 ## Exploring and learning
 
-In **Where am I?**, choose **Personal practice** to focus on up to five countries where you scored lowest. Without suitable history the game draws from the full World catalogue. **Recognise the place** selects distinct saved Street View locations and starts facing south. This mode deliberately allows revisits within 500 metres, and limits the round count to the number of saved places. Older visits can point to the original search area. Google may return a different scene.
+In **Where am I?**, choose **My toughest countries** to focus on up to five countries where you scored lowest. Without suitable history the game draws from the full World catalogue.
 
-Try the volcanic regions, wine regions, architecture or world ports journeys. In **My atlas**, explore the country map, recurring mix-ups, journal and visual quiz. Country borders and clues are approximate.
+Try themes such as volcanic regions, wine regions, architecture or world ports. In **My atlas**, explore the country map, recurring mix-ups, journal and visual quiz. Country borders and clues are approximate.
 
-Hide the map to inspect the whole scene and open it again when ready to guess. During solo play press **M** to resize the map, **Escape** to shrink it, **H** for a hint and **R** to return after walking. Focus the map and use the arrow keys to move the pin in two-degree steps, or hold **Shift** for tenths of a degree. Press **Enter** to confirm. The optional guess details include the remaining local allowance at the start of the round.
+Hide the map to inspect the whole scene and open it again when ready to guess. During solo play press **M** to resize the map, **Escape** to shrink it, **H** for a hint and **R** to return after walking. Focus the map and use the arrow keys to move the pin in two-degree steps, or hold **Shift** for tenths of a degree. Press **Enter** to confirm. The remaining local allowance appears with the guess map.
 
 The [installable practice app](./docs/pwa.md) supports offline practice from a static build. Live Street View stays local. The [data checks](./docs/data-quality.md) cover catalogue integrity and size budgets.
 
@@ -68,13 +68,15 @@ Follow the [Google setup guide](./docs/google-setup.md). Street View requires a 
 
 ## Search and saved areas
 
-In **Where am I?**, select **Netherlands**. **All of the Netherlands** covers the twelve provinces of the European Netherlands. Choose **Mixed** for all neighbourhoods. **Easy** favours built-up areas by requiring at least 1,500 surrounding addresses per square kilometre. **Hard** requires fewer than 500. Areas with missing density data appear only in **Mixed**. Density estimates the setting and cannot guarantee how easy a particular panorama will be.
+In **Where am I?**, **Map** opens one window for every choice. Play the whole World, or walk down from a continent to a country and one of its regions. Each level offers the whole area first. Search finds continents, countries, regions and themes in any of the four languages. Select a star to keep a favourite at the top of the window. Hints skip what the choice already gives away.
 
-Open **My areas** from the main menu to create, rename, edit or delete lists without starting a game. This also works without a Google key.
+The Netherlands covers the twelve provinces of the European Netherlands. Choose **Mixed** for all neighbourhoods. **Easy** favours built-up areas by requiring at least 1,500 surrounding addresses per square kilometre. **Hard** requires fewer than 500. Areas with missing density data appear only in **Mixed**. Density estimates the setting and cannot guarantee how easy a particular panorama will be.
 
-For a custom solo game, select **My areas** and use **Choose areas**. Search in one field for Dutch provinces, municipalities, official localities or neighbourhoods, and for countries, regions and selected places abroad. For example, combine Friesland, Antwerp province, Tuscany and Brittany. Search also accepts names such as Antwerpen, Toscane and Bretagne. Select a result to add it or a selected item to remove it. Check the type and country when names overlap.
+Open **My areas** from the main menu to create, rename, edit or delete areas without starting a game. This also works without a Google key.
 
-Enter a list name and select **Save**. Choose it later under **My areas** in the same browser at the same address and port. Editing and saving updates the selected list. Select **New list** to start another. Existing Dutch lists still work. Lists are local and separate from the atlas. Daily and group rounds use World.
+For a custom solo game, select **My areas** in the map window. Your saved areas are listed first, with **New area** below them. Search in one field for Dutch provinces, municipalities, official localities or neighbourhoods, and for countries, regions and selected places abroad. For example, combine Friesland, Antwerp province, Tuscany and Brittany. Search also accepts names such as Antwerpen, Toscane and Bretagne. Select a result to add it or a selected item to remove it. Check the type and country when names overlap.
+
+Enter a name and select **Save**. Choose it later under **My areas** in the map window, where you can also mark it as a favourite, in the same browser at the same address and port. Editing and saving updates the selected area. Existing Dutch lists still work. Areas are local and separate from the atlas. Daily and group rounds use World.
 
 For solo games and group hosts, Somewhere checks the returned panorama against the last 200 Street View starts on this browser and origin. Starts must be at least 500 metres apart. The browser stores start coordinates locally when play begins, including rounds you leave early. If storage is unavailable, the history lasts for the current page. Daily rounds use a shared draw, and group guests follow the host. A small area may have no fresh coverage left.
 
@@ -90,7 +92,7 @@ The local Dutch catalogue uses [CBS Wijken en Buurten 2024](https://api.pdok.nl/
 
 ## World selection
 
-World starts in **Mixed** mode, alternating between cities, smaller settlements, outskirts and roads. **Easy** uses cities and **Hard** uses roads farther from settlements. These are estimates based on the nearest catalogued place. A road may run through a village or a suburb. Europe and named journeys keep their curated lists. They share a local history across movement settings and exclude the last start on the selected map. They favour places outside the ten most recent distinct starts on that map, using the least recent places when options run low. The first draw can use existing atlas entries. Starting a round counts even if you leave before submitting a guess.
+World starts in **Mixed** mode, alternating between cities, smaller settlements, outskirts and roads. **Easy** uses cities and **Hard** uses roads farther from settlements. These are estimates based on the nearest catalogued place. A road may run through a village or a suburb. Themes keep their curated lists. Continents use World places. They share a local history across movement settings and exclude the last start on the selected map. They favour places outside the ten most recent distinct starts on that map, using the least recent places when options run low. The first draw can use existing atlas entries. Starting a round counts even if you leave before submitting a guess.
 
 Each round favours continents absent from the last four starts, then chooses a setting, a country and a random area. This gives countries with fewer mapped roads a chance. Your browser stores the IDs of the last 200 World areas you played, separately from the atlas. The draw skips these areas and aims to stay at least 20 km from the last 25. With storage blocked, history lasts until the page reloads. Failed searches and unplayed rounds do not enter history.
 

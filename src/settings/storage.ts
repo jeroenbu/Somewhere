@@ -1,7 +1,8 @@
 import { curatedKey } from "../game/version.ts";
 import { languageKey } from "../i18n/i18n.ts";
 import { listStorage, readLists } from "../lists.ts";
-import { atlasPrefix, journalKey, journalLimit, quizKey, recordKey, recoveryKey, settingsKey, startsKey, worldKey } from "./keys.ts";
+import { validFavourites } from "../map-choice/choice.ts";
+import { atlasPrefix, favouritesKey, journalKey, journalLimit, quizKey, recordKey, recoveryKey, settingsKey, startsKey, worldKey } from "./keys.ts";
 
 export const choices = {
   theme: ["system", "light", "dark"],
@@ -15,7 +16,7 @@ export type Preferences = {
   largeMap: boolean;
 };
 export const defaults: Preferences = { theme: "system", rounds: 5, movement: "walk", largeMap: false };
-const keys = [languageKey, listStorage, settingsKey, recordKey, startsKey, worldKey, curatedKey, journalKey, quizKey];
+const keys = [languageKey, listStorage, settingsKey, recordKey, startsKey, worldKey, curatedKey, journalKey, quizKey, favouritesKey];
 const managed = (key: string) => keys.includes(key) || key.startsWith(atlasPrefix);
 const natural = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 const string = (value: unknown) => typeof value === "string";
@@ -56,6 +57,7 @@ function valid(key: string, value: unknown) {
     case settingsKey: return validPreferences(value);
     case languageKey: return ["nl", "en", "de", "fr"].some(v => v === value);
     case recordKey: return natural(value);
+    case favouritesKey: return validFavourites(value);
     case startsKey: return Array.isArray(value) && value.every(point);
     case worldKey: return Array.isArray(value) && value.every(natural);
     case curatedKey: return Array.isArray(value) && value.every(string);
@@ -119,6 +121,7 @@ function summary(data: Snapshot) {
     unreadable,
     visits: [...data.keys()].filter(k => k.startsWith(atlasPrefix)).length,
     lists: count(listStorage),
+    favourites: count(favouritesKey),
     journal: count(journalKey),
     quiz: count(quizKey),
     best: Number(parsed.get(recordKey) ?? 0),

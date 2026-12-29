@@ -35,7 +35,7 @@ type Entry = Visit & {
 };
 
 // Each round gets its own key, even when two tabs are playing at once.
-const formatter = new Intl.DateTimeFormat(locale, {
+const formatter = () => new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -220,7 +220,9 @@ export function openAtlas(root: HTMLElement): void {
   }
   const path = geoPath(projection);
   const flags = ["favorite", "wishlist"] as const;
+  let shown: string | undefined;
   function render(selected?: string) {
+    const dates = formatter();
     const trend = progress([...visits.values()].sort((a, b) => b.played.localeCompare(a.played))
       .flatMap(row => row.individual === true && row.km !== undefined && row.km >= 0
         && Number.isSafeInteger(row.hints) && row.hints! >= 0 ? [{ km: row.km, hints: row.hints!, steps: row.steps, jumpCost: row.jumpCost }] : []));
@@ -242,6 +244,7 @@ export function openAtlas(root: HTMLElement): void {
     });
     rows.sort(([, a], [, b]) => b.played.localeCompare(a.played));
     const active = rows.find(([key]) => key === selected) ?? rows[0];
+    shown = active?.[0];
     list.replaceChildren();
     marks.replaceChildren();
     find("article").hidden = !active;
@@ -264,7 +267,7 @@ export function openAtlas(root: HTMLElement): void {
       const row = document.createElement("li");
       const button = document.createElement("button");
       const date = document.createElement("small");
-      date.textContent = formatter.format(new Date(entry.played));
+      date.textContent = dates.format(new Date(entry.played));
       button.textContent = (entry.favorite ? "★ " : "") +
         visitTitle(entry);
       button.append(date);
@@ -333,7 +336,7 @@ export function openAtlas(root: HTMLElement): void {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   find(".log-reset").onclick = () => {
-    if (!confirm(t("Recente startplekken en gebiedskeuzes wissen? Je atlas en lijsten blijven bewaard."))) return;
+    if (!confirm(t("Recente startplekken en gebiedskeuzes wissen? Je atlas en eigen gebieden blijven bewaard."))) return;
     try {
       clearSelectionHistory();
       if (!clearStartHistory()) throw Error();
@@ -357,5 +360,5 @@ export function openAtlas(root: HTMLElement): void {
     render();
   };
   filter.onchange = () => render();
-  render();
+  localize(find(".log-rounds"), () => render(shown));
 }

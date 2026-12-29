@@ -1,20 +1,21 @@
-import { explainChoice } from "./choice-help.ts";
-import { answerOptions, soloOptions, usesLists } from "./solo-setup.ts";
+import { soloOptions } from "./solo-setup.ts";
+import { savedLists } from "./map-choice/index.ts";
+import { areaKeys, choiceBounds, continentAreas, everywhere, isTheme, knownLevel, myAreas } from "./map-choice/choice.ts";
 import { menuGuide } from "./menu-guide.ts";
 import { showUpdates } from "./updates.ts";
 import { scoreLabel } from "./score.ts";
 import { loadStartHistory, rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
 import { curatedKey } from "./game/version.ts";
 import { startHints } from "./hints.ts";
-import { dailyRandom, seededRandom, pickWorld, distance, curatedOrder, listBounds, historyLimit, listCandidates, withinRadius, type Difficulty, type Point } from "./game/game.ts";
-import { areaName, remember, worldPicker, worldTitle } from "./game/world.ts";
-import { resolveRoads, type ListArea, pools, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
+import { dailyRandom, seededRandom, pickWorld, distance, curatedOrder, listBounds, historyLimit, listCandidates, type Difficulty, type Point } from "./game/game.ts";
+import { remember, worldPicker, worldTitle } from "./game/world.ts";
+import { resolveRoads, type ListArea, loadSelection, pools, weakest, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
 import { texel } from "./practice.ts";
 import { openAtlas, previousVisits, saveVisit } from "./atlas.ts";
 import { locale, t, localize, translatedText } from "./i18n/i18n.ts";
 
 import { googleGuessMap, illustratedGuessMap, mapControls, type GuessMap } from "./guess-map.ts";
-import { focusPool, revisits } from "./game/journeys.ts";
+import { focusPool } from "./game/journeys.ts";
 import { initSettings, openSettings, preferences } from "./settings/index.ts";
 import { createFormats } from "./formats/index.ts";
 import { decodeChallenge } from "./challenges/codes.ts";
@@ -53,18 +54,16 @@ retryNotice.setAttribute("role", "alert");
 guess.before(retryNotice);
 const select = (id: string) => (el(id) as HTMLSelectElement).value;
 const pick = worldPicker(el("difficulty"));
-const area = el("area") as HTMLSelectElement;
-const note = el("note") as HTMLInputElement;
-const radius = () => Number(select("radius"));
-const revisit = () => select("region") === "Herken de plek";
 
 const comparison = document.createElement("div");
 comparison.id = "comparison";
 guess.before(comparison);
 let curated: Place[] = [];
 
-let askProvince = false;
-let listPool: ListArea[] = [];
+// Everything in the chosen areas lies in one country, so hints can skip it.
+let oneCountry = false;
+// Starting areas of the chosen country, region or list. Undefined for other maps.
+let listPool: ListArea[] | undefined;
 let bounds: ReturnType<typeof listBounds> | undefined;
 let lists: ReturnType<typeof import("./areas.ts").areaLists> | undefined;
 function loadLists() {
@@ -125,13 +124,12 @@ async function openPage() {
     play.hidden = el("setup").hidden = true;
     const start = el("start");
     translatedText(start.querySelector("h1")!, () => t("Mijn gebieden"));
-    translatedText(start.querySelector("p")!, () => t("Maak een lijst of kies een bestaande lijst om die te bewerken."));
+    translatedText(start.querySelector("p")!, () => t("Stel je eigen speelgebied samen uit landen, streken, plaatsen en buurten."));
     start.querySelector("p")!.after(el("areas"));
     await loadLists().catch(() => {});
     return;
   }
   if (daily || route === "waar" || route === "oefenen") {
-    explainChoice(el("radius"), "radius");
     unfold = mapControls(preferences().largeMap, place, () => pin);
     if (challenge !== null) {
       el("settings").hidden = true;
@@ -219,7 +217,7 @@ function viewerFailed(error: StreetError) {
   street?.close();
   street = undefined;
   if (phase === "loading") return;
-  el("hints").hidden = el("extras").hidden = true;
+  el("hints").hidden = true;
   if (phase === "guess") retry(error);
   else retryNotice.textContent = error.message;
 }
@@ -228,32 +226,25 @@ function place(p: Point) {
   pin = p;
   guess.disabled = false;
   translatedText(guess, () => t("Bevestig mijn gok"));
-  map.mark(p, radius());
+  map.mark(p);
 }
-el("radius").onchange = () => {
-  if (pin) place(pin);
-};
 async function next() {
   phase = "loading";
   guess.disabled = true;
   retryNotice.textContent = "";
   const random = shared ? seededRandom(shared[round].id) : daily ? dailyRandom(today) : Math.random;
-  if (useStreet && usesLists(select("region"))) {
+  if (useStreet && listPool) {
     curated = await resolveRoads(listCandidates(listPool, recent, random, targets.slice(0, round)), recent, random)
       .catch(() => { throw new StreetError(t("De gebieden konden niet laden.")); });
   }
   const target = shared ? () => shared![round] : daily ? (tried: WorldArea[]) => pickWorld(worldAreas, [], "mixed", tried, random)
-    : select("region") === "Gericht oefenen" ? (tried: WorldArea[]) => pick(tried, focus)
-    : select("region") === "Wereld" ? pick : curated;
-  const start = useStreet ? await prepareStreet(target, true, random, daily || !!shared || revisit()) : undefined;
+    : select("region") === weakest ? (tried: WorldArea[]) => pick(tried, focus)
+    : continentAreas(select("region")) ? (tried: WorldArea[]) => pick(tried, continentAreas(select("region")))
+    : select("region") === everywhere ? pick : curated;
+  const start = useStreet ? await prepareStreet(target, true, random, daily || !!shared) : undefined;
   // Keep the previous answer and its inputs intact until the next lookup succeeds.
   pin = undefined;
   comparison.replaceChildren();
-  area.value = "";
-  note.value = "";
-  (el("radius") as HTMLSelectElement).value = "0";
-  el("extras").hidden = false;
-  el("extras").removeAttribute("open");
   translatedText(guess, () => t("Kies een plek op de kaart"));
   translatedText(el("answer"), () => "");
   el("hints").hidden = true;
@@ -278,14 +269,15 @@ async function next() {
       const skipped = curated.splice(0, curated.indexOf(start.place));
       curated.shift();
       curated.push(...skipped);
-      if (!revisit()) rememberPlace(start.place);
+      rememberPlace(start.place);
     }
   }
-  map.start(select("region"), bounds);
-  usage = startHints(el("hints"), targets[round], askProvince ? "Nederland" : select("region"));
+  map.start(bounds);
+  const known = knownLevel(select("region"));
+  usage = startHints(el("hints"), targets[round], known === "world" && oneCountry ? "country" : known);
   if (start) {
     if (street) street.restart(start.pano);
-    else street = showStreet(el("street"), start.pano, cost => usage.step(cost), el("hints"), viewerFailed, select("movement"), revisit() ? 180 : 0);
+    else street = showStreet(el("street"), start.pano, cost => usage.step(cost), el("hints"), viewerFailed, select("movement"));
   }
   phase = "guess";
   if (!daily && !shared) formats.begin(targets[round] ?? {
@@ -303,35 +295,27 @@ play.onclick = async () => {
   try {
     if (useStreet) {
       const region = select("region");
-      const custom = usesLists(region);
-      const selection = custom ? await loadLists() : undefined;
-      if (selection) listPool = await selection.pool().catch(() => {
+      const keys = areaKeys(region, savedLists());
+      if (!keys && region.startsWith("L:")) throw new StreetError(t("Gebied niet beschikbaar"));
+      const level = el("difficulty").querySelector("select")!.value as Difficulty;
+      listPool = await (region === myAreas ? loadLists().then(lists => lists.pool())
+        : keys ? loadSelection(keys, level) : undefined)?.catch(() => {
         throw new StreetError(t("De gebieden konden niet laden."));
       });
-      const province = custom && listPool.every(p => !p.foreign);
-      askProvince = province;
-      const personal = region === "Gericht oefenen";
+      oneCountry = !!listPool && new Set(listPool.map(p => p.foreign?.country ?? "NL")).size === 1;
+      const personal = region === weakest;
       if (personal) {
         const { practiceCountries } = await loadLearning();
-        focus = focusPool(worldAreas, practiceCountries(), el("difficulty").querySelector("select")!.value as Difficulty);
+        focus = focusPool(worldAreas, practiceCountries(), level);
       }
-      const pool = custom ? listPool : personal || revisit() ? worldAreas : pools[region];
-      let count = shared?.length ?? (daily ? 1 : Number(select("rounds")));
-      if (revisit()) {
-        try { curated = revisits(localStorage); } catch { curated = []; }
-        if (!curated.length) throw new StreetError(t("Speel eerst een Street View-ronde om een plek te kunnen herkennen."));
-        count = Math.min(count, curated.length);
-      }
-      if (custom && !pool.length)
-        throw new StreetError(t("Kies een ander niveau of voeg gebieden toe."));
-      bounds = selection?.restricted() ? listBounds(listPool) : undefined;
+      const count = shared?.length ?? (daily ? 1 : Number(select("rounds")));
+      if (listPool && !listPool.length)
+        throw new StreetError(region === myAreas ? t("Kies een ander niveau of voeg gebieden toe.")
+          : t("Hier zijn geen startplekken op dit niveau. Kies een ander niveau."));
+      bounds = choiceBounds(region) ?? (listPool && listBounds(listPool));
       targets = new Array(count);
-      if (region !== "Wereld" && !personal && !revisit()) {
-        recent = recentTitles();
-        if (!custom) curated = curatedOrder(pool, recent);
-      }
-      const singleArea = custom && new Set(listPool.map(p => province ? p.province : p.country)).size === 1;
-      answerOptions(area, pool, province, revisit() || singleArea);
+      if (listPool || isTheme(region)) recent = recentTitles();
+      if (isTheme(region)) curated = curatedOrder(pools[region], recent);
     }
     await next();
   } catch (error) {
@@ -359,13 +343,11 @@ function submit(expired: boolean) {
   const world = target && "continent" in target ? target as WorldArea : (target as ListArea)?.foreign;
   const title = () => world ? worldTitle(world)
     : target?.title ?? "Vuurtoren van Texel";
-  el("extras").hidden = true;
-  const observation = note.value.trim();
   const help = usage();
   if (pin) saveVisit({
     world: world && { place: world.title, country: world.country },
     title: title(), actual: { lat: actual.lat, lng: actual.lng },
-    guess: pin, km, note: observation, ...help, individual: useStreet,
+    guess: pin, km, ...help, individual: useStreet,
   });
   unfold();
   map.reveal(actual, pin, expired);
@@ -382,20 +364,6 @@ function submit(expired: boolean) {
       t(title()) + " · " + (pin ? t("{distance} ernaast", { distance: format(km) }) : t("Tijd voorbij")) +
       (round === targets.length && round > 1 && distances.length === round ? " · " + t("Totaal {distance}", { distance: format(total) }) : "");
     el("answer").append(" · " + (pin ? scoreLabel(km, help.hints, false, help.steps, help.jumpCost) : t("Geen gok · 0 punten")));
-    if (target && area.value) {
-      const province = askProvince;
-      const correct = province ? target.province! : target.country;
-      const label = province ? t("Provincie") : t("Land");
-      el("answer").append(" · " + (area.value === correct
-        ? t("{label} goed! {correct}", { label, correct: areaName(correct) })
-        : t("{label}: {correct} (jij koos {choice})", { label, correct: areaName(correct), choice: areaName(area.value) })));
-    }
-    if (pin && radius()) {
-      const size = format(radius());
-      el("answer").append(" · " + (withinRadius(pin!, actual, radius())
-        ? t("Binnen je cirkel van {size}", { size })
-        : t("Buiten je cirkel van {size}", { size })));
-    }
   });
   translatedText(guess, () =>
     round >= targets.length ? t("Terug naar start") : t("Volgende ronde"));

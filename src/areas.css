@@ -5,15 +5,20 @@
   padding: 12px;
   border-radius: 14px;
 }
-#areas label { padding: 6px 10px; }
-#areas select { width: 100%; }
-#areas details { width: 100%; max-width: none; margin: 6px 0; padding: 4px; }
-#areas summary { font-weight: 600; }
+#areas .saved { max-height: 320px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#areas .saved li { border-bottom: 1px solid #153e3d26; }
+#areas .saved button { width: 100%; min-height: 44px; font-weight: 600; }
+#areas .saved small { margin-top: 2px; font-weight: 400; }
+#areas .clear { min-height: 44px; font-weight: 600; }
+#areas .clear::before { content: "+ "; }
+#areas .editor { margin-top: 14px; }
+#areas h2 { margin: 0; font: normal 22px/1.2 Georgia, serif; }
 #areas input { width: 100%; padding: 8px; margin: 8px 0; border-radius: 8px; border: 1px solid #153e3d66; }
 #areas .matches, #areas .chosen { max-height: 165px; overflow-y: auto; }
 #areas button { padding: 8px; text-align: left; border-radius: 8px; overflow-wrap: anywhere; }
 #areas .matches button, #areas .chosen button { display: block; width: 100%; }
-#areas .chosen button { background: #e2eee8; margin: 3px 0; }
+#areas .chosen button { margin: 3px 0; }
+#areas :is(.chosen button, [aria-pressed=true]) { background: #e2eee8; }
 #areas button:hover { background: #eee5cd; }
 #areas .list-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #areas .save:enabled { color: white; background: #124a46; }

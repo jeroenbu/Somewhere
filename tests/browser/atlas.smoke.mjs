@@ -39,6 +39,15 @@ try {
     assert.equal(await page.innerText(".log-note"), "<b>Getij</b>");
     assert.match(await page.innerText(".log-result"), /222,4 km/);
     assert.doesNotMatch(await page.innerText(".log-result"), /1950|1952/);
+    // Switching language redraws the rounds and keeps the selected one.
+    await page.getByRole("button", { name: /^Eiland/ }).click();
+    await page.getByRole("button", { name: /^Haven/ }).click();
+    const date = await page.innerText(".travel-log li small >> nth=0");
+    await page.selectOption("#language", "de");
+    assert.match(await page.innerText(".log-result"), /222,4 km (?!ernaast)/);
+    assert.equal(await page.innerText(".travel-log h2"), "Haven");
+    assert.notEqual(await page.innerText(".travel-log li small >> nth=0"), date);
+    await page.selectOption("#language", "nl");
     assert.equal(await page.locator(".travel-log circle").count(), 3);
     assert.equal((await page.getAttribute(".travel-log g path", "d")).match(/M/g).length, 2);
     for (const flag of ["favorite", "wishlist"]) {

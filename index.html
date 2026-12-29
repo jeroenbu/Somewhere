@@ -17,6 +17,7 @@
           <path d="M24 5L19 19 8 27 13 13Z" fill="#d5512f" />
           <path d="M8 27L13 13 19 19Z" fill="currentColor" /></svg
         ><span>Somewhere</span></button
+      ><button id="back" hidden>← Menu</button
       ><div class="round-info"><span id="status" role="status"></span></div>
       <div class="display-controls">
         <div id="themes" role="group"></div>
@@ -27,7 +28,6 @@
           <option value="fr" lang="fr">FR · Français</option>
         </select>
       </div>
-      <button id="back" hidden>← Menu</button>
     </header>
     <div id="theme-warning" role="alert" hidden></div>
     <main>
@@ -37,15 +37,18 @@
           <nav aria-label="Spelkeuze">
             <a href="#waar">Waar ben ik? <small>Verken een plek</small></a>
             <a href="#reeks">Landenreeks <small>Hoeveel landen op rij?</small></a>
-            <a href="#gebieden">Mijn gebieden <small>Beheer je lijsten</small></a>
-            <a href="#metagids">Metagids <small>Leer kijken</small></a>
+            <a href="#gebieden">Mijn gebieden <small>Maken en aanpassen</small></a>
             <a href="#atlas">Mijn atlas <small>Bekijk je reizen</small></a>
             <a href="#groep">Samen spelen <small>Verbind met vrienden</small></a>
             <a href="#uitdaging">Uitdagingen <small>Maak en deel een reis</small></a>
-            <a href="#instellingen">Instellingen <small>Voorkeuren en gegevens</small></a>
           </nav>
           <a class="action" href="#vandaag">De plek van vandaag →</a>
           <a class="practice" href="#oefenen">Oefenronde</a>
+          <nav class="menu-tools" aria-labelledby="tools-title">
+            <h2 id="tools-title">Leren en instellen</h2>
+            <a href="#metagids">Metagids <small>Leer kijken</small></a>
+            <a href="#instellingen">Instellingen <small>Voorkeuren en gegevens</small></a>
+          </nav>
         </div>
       </section>
       <section id="module" hidden></section>
@@ -53,7 +56,7 @@
         <h1>Waar ben ik?</h1>
         <p>Kijk rond, zoek aanwijzingen en wijs je plek aan op de kaart.</p>
         <div id="settings">
-          <label>Kaart of reis<select id="region"></select></label>
+          <label><span id="region-label">Kaart</span><button type="button" id="region" value="Wereld" aria-haspopup="dialog" aria-labelledby="region-label region"></button></label>
           <label id="difficulty"></label>
           <label
             >Rondes<select id="rounds">
@@ -73,7 +76,6 @@
         </div>
         <div class="start-actions">
           <button class="action" id="play">Start een potje</button>
-          <a href="#">← Menu</a>
         </div>
         <details id="setup" hidden>
           <summary>Spelen met Google Street View</summary>
@@ -89,27 +91,10 @@
           <button type="button" id="expand-map" aria-controls="map" aria-expanded="false"></button>
           <div id="map"></div>
           <div class="hints" id="hints"></div>
-          <details id="extras">
-            <summary>Hoe zeker ben je? · Optioneel</summary>
-            <small id="quota-remaining"></small>
-            <label id="area-label" hidden><span></span><select id="area"></select></label>
-            <label>Straal rond mijn gok
-              <select id="radius">
-                <option value="0">Alleen een punt</option>
-                <option value="5">5 km</option>
-                <option value="50">50 km</option>
-                <option value="250">250 km</option>
-                <option value="1000">1.000 km</option>
-                <option value="3000">3.000 km</option>
-              </select>
-            </label>
-            <label>Wat viel je op?
-              <input id="note" maxlength="120" placeholder="Bijvoorbeeld het landschap" />
-            </label>
-          </details>
           <small id="shortcuts">
             <span>M kaart</span> <span>H hint</span> <span>R terug naar startplek</span> <span>Enter bevestigen</span>
           </small>
+          <small id="quota-remaining"></small>
           <div id="answer" aria-live="polite"></div>
           <button class="action" id="guess" disabled>
             Kies een plek op de kaart

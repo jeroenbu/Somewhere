@@ -1,5 +1,5 @@
-import { focusPool, revisits } from "../../src/game/journeys.ts";
-import { ahead, jumps, seededRandom } from "../../src/game/game.ts";
+import { focusPool } from "../../src/game/journeys.ts";
+import { ahead, areaDetails, compass, jump, seededRandom } from "../../src/game/game.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,9 +11,8 @@ import { boundedLoader, worldAreas, dutchAreas, pools } from "../../src/game/loc
 for (const [region, pool] of Object.entries(pools)) {
   test(`${region} has unique and valid starting points for a full game`, () => {
     assert.equal(new Set(pool.map(({ lat, lng }) => [lat, lng].join())).size, pool.length);
-    for (const { lat, lng, title, clue, country, province } of pool) {
+    for (const { lat, lng, title, clue, country } of pool) {
       assert.ok(title && clue && country);
-      if (region === "Nederland") assert.ok(province);
       assert.ok(Math.abs(lat) <= 90 && Math.abs(lng) <= 180);
     }
     assert.equal(new Set(draw(pool, 5)).size, 5);
@@ -164,7 +163,7 @@ test("Progress compares equal recent windows of up to five individual rounds", (
 });
 
 test("Regional games avoid recent starts across different movement modes", () => {
-  const nl = pools.Europa;
+  const nl = [...new Map(worldAreas.filter(p => p.country === "FR" && p.kind === "city").map(p => [p.title, p])).values()].slice(0, 16);
   const recent = nl.slice(0, 10).map(p => p.title);
   const next = curatedOrder(nl, recent, () => 0);
   assert.ok(next.slice(0, 5).every(p => !recent.includes(p.title)));
@@ -228,6 +227,8 @@ test("Boundary sampling excludes holes and handles separate islands", () => {
   const [lng, lat] = interiorPoint(polygons);
   assert.ok(insideArea(area, { lat, lng }));
   assert.deepEqual(listBounds([area]), { south: 0, north: 12, west: 0, east: 12 });
+  const acrossDateLine = { boundary: [[170e5, 50e5, 179e5, 60e5], [-179e5, 50e5, -130e5, 70e5]] };
+  assert.deepEqual(listBounds([acrossDateLine]), { south: 50, north: 70, west: 170, east: -130 });
   assert.ok(!insideArea(area, { lat: 4, lng: 4 }));
   assert.ok(insideArea(area, { lat: 11.5, lng: 11.5 }));
 });
@@ -454,34 +455,56 @@ test("Targeted practice respects difficulty and falls back when a country has no
   assert.equal(focusPool(pool, [], "mixed"), pool);
 });
 
-test("Revisits use distinct, valid individual visits and skip unreadable rows", () => {
-  const prefix = "somewhere.atlas.v1.";
-  const entry = { title: "Test", actual: { lat: 10, lng: 12 }, individual: true };
-  const storage = { getItem(key) { return this[key]; } };
-  [entry, entry, { ...entry, individual: false, actual: { lat: 9, lng: 9 } },
-    { ...entry, actual: { lat: 99, lng: 99 } }].forEach((row, i) => storage[prefix + i] = JSON.stringify(row));
-  storage[prefix + "bad"] = "??";
-  assert.deepEqual(revisits(storage).map(p => [p.lat, p.lng]), [[10, 12]]);
-});
-
 test("A shared anchor draws the same sequence on retry", () => {
   const sequence = seed => Array.from({ length: 5 }, seededRandom(seed));
   assert.deepEqual(sequence(0), sequence(0));
   assert.notDeepEqual(sequence(0), sequence(1));
 });
 
-test("Jumps use the current bearing and cost less than repeated walking", () => {
+test("A jump uses the current bearing and costs less than repeated walking", () => {
   const origin = { lat: 52, lng: 4 };
-  for (const { metres, cost } of jumps) {
-    for (const heading of [0, 90, 180, 270, 345]) {
-      const target = ahead(origin, heading, metres);
-      assert.ok(Math.abs(distance(origin, target) * 1000 - metres) < 0.001);
-    }
-    assert.ok(cost > 1 && cost < metres / 10);
-    assert.equal(points(0, 3, cost), 997 - cost);
+  const { metres, cost } = jump;
+  assert.deepEqual(jump, { metres: 500, cost: 10 });
+  for (const heading of [0, 90, 180, 270, 345]) {
+    const target = ahead(origin, heading, metres);
+    assert.ok(Math.abs(distance(origin, target) * 1000 - metres) < 0.001);
   }
+  // Street View panoramas lie roughly ten metres apart, so walking 500 m costs far more steps.
+  assert.ok(cost > 1 && cost < metres / 10);
+  assert.equal(points(0, 3, cost), 987);
   assert.ok(ahead(origin, 180, 500).lat < origin.lat);
   assert.ok(ahead({ lat: 0, lng: 179.999 }, 90, 1000).lng < -179);
   assert.equal(progress([{ km: 0, hints: 1, steps: 3, jumpCost: 6 }]).recent.score, 991);
   assert.equal(points(0, 999, 6), 0);
+});
+
+test("Compass points follow the bearing between two places", () => {
+  const centre = { lat: 52, lng: 4 };
+  assert.equal(compass(centre, { lat: 52.2, lng: 4 }), "noorden");
+  assert.equal(compass(centre, { lat: 52.1, lng: 4.16 }), "noordoosten");
+  assert.equal(compass(centre, { lat: 52, lng: 4.3 }), "oosten");
+  assert.equal(compass(centre, { lat: 51.8, lng: 4 }), "zuiden");
+  assert.equal(compass(centre, { lat: 51.9, lng: 3.84 }), "zuidwesten");
+  assert.equal(compass(centre, { lat: 52, lng: 3.7 }), "westen");
+  assert.equal(compass(centre, { lat: 52.2, lng: 3.95 }), "noorden", "Slightly west of north still reads north");
+  assert.equal(compass({ lat: 0, lng: 179.9 }, { lat: 0, lng: -179.9 }), "oosten", "Across the date line");
+});
+
+test("World areas that share a name get a unique description", () => {
+  const amsterdam = worldAreas.filter(area => area.country === "NL" && area.title === "Amsterdam");
+  const details = areaDetails(worldAreas);
+  assert.deepEqual(amsterdam.map(area => details.get(area)), [
+    { kind: "city" },
+    { kind: "road", direction: "zuiden", km: 12 },
+    { kind: "road", direction: "noorden", km: 19 },
+    { kind: "road", direction: "noorden", km: 33 },
+  ]);
+  const unique = worldAreas.filter(area => !worldAreas.some(other => other !== area
+    && other.country === area.country && other.title === area.title));
+  assert.ok(unique.every(area => !details.has(area)), "A unique name needs no description");
+  const labels = worldAreas.map(area => {
+    const detail = details.get(area);
+    return [area.country, area.title, detail?.kind, detail?.direction, detail?.km, detail?.variant].join("|");
+  });
+  assert.equal(new Set(labels).size, worldAreas.length, "Every World area reads differently");
 });

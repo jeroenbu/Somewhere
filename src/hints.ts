@@ -2,16 +2,12 @@ import { hintCount, stepLabel } from "./score.ts";
 import { t, localize } from "./i18n/i18n.ts";
 import { areaName } from "./game/world.ts";
 import { nearbyCity } from "./game/game.ts";
-import { worldAreas, type ListArea, type Place, type WorldArea } from "./game/locations.ts";
+import { continents, worldAreas, type ListArea, type Place, type WorldArea } from "./game/locations.ts";
+import { levels, type Level } from "./map-choice/choice.ts";
 import "./hints.css";
 
-const continents: Record<string, string> = {
-  Europe: "Europa", Asia: "Azië", Africa: "Afrika", Oceania: "Oceanië",
-  NorthAmerica: "Noord-Amerika", SouthAmerica: "Zuid-Amerika",
-};
-
 function continent(place: Place) {
-  if ("continent" in place) return continents[(place as WorldArea).continent];
+  if ("continent" in place) return continents[(place as WorldArea).continent as keyof typeof continents];
   // The regional maps are European. Named journeys also use these countries.
   switch (place.country) {
     case "Canada": case "Verenigde Staten": case "Mexico": return "Noord-Amerika";
@@ -23,7 +19,8 @@ function continent(place: Place) {
   }
 }
 
-function hints(place?: Place, region?: string) {
+// Skip what the player already knows from the chosen map.
+function hints(place: Place | undefined, known: Level) {
   if (!place) return [
     t("Kijk naar het landschap rond de vuurtoren."),
     t("Je staat op een eiland in de Noordzee."),
@@ -33,15 +30,17 @@ function hints(place?: Place, region?: string) {
   const foreign = (place as ListArea).foreign;
   if (foreign) place = foreign;
   const result = [t("Let op de wegmarkeringen, de rijrichting en de taal op borden.")];
-  if (region !== "Nederland") {
-    if (region !== "Europa") {
+  const level = levels.indexOf(known);
+  if (level < 2) {
+    if (level < 1) {
       result.push(t(place.lat < 0 ? "Zuidelijk halfrond" : "Noordelijk halfrond"));
       if (!/^[A-Z]{2}$/.test(place.country) || "continent" in place) result.push(t(continent(place)));
     }
     result.push(areaName(place.country));
   }
   if ("municipality" in place) {
-    result.push(t(place.clue), t(place.province!));
+    result.push(t(place.clue));
+    if (level < 3) result.push(t(place.province!));
     return result;
   }
   if (place.province) result.push(t(place.province));
@@ -52,7 +51,7 @@ function hints(place?: Place, region?: string) {
   return result;
 }
 
-export function startHints(root: HTMLElement, place?: Place, region?: string) {
+export function startHints(root: HTMLElement, place?: Place, known: Level = "world") {
   const button = document.createElement("button");
   const message = document.createElement("span");
   message.setAttribute("aria-live", "polite");
@@ -62,7 +61,7 @@ export function startHints(root: HTMLElement, place?: Place, region?: string) {
   let steps = 0, jumpCost = 0;
   const usage = () => ({ hints: next, steps, jumpCost });
   function render() {
-    const clues = hints(place, region);
+    const clues = hints(place, known);
     counter.textContent = hintCount(usage().hints) + (steps || jumpCost ? " · " + stepLabel(steps, jumpCost) : "");
     message.textContent = next ? clues[next - 1] : "";
     button.disabled = next === clues.length;

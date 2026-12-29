@@ -1,14 +1,12 @@
-import { explainChoice } from "./choice-help.ts";
 import { separationMetres, cityKey, regionKey, selectAreas, type Difficulty } from "./game/game.ts";
 import { areaName } from "./game/world.ts";
 import { loadSelection, listCatalogue } from "./game/locations.ts";
 import { language, localize, t, translateMarkup } from "./i18n/i18n.ts";
-import { listStorage, readLists, updateLists, searchIndex, searchLists, type List } from "./lists.ts";
+import { listStorage, parentNames as parents, readLists, updateLists, searchIndex, searchLists, type List } from "./lists.ts";
 import "./areas.css";
 
 export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement, rounds: HTMLSelectElement, manage = false) {
   const catalogue = await listCatalogue();
-  const map = document.querySelector<HTMLSelectElement>("#region")!;
   const options = new Map<string, ReturnType<typeof searchIndex> & {
     type: string; title: string; context: string; country: string; names?: string[];
   }>();
@@ -32,12 +30,6 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
   for (const p of catalogue.localities) {
     add(p.id, "Woonplaats", p.name, p.municipality + " · " + p.province);
   }
-  const parents: Record<string, string[]> = {
-    Toscana: ["Toscana", "Toscane", "Tuscany", "Toskana", "Toscane"],
-    Bretagne: ["Bretagne", "Bretagne", "Brittany", "Bretagne", "Bretagne"],
-    Flemish: ["Flemish", "Vlaanderen", "Flanders", "Flandern", "Flandre"],
-    Walloon: ["Walloon", "Wallonië", "Wallonia", "Wallonien", "Wallonie"],
-  };
   const antwerp = ["Antwerp", "Antwerpen", "Antwerp", "Antwerpen", "Anvers"];
   aliases.set("Paris", "Parijs");
   aliases.set("London", "Londen Londres");
@@ -53,23 +45,25 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     }
   }
 
-  root.innerHTML = `<label>Mijn gebieden<select class="saved"></select></label>
+  root.innerHTML = `<ul class="saved" aria-label="Mijn gebieden"></ul>
+    <button class="clear">Nieuw gebied</button>
     <small class="storage-warning" role="alert"></small>
-    <details><summary>Gebieden kiezen</summary>
+    <section class="editor">
+      <h2></h2>
       <input class="search" type="search" placeholder="Zoek land, regio, gemeente, plaats of buurt" aria-label="Zoek land, regio, gemeente, plaats of buurt">
       <div class="matches"></div><div class="chosen"></div>
-      <input class="list-name" maxlength="60" placeholder="Naam van de lijst" aria-label="Naam van de lijst">
+      <input class="list-name" maxlength="60" placeholder="Naam van het gebied" aria-label="Naam van het gebied">
       <div class="list-actions">
-        <button class="save">Opslaan</button><button class="clear">Heel Nederland</button>
-        <button class="remove">Lijst verwijderen</button>
+        <button class="save">Opslaan</button>
+        <button class="remove">Gebied verwijderen</button>
       </div>
-      <small role="status"></small>
-    </details>
+    </section>
+    <small role="status"></small>
     <small class="coverage" aria-live="polite"></small>`;
   translateMarkup(root);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  const saved = find<HTMLSelectElement>(".saved");
-  explainChoice(saved, "areas");
+  const saved = find(".saved");
+  const create = find<HTMLButtonElement>(".clear");
   const search = find<HTMLInputElement>(".search");
   const name = find<HTMLInputElement>(".list-name");
   const save = find<HTMLButtonElement>(".save");
@@ -79,6 +73,7 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
   let active = "";
   let message = "";
   let dirty = false;
+  let creating = false;
   let blocked = false;
   let partial = false;
   function load() {
@@ -91,16 +86,13 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
   } catch { blocked = true; }
 
   const level = () => difficulty.value as Difficulty;
-  const empty = () => !chosen.size && map.value === "Mijn gebieden";
-  async function pool() {
-    if (empty()) return [];
-    return loadSelection(chosen, level());
-  }
+  // An empty selection would stand for all of the Netherlands.
+  const pool = async () => chosen.size ? loadSelection(chosen, level()) : [];
   function coverage() {
     if (manage) return;
     // Show exact counts without downloading road geometry while editing a list.
-    const count = empty() ? 0 : selectAreas(catalogue, chosen, level())
-      .reduce((n, area) => n + (area.roadGroup?.count ?? 1), 0);
+    const count = chosen.size ? selectAreas(catalogue, chosen, level())
+      .reduce((n, area) => n + (area.roadGroup?.count ?? 1), 0) : 0;
     const label = find(".coverage");
     label.textContent = count === 1 ? t("1 startgebied op dit niveau") : t("{n} startgebieden op dit niveau", { n: count });
     if (!count) label.textContent += " · " + t("Kies een ander niveau of voeg gebieden toe.");
@@ -108,15 +100,39 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
       t("Gebieden kunnen terugkomen. Startplekken liggen minstens {n} m uit elkaar.", { n: separationMetres });
     label.classList.toggle("short", !count);
   }
+  const nameIndex = () => ["nl", "en", "de", "fr"].indexOf(language) + 1;
+  function title(key: string) {
+    const record = options.get(key);
+    return record ? record.names?.[nameIndex()] || record.title : t("Gebied niet beschikbaar");
+  }
+  function savedRow(list: List) {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    const contents = document.createElement("small");
+    // A province and its capital can share a name.
+    const names = [...new Set(list.keys.map(title))];
+    const shown = 3;
+    button.dataset.list = list.id;
+    button.setAttribute("aria-pressed", String(list.id === active));
+    contents.textContent = dirty && list.id === active ? t("Niet opgeslagen")
+      : names.slice(0, shown).join(", ") + (names.length > shown ? " +" + (names.length - shown) : "");
+    button.append(list.name, contents);
+    button.onclick = () => {
+      if (list.id === active || !mayDiscard()) return;
+      choose(list.id);
+      // Rendering replaced the pressed button.
+      saved.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
+    };
+    row.append(button);
+    return row;
+  }
   function item(key: string, selected: boolean) {
     const record = options.get(key);
     const button = document.createElement("button");
     button.dataset.key = key;
-    const index = ["nl", "en", "de", "fr"].indexOf(language) + 1;
     if (record) {
-      const title = record.names?.[index] || record.title;
-      const context = parents[record.context]?.[index] || record.context;
-      button.textContent = (selected ? "− " : "+ ") + title + " · " + t(record.type)
+      const context = parents[record.context]?.[nameIndex()] || record.context;
+      button.textContent = (selected ? "− " : "+ ") + title(key) + " · " + t(record.type)
         + (context ? " · " + context : "")
         + (record.type === "Land" ? "" : " · " + areaName(record.country));
     } else {
@@ -126,7 +142,6 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     button.onclick = () => {
       if (selected) chosen.delete(key);
       else chosen.add(key);
-      map.value = "Mijn gebieden";
       dirty = true;
       message = "";
       search.value = "";
@@ -147,12 +162,17 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     save.disabled = blocked || !chosen.size || !name.value.trim();
   }
   function render() {
-    saved.replaceChildren(new Option(t(manage || map.value === "Mijn gebieden" ? "Nieuwe lijst" : "Heel Nederland"), ""));
-    for (const list of lists) saved.add(new Option(list.name, list.id));
-    if (dirty) saved.add(new Option(t("Niet opgeslagen"), "draft"));
-    saved.value = dirty ? "draft" : active;
-    find(".storage-warning").textContent = blocked ? t("Lijsten onleesbaar. Opslaan en verwijderen zijn uitgeschakeld.")
-      : partial ? t("Sommige lijsten zijn onleesbaar en blijven bewaard.") : "";
+    saved.replaceChildren(...lists.map(savedRow));
+    saved.hidden = create.hidden = !lists.length;
+    // Saved areas come first. Without any, start on a new one right away.
+    const fresh = !active && (creating || dirty || !lists.length);
+    create.setAttribute("aria-pressed", String(fresh));
+    find(".editor").hidden = !active && !fresh;
+    // Counting starts only makes sense once an area is open.
+    find(".coverage").hidden = manage || find(".editor").hidden;
+    find("h2").textContent = t(active ? "Gebied aanpassen" : "Nieuw gebied");
+    find(".storage-warning").textContent = blocked ? t("Je gebieden zijn onleesbaar. Opslaan en verwijderen zijn uitgeschakeld.")
+      : partial ? t("Sommige gebieden zijn onleesbaar en blijven bewaard.") : "";
     remove.hidden = !active;
     remove.disabled = blocked;
     find(".chosen").replaceChildren(...[...chosen].map(key => item(key, true)));
@@ -161,20 +181,24 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     matches();
     coverage();
   }
+  function mayDiscard() {
+    const original = lists.find(row => row.id === active)?.name ?? "";
+    return !dirty && name.value.trim() === original || confirm(t("Niet-opgeslagen wijzigingen weggooien?"));
+  }
   function choose(id: string) {
     const list = lists.find(row => row.id === id);
-    if (list) map.value = "Mijn gebieden";
     active = list?.id ?? "";
     chosen.clear();
     list?.keys.forEach(key => chosen.add(key));
     name.value = list?.name ?? "";
     search.value = message = "";
-    dirty = false;
+    dirty = creating = false;
     render();
   }
   async function store(replacement?: List) {
     if (blocked || root.inert) return;
     const original = lists.find(row => row.id === active);
+    let stored = false;
     function write() {
       // Re-read inside the lock. Other tabs can edit unrelated lists freely.
       const latest = load();
@@ -188,29 +212,32 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
         lists = latest.lists;
         active = "";
         dirty = true;
-        message = "Deze lijst is elders gewijzigd. Kies de lijst opnieuw of sla je wijzigingen onder een andere naam op.";
+        message = "Dit gebied is elders gewijzigd. Kies het opnieuw of sla je wijzigingen onder een andere naam op.";
         return;
       }
       const raw = JSON.stringify(rows);
       localStorage.setItem(listStorage, raw);
       lists = readLists(raw).lists;
       choose(replacement?.id ?? "");
-      message = replacement ? "Lijst opgeslagen." : "Lijst verwijderd.";
+      stored = true;
+      message = replacement ? "Gebied opgeslagen." : "Gebied verwijderd.";
     }
     root.inert = true;
     try {
       if (navigator.locks) await navigator.locks.request(listStorage, write);
       else write();
     } catch {
-      message = "Lijsten niet beschikbaar. Je kunt wel spelen.";
+      message = "Je gebieden zijn niet beschikbaar. Je kunt wel spelen.";
       try { load(); } catch { blocked = true; }
     } finally {
       root.inert = false;
     }
     render();
+    // Making the form inert dropped the focus.
+    const next = !stored ? name : saved.querySelector<HTMLElement>("[aria-pressed=true]") ?? (create.hidden ? search : create);
+    next.focus();
   }
   search.oninput = matches;
-  saved.onchange = () => choose(saved.value);
   name.oninput = () => {
     find("[role=status]").textContent = message = "";
     updateSave();
@@ -218,30 +245,19 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
   save.onclick = () => {
     void store({ id: active || crypto.randomUUID(), name: name.value.trim(), keys: [...chosen] });
   };
-  if (manage) {
-    find("details").setAttribute("open", "");
-    find(".coverage").hidden = true;
-    find(".clear").textContent = "Nieuwe lijst";
-    translateMarkup(find(".clear"));
-  }
-  find(".clear").onclick = () => {
-    if (!manage) map.value = "Nederland";
+  create.onclick = () => {
+    if (create.getAttribute("aria-pressed") === "true") return search.focus();
+    if (!mayDiscard()) return;
     choose("");
+    creating = true;
+    render();
     search.focus();
   };
   remove.onclick = () => {
-    if (active && confirm(t("Deze lijst verwijderen?"))) void store();
+    if (active && confirm(t("Dit gebied verwijderen?"))) void store();
   };
   difficulty.addEventListener("change", coverage);
   rounds.addEventListener("change", coverage);
-  function show() {
-    if (map.value === "Nederland") choose("");
-    if (map.value === "Mijn gebieden") { find<HTMLDetailsElement>("details").open = true; render(); }
-  }
-  if (!manage) {
-    map.addEventListener("change", show);
-    show();
-  }
   localize(root, render);
-  return { pool, restricted: () => chosen.size > 0 };
+  return { pool };
 }

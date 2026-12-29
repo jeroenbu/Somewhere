@@ -762,7 +762,7 @@ export function openGroup(root: HTMLElement) {
     el("street").inert = locked;
     const back = el("hints").querySelector<HTMLButtonElement>(".return-start");
     if (back) back.disabled = locked;
-    const jump = el("hints").querySelector<HTMLElement>(".jump");
+    const jump = el("street").querySelector<HTMLElement>(".jump");
     if (jump) jump.hidden = !playing || locked || !!watching || !!submitted;
     if (!active || !relay) return clock.hide();
     const { explorer, deadline, turn, turns } = relay;
@@ -797,7 +797,7 @@ export function openGroup(root: HTMLElement) {
     // Only the guide sees the answer before the reveal.
     const answer = guiding() ? prepared?.actual ?? (round.mode === "practice" ? texel : undefined) : undefined;
     if (prepared) map!.draw(pin, marks([...proposals]), answer, rings, false);
-    else renderMap(el("map"), place, pin, answer, 0, marks([...proposals]), rings);
+    else renderMap(el("map"), place, pin, answer, marks([...proposals]), rings);
   }
   guess.onclick = () => {
     if (phase === "play" && playing && pin && !submitted && valid(draft())) {
@@ -916,7 +916,7 @@ export function openGroup(root: HTMLElement) {
       : round.coop ? [] : marks(results);
     el("probe-controls").hidden = true;
     if (prepared) map!.draw(shared, pins, actual, circles());
-    else renderMap(el("map"), () => {}, shared, actual, 0, pins, circles());
+    else renderMap(el("map"), () => {}, shared, actual, pins, circles());
     const rows: [key: number, color: string, name: () => string, answer: Answer][] = round.teams
       ? sides.map(([team, answer]) => [-team, teamColor(team),
         () => teamLabel(team) + (playing && lineup.get(me) === team ? " " + t("(jij)") : ""), answer])

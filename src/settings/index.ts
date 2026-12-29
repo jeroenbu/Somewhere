@@ -265,7 +265,7 @@ export function openSettings(root: HTMLElement): void {
         row("visits", before.visits, after.visits);
         if (before.unreadable) row("unreadable", before.unreadable, after.unreadable);
         if (!atlasOnly) {
-          for (const key of ["journal", "quiz", "lists", "best", "history", "language"] as const) row(key, before[key], after[key]);
+          for (const key of ["journal", "quiz", "lists", "favourites", "best", "history", "language"] as const) row(key, before[key], after[key]);
           for (const key of ["theme", "movement"] as const) row(key, label(before.settings[key]), label(after.settings[key]));
           row("rounds", before.settings.rounds, after.settings.rounds);
           row("large", before.settings.largeMap ? "✓" : "–", after.settings.largeMap ? "✓" : "–");

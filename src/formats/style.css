@@ -1,5 +1,9 @@
 .formats { width: 100%; max-width: none; margin: 0; }
 .formats label { margin-top: 6px; min-width: 0; }
+#start #settings > .formats { display: grid; padding: 0; background: none; }
+#settings > .formats > summary { display: none; }
+#settings > .formats label { margin: 0 0 8px; }
+#settings > .formats label:last-of-type { margin-bottom: 0; }
 .formats select, .format-round :is(input, select) { min-width: 0; width: 100%; font-size: 16px; }
 .format-round, .format-results { font-size: 14px; overflow-wrap: anywhere; }
 .format-round > div { display: flex; align-items: center; gap: 8px; }

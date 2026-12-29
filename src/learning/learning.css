@@ -75,7 +75,7 @@
 .learn-land { fill: var(--learn-sand); stroke: #90a99e; stroke-width: .5; }
 .learn-land[role=button] { cursor: pointer; }
 .learn-land[role=button]:hover { stroke: var(--learn-ink); stroke-width: 1.2; }
-.learn-land:focus-visible { outline: none; stroke: #087ab1; stroke-width: 2.5; }
+.learn-land:focus-visible { outline: none; stroke: var(--focus); stroke-width: 2.5; }
 .learn-land.few { opacity: .62; }
 .learn-dot { stroke: #fff; stroke-width: 1.5; }
 .learn-outline { fill: none; stroke: var(--learn-ink); stroke-width: 1.8; pointer-events: none; }
@@ -213,3 +213,35 @@
   .quiz-options { grid-template-columns: minmax(0, 1fr); }
   .learn h3 { font-size: 22px; }
 }
+
+/* Dark theme: the learning cards follow the theme instead of staying white under light text. */
+[data-theme=dark] .learn {
+  --learn-ink: var(--ink);
+  --learn-teal: #8fd3c7;
+  --learn-rust: var(--accent);
+  --learn-line: #fff8e947;
+  --learn-card: var(--surface);
+}
+[data-theme=dark] :is(.learn-metrics button, .learn-actions button, .quiz-options button, .learn-danger,
+  .learn select, .learn textarea, .learn-countries button, .learn-pairs button, .learn-places button) {
+  background: var(--paper);
+  border-color: #fff8e947;
+}
+[data-theme=dark] .learn button:enabled:hover { background: #366360; }
+[data-theme=dark] :is(.learn [aria-pressed=true], .learn .quiz-next) { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+[data-theme=dark] :is(.learn [aria-pressed=true], .learn .quiz-next):hover { background: #e9dfc9 !important; color: var(--paper); }
+[data-theme=dark] .learn [aria-pressed=true] :is(small, strong) { color: var(--paper); }
+[data-theme=dark] :is(.learn-muted, .learn small, .learn-verdict, .learning-explain .learn-muted) { color: #d5e3df; }
+[data-theme=dark] .learn-danger { color: var(--accent) !important; }
+[data-theme=dark] .learn-hint { background: var(--surface); }
+[data-theme=dark] .learn-places [aria-current=true] { background: var(--surface); }
+[data-theme=dark] .learn-compare-list .differs { background: #4a3a30; }
+[data-theme=dark] :is(.quiz-options .correct, .quiz-options .wrong) { color: #153e3d; }
+[data-theme=dark] .log-tabs { border-color: #fff8e947; }
+[data-theme=dark] .log-tabs button { color: var(--ink); }
+[data-theme=dark] .log-tabs [aria-selected=true] { color: var(--paper); background: var(--ink); border-bottom-color: var(--accent); }
+[data-theme=dark] :is(.meta-guide, .learning-explain) { color: var(--ink); background: var(--paper); border-color: #fff8e947; }
+[data-theme=dark] .meta-guide a { color: var(--accent); }
+[data-theme=dark] :is(.meta-guide, .learning-explain) .learn-compare-list li { color: var(--ink); background: var(--surface); border-color: #fff8e947; }
+[data-theme=dark] :is(.meta-guide, .learning-explain) .learn-compare-list .differs { background: #4a3a30; border-color: var(--accent); }
+[data-theme=dark] :is(.meta-guide, .learning-explain) .differs .learn-verdict { color: var(--accent); }

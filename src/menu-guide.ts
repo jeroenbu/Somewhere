@@ -25,8 +25,8 @@ const guides: Record<string, string[]> = {
   ],
   gebieden: [
     "Mijn gebieden",
-    "Zoek een land, streek, plaats of buurt. Voeg meerdere gebieden toe, geef je lijst een naam en sla hem op.",
-    "Kies bij ‘Waar ben ik?’ de kaart ‘Mijn gebieden’ en selecteer je lijst. Je kunt je lijsten hier ook aanpassen of verwijderen.",
+    "Zoek een land, streek, plaats of buurt. Combineer er zoveel je wilt, geef het geheel een naam en sla het op.",
+    "Kies bij ‘Waar ben ik?’ de kaart ‘Mijn gebieden’ en daarna je eigen gebied. Hier kun je je gebieden ook aanpassen of verwijderen.",
   ],
   metagids: [
     "Metagids", "Kies een land en leer het herkennen aan de rijrichting, het schrift en het landschap.",
@@ -49,7 +49,7 @@ const guides: Record<string, string[]> = {
   oefenen: [
     "Oefenronde",
     "Probeer het spel met een illustratie van een vuurtoren. Je hebt geen Google-sleutel nodig.",
-    "Kies een plek op de voorbeeldkaart en bevestig je gok. Je kunt ook eerst een hint vragen of een cirkel rond je gok tekenen.",
+    "Kies een plek op de voorbeeldkaart en bevestig je gok. Je kunt ook eerst een hint vragen.",
   ],
 };
 
@@ -114,6 +114,15 @@ export function menuGuide(menu: HTMLElement, hasStreet: boolean) {
     link.onmouseenter = link.onfocus = preview;
     button.onclick = () => show(current === row ? undefined : row);
   }
+  // Guides open below learning and settings; the right-hand card grows to fit the open guide.
+  const tools = options.querySelector<HTMLElement>(".menu-tools");
+  const measure = new ResizeObserver(() => {
+    if (tools) options.style.setProperty("--tools-height", tools.offsetHeight + "px");
+    const open = options.querySelector<HTMLElement>(".menu-guide:not([hidden])");
+    options.style.setProperty("--guide-height", (open?.offsetHeight ?? 0) + "px");
+  });
+  if (tools) measure.observe(tools);
+  for (const guide of options.querySelectorAll(".menu-guide")) measure.observe(guide);
   compact.onchange = () => show();
   options.onmouseleave = () => {
     if (!compact.matches && !options.contains(document.activeElement)) show();

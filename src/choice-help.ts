@@ -1,8 +1,9 @@
 import { t, translatedText } from "./i18n/i18n.ts";
 
 const help = {
-  region: "Kies waar je wilt spelen. Een themareis combineert plekken uit verschillende landen.",
-  areas: "Kies een bewaarde lijst of zoek gebieden en sla ze samen op onder één naam.",
+  region: "Speel overal ter wereld of kies een werelddeel, land, streek of thema. Met de ster bewaar je favorieten.",
+  theme: "Je speelt op plekken rond dit thema, verspreid over verschillende landen.",
+  areas: "Kies een van je gebieden of stel een nieuw gebied samen.",
   mixed: "Je krijgt een mix van steden, dorpen en buitengebieden.",
   easy: "Je speelt in stedelijk gebied. Let op straatnamen en winkels.",
   hard: "Je speelt buiten de stad. Zoek aanwijzingen in het landschap en langs de weg.",
@@ -25,10 +26,8 @@ const help = {
   guide: "Als gids kies je het startgebied voor de anderen. Je raadt zelf niet mee.",
   challenge: "Zoek een plaats en kies een resultaat. De volgorde van je lijst bepaalt de reis.",
   code: "Plak de reiscode van de maker om dezelfde plekken te spelen.",
-  radius: "Kies hoe ver je ernaast denkt te zitten. Na afloop zie je of de startplek in je cirkel lag.",
   filter: "Bekijk alle rondes of alleen plekken die je hebt gemarkeerd.",
   practice: "Oefen vooral landen waar je het verst naast zat. Zonder eerdere rondes speel je wereldwijd.",
-  revisit: "Bezoek eerdere startplekken uit je atlas vanuit een andere kijkrichting. De afstandsregel vervalt.",
 };
 
 type Topic = keyof typeof help;
@@ -51,4 +50,12 @@ export function explainChoice(control: HTMLElement, topic: Topic | ((value: stri
   };
   translatedText(note, describe);
   control.addEventListener("change", () => { note.textContent = describe(); });
+  // On wide start screens the note opens beside the form, level with its own field.
+  const field = control.closest("label");
+  const align = () => {
+    const form = field?.closest("#settings");
+    if (field && form) note.style.top = field.getBoundingClientRect().top - form.getBoundingClientRect().top + "px";
+  };
+  field?.addEventListener("mouseenter", align);
+  field?.addEventListener("focusin", align);
 }

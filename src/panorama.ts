@@ -1,8 +1,8 @@
 import { startsKey } from "./settings/keys.ts";
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import { countryRoads, type ListArea, type Place, type WorldArea } from "./game/locations.ts";
-import { ahead, jumps, worldRoadPoint, freshStart, historyLimit, separationMetres, listPoint, insideArea, distance, searchPoint, type Point } from "./game/game.ts";
-import { locale, t, translatedText } from "./i18n/i18n.ts";
+import { ahead, jump, worldRoadPoint, freshStart, historyLimit, separationMetres, listPoint, insideArea, distance, searchPoint, type Point } from "./game/game.ts";
+import { locale, localize, t, translatedText } from "./i18n/i18n.ts";
 
 const key = import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim();
 export const hasStreet = Boolean(key);
@@ -79,15 +79,9 @@ export function createGuessMap(root: HTMLElement, place: (point: Point) => void)
   return map;
 }
 
-export function centreGuessMap(map: google.maps.Map, region = "Wereld") {
-  map.setCenter(
-    region === "Nederland"
-      ? { lat: 52.2, lng: 5.4 }
-      : region === "Europa"
-        ? { lat: 50, lng: 10 }
-        : { lat: 20, lng: 0 },
-  );
-  map.setZoom(region === "Nederland" ? 6 : region === "Europa" ? 3 : 1);
+export function centreGuessMap(map: google.maps.Map) {
+  map.setCenter({ lat: 20, lng: 0 });
+  map.setZoom(1);
 }
 
 type Target = Point | Place[] | string | ((tried: WorldArea[]) => WorldArea);
@@ -213,75 +207,79 @@ export type StreetView = { pano: string; heading: number; pitch: number; zoom: n
 
 type Step = (cost: number) => void;
 
+// One translucent button over the panorama: it jumps the way the player looks.
 function jumpControls(street: google.maps.StreetViewPanorama, charged: boolean, move: (pano: string, cost: number) => void) {
-  const box = document.createElement("details");
+  const { metres, cost } = jump;
+  const box = document.createElement("div");
   box.className = "jump";
-  const summary = document.createElement("summary");
-  translatedText(summary, () => t("Spring vooruit"));
+  const button = document.createElement("button");
+  button.type = "button";
+  const arrow = document.createElement("span");
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.textContent = "↑";
+  const text = document.createElement("span");
+  button.append(arrow, text);
+  localize(button, () => {
+    text.textContent = metres + " m" + (charged ? " · −" + cost : "");
+    button.title = charged ? t("Spring {metres} m vooruit · −{cost} punten", { metres, cost })
+      : t("Spring {metres} m vooruit", { metres });
+    button.setAttribute("aria-label", button.title);
+  });
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  const ready = () => t("Kijk in de richting waarin je wilt springen.");
-  translatedText(status, ready);
-  box.append(summary, status);
+  box.append(button, status);
   let generation = 0;
   let busy = false;
   function reset() {
     generation++;
     busy = false;
     box.removeAttribute("aria-busy");
-    translatedText(status, ready);
-    for (const button of box.querySelectorAll("button")) button.removeAttribute("aria-disabled");
+    button.removeAttribute("aria-disabled");
+    translatedText(status, () => "");
   }
-  for (const { metres, cost } of jumps) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = (metres === 1000 ? "1 km" : metres + " m") + (charged ? " · −" + cost : "");
-    box.append(button);
-    button.onclick = async () => {
-      const origin = street.getPosition()?.toJSON();
-      if (!origin || busy || box.hidden) return;
-      const request = ++generation;
-      const view = street.getPov();
-      const location = ahead(origin, view.heading, metres);
-      const radius = Math.min(120, metres / 4);
-      busy = true;
-      box.setAttribute("aria-busy", "true");
-      for (const item of box.querySelectorAll("button")) item.setAttribute("aria-disabled", "true");
-      translatedText(status, () => t("Zoeken…"));
-      let timer: number | undefined;
-      try {
-        const response = new google.maps.StreetViewService().getPanorama({
-          location, radius, preference: "nearest",
-          sources: [google.maps.StreetViewSource.GOOGLE, google.maps.StreetViewSource.OUTDOOR],
-        });
-        const { data } = await Promise.race([response, new Promise<never>((_, reject) => {
-          timer = window.setTimeout(reject, 8000);
-        })]);
-        if (generation !== request) return;
-        const id = data.location?.pano;
-        const point = data.location?.latLng?.toJSON();
-        if (!id || id === street.getPano() || !point || distance(point, location) * 1000 > radius
-          || !data.links?.some(link => link.pano && link.pano !== id)) throw Error("No suitable panorama");
-        if (!box.hidden && box.isConnected) {
-          move(id, cost);
-          street.setPov(view);
-          if (box.contains(document.activeElement)) summary.focus({ preventScroll: true });
-          box.open = false;
-        }
-        reset();
-      } catch {
-        if (generation !== request) return;
-        reset();
-        translatedText(status, () => t("Geen straatbeeld gevonden. Probeer een andere richting."));
-      } finally {
-        window.clearTimeout(timer);
+  button.onclick = async () => {
+    const origin = street.getPosition()?.toJSON();
+    if (!origin || busy || box.hidden) return;
+    const request = ++generation;
+    const view = street.getPov();
+    const location = ahead(origin, view.heading, metres);
+    const radius = Math.min(120, metres / 4);
+    busy = true;
+    box.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
+    translatedText(status, () => t("Zoeken…"));
+    let timer: number | undefined;
+    try {
+      const response = new google.maps.StreetViewService().getPanorama({
+        location, radius, preference: "nearest",
+        sources: [google.maps.StreetViewSource.GOOGLE, google.maps.StreetViewSource.OUTDOOR],
+      });
+      const { data } = await Promise.race([response, new Promise<never>((_, reject) => {
+        timer = window.setTimeout(reject, 8000);
+      })]);
+      if (generation !== request) return;
+      const id = data.location?.pano;
+      const point = data.location?.latLng?.toJSON();
+      if (!id || id === street.getPano() || !point || distance(point, location) * 1000 > radius
+        || !data.links?.some(link => link.pano && link.pano !== id)) throw Error("No suitable panorama");
+      if (!box.hidden && box.isConnected) {
+        move(id, cost);
+        street.setPov(view);
       }
-    };
-  }
+      reset();
+    } catch {
+      if (generation !== request) return;
+      reset();
+      translatedText(status, () => t("Geen straatbeeld gevonden. Probeer een andere richting."));
+    } finally {
+      window.clearTimeout(timer);
+    }
+  };
   return { box, reset };
 }
 
-function trackSteps(street: google.maps.StreetViewPanorama, start: string, step: Step | undefined, controls: HTMLElement, heading: number) {
+function trackSteps(street: google.maps.StreetViewPanorama, start: string, step: Step | undefined, controls: HTMLElement,
+  overlay: HTMLElement) {
   const back = document.createElement("button");
   back.className = "return-start";
   back.type = "button";
@@ -292,14 +290,15 @@ function trackSteps(street: google.maps.StreetViewPanorama, start: string, step:
     pending = { id, cost };
     street.setPano(id);
   });
-  controls.append(back, jump.box);
+  controls.append(back);
+  overlay.append(jump.box);
   back.onclick = () => {
     jump.reset();
     pending = undefined;
     previous = start;
     back.hidden = true;
     street.setPano(start);
-    street.setPov({ heading, pitch: 0 });
+    street.setPov({ heading: 0, pitch: 0 });
     street.setZoom(1);
   };
   let previous = start;
@@ -321,7 +320,7 @@ function trackSteps(street: google.maps.StreetViewPanorama, start: string, step:
 }
 
 export function showStreet(root: HTMLElement, pano: string, step?: Step, controls?: HTMLElement,
-  onFailure?: AuthHandler, movement?: string, heading = 0) {
+  onFailure?: AuthHandler, movement?: string) {
   const container = document.createElement("div");
   container.style.height = movement ? "100%" : "clamp(240px, 42svh, 540px)";
   container.style.isolation = "isolate";
@@ -330,7 +329,7 @@ export function showStreet(root: HTMLElement, pano: string, step?: Step, control
   const walk = !movement || movement === "walk";
   const street = new google.maps.StreetViewPanorama(container, {
     clickToGo: walk, linksControl: walk,
-    ...streetOptions, pano, pov: { heading, pitch: 0 }, zoom: 1, visible: true,
+    ...streetOptions, pano, pov: { heading: 0, pitch: 0 }, zoom: 1, visible: true,
   });
   const handler: AuthHandler = error => onFailure?.(error);
   viewerFailure = handler;
@@ -339,7 +338,7 @@ export function showStreet(root: HTMLElement, pano: string, step?: Step, control
     waitingError = undefined;
     queueMicrotask(() => { if (viewerFailure === handler) handler(error); });
   }
-  const track = (id: string) => walk && controls ? trackSteps(street, id, step, controls, heading) : undefined;
+  const track = (id: string) => walk && controls ? trackSteps(street, id, step, controls, root) : undefined;
   let tracker = track(pano);
   function stopTracking() {
     tracker?.stop();
@@ -350,7 +349,7 @@ export function showStreet(root: HTMLElement, pano: string, step?: Step, control
     restart(id: string) {
       stopTracking();
       street.setPano(id);
-      street.setPov({ heading, pitch: 0 });
+      street.setPov({ heading: 0, pitch: 0 });
       street.setZoom(1);
       tracker = track(id);
     },

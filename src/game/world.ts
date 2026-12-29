@@ -1,7 +1,7 @@
 import { explainChoice } from "../choice-help.ts";
 import { worldKey as key } from "../settings/keys.ts";
 import { curatedKey } from "./version.ts";
-import { historyLimit, pickWorld, type Difficulty } from "./game.ts";
+import { areaDetails, historyLimit, pickWorld, type AreaDetail, type CompassPoint, type Difficulty } from "./game.ts";
 import { worldAreas, type WorldArea } from "./locations.ts";
 import { locale, t, translateMarkup } from "../i18n/i18n.ts";
 
@@ -51,6 +51,27 @@ export function areaName(name: string) {
   if (!names.has(locale)) names.set(locale, new Intl.DisplayNames([locale], { type: "region" }));
   return names.get(locale)!.of(name)!;
 }
+let details: Map<WorldArea, AreaDetail> | undefined;
+const directions: Record<CompassPoint, () => string> = {
+  noorden: () => t("ten noorden"), noordoosten: () => t("ten noordoosten"), oosten: () => t("ten oosten"),
+  zuidoosten: () => t("ten zuidoosten"), zuiden: () => t("ten zuiden"), zuidwesten: () => t("ten zuidwesten"),
+  westen: () => t("ten westen"), noordwesten: () => t("ten noordwesten"),
+};
+
+// Tells apart World areas that share a name: "Amsterdam · road outside town, 19 km north · Netherlands".
+export function areaLabel(area: WorldArea) {
+  details ??= areaDetails(worldAreas);
+  const detail = details.get(area);
+  let text = area.title;
+  if (detail) {
+    text += " · " + t(area.clue);
+    if (detail.direction && detail.km)
+      text += ", " + t("{km} km {direction}", { km: detail.km, direction: directions[detail.direction]() });
+    if (detail.variant) text += " (" + detail.variant + ")";
+  }
+  return text + " · " + areaName(area.country);
+}
+
 export function worldTitle(area: Pick<WorldArea, "title" | "country">) {
   return t("Omgeving van {place}", { place: area.title }) + " · " + areaName(area.country);
 }

@@ -43,6 +43,20 @@ async function newPage(server, viewport, quota, context) {
   return page;
 }
 
+// Walk through the map window. The last key makes the choice and closes it.
+async function chooseMap(page, ...keys) {
+  await page.click("#region");
+  for (const key of keys) await page.click('.map-choice .pick[data-key="' + key + '"]');
+  await page.waitForSelector(".map-choice[open]", { state: "detached" });
+}
+// Once a list exists, the editor sits one step further, next to the saved lists.
+async function editAreas(page) {
+  await page.click("#region");
+  await page.click('.map-choice .pick[data-key="Mijn gebieden"]');
+  if (await page.locator(".map-choice[open]").count()) await page.click('.map-choice .pick[data-key="Mijn gebieden"]');
+  await page.waitForSelector("#areas .saved", { state: "attached" });
+}
+
 async function manageLists(server) {
   const page = await newPage(server, { width: 360, height: 800 });
   const files = new Set();
@@ -57,19 +71,19 @@ async function manageLists(server) {
   await page.click(".save");
   await page.waitForSelector("#areas:not([inert])");
   await page.reload();
-  await page.selectOption(".saved", { label: "Reis" });
+  await page.click('.saved button:has-text("Reis")');
   await page.fill(".list-name", "Italië");
   await page.click(".save");
   await page.waitForSelector("#areas:not([inert])");
   await page.click(".clear");
   assert.equal(await page.inputValue(".list-name"), "");
-  await page.selectOption(".saved", { label: "Italië" });
+  await page.click('.saved button:has-text("Italië")');
   assert.equal(await page.locator(".chosen button").count(), 1);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   page.once("dialog", dialog => dialog.accept());
   await page.click(".remove");
   await page.waitForSelector("#areas:not([inert])");
-  assert.equal(await page.locator(".saved option").count(), 1);
+  assert.equal(await page.locator(".saved button").count(), 0);
   assert.deepEqual([...files], ["/data/area-index.bin"]);
   await page.close();
   console.log("Standalone area management without a Google key OK");
@@ -114,13 +128,13 @@ async function streak(server) {
   await page.selectOption("#language", "en");
   assert.equal(await page.inputValue("#country"), correct);
   await page.click("#guess");
-  assert.match(await page.innerText("#status"), /Streak 1 · Best 1/);
+  assert.match(await page.innerText("#status"), /Streak\s+1\s+Best\s+1/);
   await page.click("#guess");
   await page.waitForSelector("#country");
   await page.evaluate(() => window.gm_authFailure());
   await page.waitForSelector("#country", { state: "hidden" });
   assert.match(await page.innerText("#error"), /billing/);
-  assert.match(await page.innerText("#status"), /Streak 1 · Best 1/);
+  assert.match(await page.innerText("#start .score"), /Streak\s+1\s+Best\s+1/);
   await page.click("#play");
   await page.waitForSelector("#country");
   await page.selectOption("#country", await country() === "NL" ? "FR" : "NL");
@@ -129,16 +143,16 @@ async function streak(server) {
   assert.equal(reservations, 3);
   await page.click("#guess");
   await page.waitForSelector("#play");
-  assert.match(await page.innerText("#status"), /Streak 0 · Best 1/);
+  assert.match(await page.innerText("#start .score"), /^Best\s+1$/);
   await page.click("#play");
   await page.waitForSelector("#country");
   await page.selectOption("#country", await country());
   await page.click("#guess");
-  assert.match(await page.innerText("#status"), /Streak 1 · Best 1/);
+  assert.match(await page.innerText("#status"), /Streak\s+1\s+Best\s+1/);
   assert.equal(reservations, 4);
   await page.reload();
-  await page.waitForSelector("#status");
-  assert.match(await page.innerText("#status"), /Streak 0 · Best 1/);
+  await page.waitForSelector("#start .score");
+  assert.match(await page.innerText("#start .score"), /^Best\s+1$/);
   await page.close();
   console.log("Country streak, language changes and local best OK");
 }
@@ -147,9 +161,9 @@ async function loenen(server) {
   const page = await newPage(server, { width: 1366, height: 768 }, route =>
     route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } }));
   await page.click('a[href="#waar"]');
-  await page.click(".start-actions a");
+  await page.click("#back");
   await page.click('a[href="#waar"]');
-  await page.selectOption("#region", "Mijn gebieden");
+  await editAreas(page);
   await page.fill(".search", "Loenen");
   await page.click('.matches [data-key="BAG:2251"]');
   assert.match(await page.innerText(".coverage"), /3 startgebieden.*500 m/);
@@ -192,34 +206,47 @@ async function walking(server) {
   assert.ok(await page.isHidden("#shortcuts span:nth-child(3)"));
   assert.deepEqual(await page.evaluate(() => [window.mockStreet.getPano(), window.mockStreet.getZoom(),
     window.mockStreet.getPov(), window.calls.panoramas]), ["test", 1, { heading: 0, pitch: 0 }, 1]);
-  await page.click(".jump summary");
+  // Jump ahead floats over the panorama, uncovered, and jumps the way the player looks.
+  const jumpButton = page.locator("#street .jump button");
+  // The map panel leaves room for the button on a phone held sideways.
+  const size = page.viewportSize();
+  for (const width of [667, 740, 844]) {
+    await page.setViewportSize({ width, height: 360 });
+    const [jump, panel] = [await jumpButton.boundingBox(), await page.locator("#panel").boundingBox()];
+    assert.ok(jump.x >= panel.x + panel.width && jump.x + jump.width <= width, JSON.stringify({ width, jump, panel }));
+  }
+  await page.setViewportSize(size);
+  assert.match(await jumpButton.innerText(), /500 m · −10/);
+  assert.ok(await jumpButton.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest("button") === button;
+  }), "Nothing covers the jump button");
   await page.evaluate(() => { window.failSearches = 1; });
-  await page.click(".jump button");
+  await jumpButton.click();
   await page.waitForSelector(".jump:not([aria-busy])");
   assert.ok(await page.locator(".jump button:focus").count());
   assert.match(await page.innerText(".jump p"), /Geen straatbeeld/);
   assert.doesNotMatch(await page.innerText("#hints small"), /Sprongen/);
   await page.evaluate(() => { mockStreet.setPov({ heading: 90, pitch: 0 }); });
-  await page.locator(".jump button").nth(1).click();
-  await page.waitForSelector(".jump:not([open])");
-  assert.ok(await page.locator(".jump summary:focus").count());
+  await jumpButton.click();
+  await page.waitForFunction(() => document.querySelector(".jump p").textContent === "");
+  assert.ok(await page.locator(".jump button:focus").count());
   assert.ok(await page.evaluate(() => calls.search.lng > 4 && Math.abs(calls.search.lat - 52) < 0.0001));
-  assert.match(await page.innerText("#hints small"), /3 stappen · −3 punten · Sprongen · −4 punten/);
+  assert.match(await page.innerText("#hints small"), /3 stappen · −3 punten · Sprongen · −10 punten/);
   await page.click(".return-start");
-  await page.click(".jump summary");
   await page.evaluate(() => { window.delayJump = true; });
-  await page.click(".jump button");
+  await jumpButton.click();
   await page.evaluate(() => { mockStreet.setPano("manual"); completeJump(); });
   assert.equal(await page.evaluate(() => mockStreet.getPano()), "manual");
   await page.evaluate(() => { window.delayJump = true; });
-  await page.locator(".jump button").last().click();
+  await jumpButton.click();
   await page.click("#map");
   await page.click("#guess");
   await page.evaluate(() => completeJump());
   assert.equal(await page.evaluate(() => mockStreet.getPano()), "manual");
-  assert.match(await page.innerText("#answer"), /4 stappen · −4 punten · Sprongen · −4 punten/);
+  assert.match(await page.innerText("#answer"), /4 stappen · −4 punten · Sprongen · −10 punten/);
   await page.click(".format-results summary");
-  assert.match(await page.innerText(".format-results"), /Sprongen · −4 punten/);
+  assert.match(await page.innerText(".format-results"), /Sprongen · −10 punten/);
   await page.reload();
   await page.selectOption("#movement", "still");
   await page.click("#play");
@@ -276,12 +303,9 @@ async function practice(server, width, height) {
   });
   assert(await page.isDisabled("#guess"));
   await page.click("svg.atlas");
-  await page.click("#extras summary");
-  await page.selectOption("#radius", "3000");
-  await page.fill("#note", "Duinen");
-  assert.equal(await page.locator("#map path").count(), 2);
+  assert.equal(await page.locator("#extras, #radius, #note, #area").count(), 0);
   await page.click("#guess");
-  assert.match(await page.innerText("#answer"), /Texel.*km.*cirkel/);
+  assert.match(await page.innerText("#answer"), /Texel.*km/);
   await page.waitForSelector(".format-results summary");
   assert.equal(await page.locator("#clue").count(), 0);
   assert(
@@ -306,7 +330,7 @@ async function checkStart(server, deniedRound, status) {
     return route.fulfill({ json: { allowed: true, remaining: 5 - reservations, limit: 5 } });
   });
   await page.click('a[href="#waar"]');
-  await page.selectOption("#region", "Aan zee");
+  await chooseMap(page, "Aan zee");
   await page.selectOption("#rounds", "3");
   await page.selectOption("#movement", "still");
   await page.click("#play");
@@ -366,7 +390,7 @@ async function internationalRoads(server) {
     if (request.resourceType() === "fetch" && request.url().includes("/data/roads/")) packs.push(new URL(request.url()).pathname);
   });
   await page.click('a[href="#waar"]');
-  await page.selectOption("#region", "Mijn gebieden");
+  await editAreas(page);
   await page.fill(".search", "Bueng Kan");
   await page.click('.matches [data-key="NE:THA-5499"]');
   await page.selectOption("#difficulty select", "easy");
@@ -379,13 +403,16 @@ async function internationalRoads(server) {
   await page.waitForSelector("#game");
   assert.deepEqual(packs, ["/data/roads/TH.bin"]);
   assert.equal(reservations, 1);
-  for (let i = 0; i < 3; i++) await page.click("#hints button");
-  assert.equal(await page.innerText("#hints span"), "Azië");
+  // The selection lies in one country, so no hint may repeat that.
+  while (await page.isEnabled("#hints button")) {
+    await page.click("#hints button");
+    assert.doesNotMatch(await page.innerText("#hints span"), /halfrond|Azië|^Thailand$/);
+  }
   await page.click("#map");
   await page.click("#guess");
   assert.match(await page.innerText("#answer"), /Bueng Kan.*Thailand/);
   await page.close();
-  console.log("New road-only region, lazy country loading and Asian hints OK");
+  console.log("New road-only region, lazy country loading and hints within one country OK");
 }
 
 async function mixedSelection(server) {
@@ -395,7 +422,7 @@ async function mixedSelection(server) {
     return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
   });
   await page.click('a[href="#waar"]');
-  await page.selectOption("#region", "Mijn gebieden");
+  await editAreas(page);
   await page.click("#play");
   await page.waitForSelector("#error:not(:empty)");
   assert.equal(reservations, 0);
@@ -408,8 +435,8 @@ async function mixedSelection(server) {
   await page.click("#areas .save");
   await page.waitForSelector("#areas:not([inert])");
   await page.reload();
-  await page.selectOption("#region", "Mijn gebieden");
-  await page.selectOption(".saved", { label: "Reis" });
+  await editAreas(page);
+  await page.click('.saved button:has-text("Reis")');
   assert.equal(await page.locator("#areas .chosen button").count(), 5);
   await page.selectOption("#language", "en");
   assert.match(await page.innerText(".chosen"), /Tuscany/);
@@ -434,8 +461,7 @@ async function areaSelection(server) {
     return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
   });
   await page.click('a[href="#waar"]');
-  await page.selectOption("#region", "Nederland");
-  await page.click("#areas summary");
+  await editAreas(page);
   const add = async (term, key) => {
     await page.fill("#areas .search", term);
     await page.click('#areas .matches [data-key="' + key + '"]');
@@ -450,12 +476,14 @@ async function areaSelection(server) {
   await page.click("#areas .save");
   await page.waitForSelector("#areas:not([inert])");
   await page.reload();
-  await page.selectOption("#region", "Nederland");
-  await page.selectOption(".saved", { label: "Lek en stad" });
-  await page.click("#areas summary");
+  await editAreas(page);
+  assert.ok(await page.isHidden("#areas .coverage"));
+  assert.equal(await page.innerText("#areas .saved small"), "Utrecht, Lombok-Oost");
+  await page.click('.saved button:has-text("Lek en stad")');
+  assert.ok(await page.isVisible("#areas .coverage"));
   assert.equal(await page.locator("#areas .chosen button").count(), 3);
   await page.selectOption("#language", "en");
-  assert.equal(await page.innerText("#areas summary"), "Choose areas");
+  assert.equal(await page.innerText("#areas h2"), "Edit area");
   assert.equal(await page.inputValue(".list-name"), "Lek en stad");
   await page.selectOption("#language", "nl");
   await page.click('#areas .chosen [data-key="P:Utrecht"]');
@@ -479,14 +507,13 @@ async function areaSelection(server) {
   assert.match(await page.innerText("#answer"), /Lombok-Oost/);
   await page.click("#guess");
   await page.click('a[href="#waar"]');
-  await page.selectOption("#region", "Nederland");
-  await page.selectOption(".saved", { label: "Lek en stad" });
+  await editAreas(page);
+  await page.click('.saved button:has-text("Lek en stad")');
   assert.equal(await page.locator("#areas .chosen button").count(), 1);
-  await page.click("#areas summary");
   page.once("dialog", dialog => dialog.accept());
   await page.click("#areas .remove");
   await page.waitForSelector("#areas:not([inert])");
-  assert.equal(await page.locator("#areas .saved option").count(), 1);
+  assert.equal(await page.locator("#areas .saved button").count(), 0);
   await page.close();
   console.log("Dutch area lists, levels and boundary retries OK");
 }
@@ -499,7 +526,7 @@ async function regionalHistory(server) {
   });
   async function start(movement, isolated = 0) {
     await page.click('a[href="#waar"]');
-    await page.selectOption("#region", "Nederland");
+    await chooseMap(page, "K:Europe", "C:NL", "C:NL");
     await page.selectOption("#movement", movement);
     await page.evaluate(n => { Math.random = () => 0; window.isolated = n; }, isolated);
     await page.click("#play");
@@ -545,29 +572,23 @@ async function playSeries(server) {
   });
   await page.click('a[href="#waar"]');
   await page.selectOption("#rounds", "3");
-  await page.selectOption("#region", "Nederland");
+  await chooseMap(page, "K:Europe", "C:NL", "C:NL");
   await page.selectOption("#movement", "turn");
   await page.click("#play");
   for (let i = 1; i <= 3; i++) {
     await page.waitForFunction((n) => window.calls.panoramas === n, i);
     assert.equal(reservations, i);
     assert.deepEqual(await page.evaluate(() => window.calls.movement), [false, false]);
-    assert.equal(await page.inputValue("#radius"), "0");
+    assert.equal(await page.locator("body > header").evaluate(header => getComputedStyle(header).backgroundColor), "rgb(249, 241, 223)",
+      "the page illustration stays hidden behind the header during a round");
     await page.click("#map");
     assert.equal(await page.innerText("#hints span"), "");
     await page.click("#hints button");
     assert.match(await page.innerText("#hints span"), /wegmarkeringen/);
-    if (i === 1) {
-      await page.click("#extras summary");
-      await page.selectOption("#area", "Zeeland");
-      await page.selectOption("#radius", "250");
-      assert.equal(await page.evaluate(() => window.calls.radius), 250000);
-      assert.equal(await page.locator("#year").count(), 0);
-    }
+    if (i === 1) assert.equal(await page.locator("#year").count(), 0);
     await page.click("#guess");
     const answer = await page.innerText("#answer");
-    if (i === 1) assert.match(answer, /Provincie.*cirkel/);
-    else assert.doesNotMatch(answer, /Provincie|cirkel|2018-05/);
+    assert.doesNotMatch(answer, /2018-05/);
     if (i === 3) assert.match(answer, /Totaal/);
     await page.click("#guess");
   }
@@ -584,8 +605,18 @@ async function discovery(server) {
   });
   await page.click('a[href="#waar"]');
   assert.ok(await page.isHidden("#shortcuts"));
-  await page.click(".formats summary");
   await page.selectOption("#format-mode", "temperature");
+  // On a wide screen each explanation opens beside the form, level with its field.
+  await page.setViewportSize({ width: 1366, height: 900 });
+  for (const id of ["#region", "#movement", "#format-mode"]) {
+    await page.focus(id);
+    await page.hover(id);
+    const [field, note, form] = await page.locator(id).evaluate(select =>
+      [select.closest("label"), select.parentElement.querySelector(".choice-help"), document.querySelector("#settings")]
+        .map(e => e.getBoundingClientRect().toJSON()));
+    assert.ok(note.width > 0 && Math.abs(note.top - field.top) < 1 && note.left >= form.right, id + " explanation is beside its field");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   assert.match(await page.innerText("#format-mode + small"), /4 pogingen/);
   assert.match(await page.innerText("#format-budget + small"), /500 km.*420 km/);
   await page.selectOption("#format-budget", "100");
@@ -595,16 +626,12 @@ async function discovery(server) {
   assert.match(await page.innerText("#format-budget + small"), /total error/);
   await page.selectOption("#language", "nl");
   await page.selectOption("#format-mode", "classic");
-  await page.click(".formats summary");
-  await page.selectOption("#region", "Herken de plek");
-  await page.click("#play");
-  await page.waitForSelector("#error:not(:empty)");
-  assert.equal(reservations, 0);
-  await page.selectOption("#region", "Gericht oefenen");
+  await chooseMap(page, "Wijnstreken");
+  assert.match(await page.innerText("#region + small"), /rond dit thema/);
+  await chooseMap(page, "Mijn lastigste landen");
   await page.selectOption("#rounds", "1");
   await page.click("#play");
   await page.waitForSelector("#game");
-  assert.equal(await page.getAttribute("#area-label", "hidden"), null);
   await page.waitForSelector("#shortcuts");
   assert.ok(await page.isHidden("#shortcuts span:last-child"));
   await page.click("#fold-map");
@@ -622,15 +649,8 @@ async function discovery(server) {
   await page.waitForSelector(".format-results summary");
   assert.ok(await page.isHidden("#shortcuts"));
   await page.reload();
-  await page.selectOption("#region", "Herken de plek");
-  await page.click("#play");
-  await page.waitForSelector("#game");
-  assert.equal(await page.evaluate(() => mockStreet.getPov().heading), 180);
-  assert.deepEqual(await page.evaluate(() => calls.search), { lat: 52, lng: 4 });
-  await page.reload();
   await page.clock.install();
   await page.selectOption("#rounds", "1");
-  await page.click(".formats summary");
   await page.selectOption("#format-timer", "30");
   await page.evaluate(() => { window.useSearch = true; });
   await page.click("#play");
@@ -643,12 +663,13 @@ async function discovery(server) {
   await page.clock.fastForward(31000);
   assert.ok(await page.isHidden("header .countdown"));
   const span = await page.evaluate(() => window.calls.bounds.map(p => p.lat));
-  assert.ok(Math.max(...span) - Math.min(...span) >= 3, "timeout must show the surroundings: " + JSON.stringify(span));
+  // Three degrees, give or take floating point rounding.
+  assert.ok(Math.max(...span) - Math.min(...span) > 2.999, "timeout must show the surroundings: " + JSON.stringify(span));
   assert.match(await page.innerText("#answer"), /0 punten/);
   assert.ok(await page.isEnabled("#guess"));
-  assert.equal(reservations, 3);
+  assert.equal(reservations, 2);
   await page.close();
-  console.log("Personal practice, revisit and timeout OK");
+  console.log("Toughest countries, themes and timeout OK");
 }
 
 async function worldGame(server) {
@@ -659,9 +680,10 @@ async function worldGame(server) {
   });
   await page.click('a[href="#waar"]');
   assert.equal(await page.inputValue("#difficulty select"), "mixed");
-  await page.selectOption("#region", "Europa");
+  await chooseMap(page, "Aan zee");
   assert.ok(await page.isHidden("#difficulty"));
-  await page.selectOption("#region", "Wereld");
+  await chooseMap(page, "Wereld");
+  assert.ok(await page.isVisible("#difficulty"));
   await page.selectOption("#difficulty select", "easy");
   const history = () => page.evaluate(() => JSON.parse(localStorage.getItem("somewhere.world.recent.v1") ?? "[]"));
   await page.addInitScript(() => { window.useSearch = true; });
