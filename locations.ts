@@ -1,3 +1,4 @@
+import catalogue from "./world.json" with { type: "json" };
 import type { Point } from "./game.ts";
 
 export type Place = Point & { title: string; country: string; province?: string; clue: string };
@@ -74,8 +75,22 @@ function journey(...titles: string[]) {
   });
 }
 
+const clues = {
+  city: "stadscentrum", town: "kleinere plaats", edge: "stadsrand", road: "weg buiten de stad",
+};
+export type WorldArea = Place & { id: number; continent: string; kind: keyof typeof clues };
+export const worldAreas: WorldArea[] = [];
+for (const group of catalogue) {
+  const { continent, country } = group;
+  const kind = group.kind as WorldArea["kind"];
+  for (const point of group.points) {
+    const [title, lat, lng] = point as [string, number, number];
+    worldAreas.push({ id: worldAreas.length, continent, country, title, lat, lng, kind, clue: clues[kind] });
+  }
+}
+
 export const pools: Record<string, Place[]> = {
-  Wereld: [...world, ...eu, nl[0]],
+  Wereld: worldAreas,
   Europa: [...eu, nl[0]],
   Nederland: nl,
   "Aan zee": journey("Den Helder", "Harlingen", "Split", "Galway", "Kaapstad", "Sydney", "Faro"),

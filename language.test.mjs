@@ -4,7 +4,7 @@ import { uiStrings } from "./ui-strings.ts";
 import { groupStrings } from "./group-strings.ts";
 import { placeStrings } from "./place-strings.ts";
 import { archiveStrings } from "./archive-strings.ts";
-import { archive, thenAndNow } from "./history/archive.ts";
+import { archive, referencePrint } from "./history/archive.ts";
 import { pools } from "./locations.ts";
 
 test("Each translation has one source, three translations and matching placeholders", () => {
@@ -21,7 +21,7 @@ test("Each translation has one source, three translations and matching placehold
       }
     }
   }
-  for (const photo of [...archive, ...thenAndNow]) {
+  for (const photo of [...archive, referencePrint]) {
     assert(keys.has(photo.alt), photo.alt);
     assert(keys.has(photo.note), photo.note);
   }

@@ -1,8 +1,9 @@
-import { Ballot, addScore, draw, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "./game.ts";
+import { Ballot, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "./game.ts";
 import { saveVisit } from "./atlas.ts";
-import { archive, type Photo } from "./history/archive.ts";
-import { pools } from "./locations.ts";
-import { image, source } from "./time.ts";
+import { groupMap } from "./group-map.ts";
+import { remember, worldPicker, worldTitle } from "./world.ts";
+import { worldAreas } from "./locations.ts";
+import { startHints } from "./hints.ts";
 import { renderMap, texel } from "./practice.ts";
 import { chat, cleanMessage, nameLimit, playerColor, playerName } from "./chat.ts";
 import { connections } from "./connections.ts";
@@ -10,7 +11,7 @@ import { hasStreet, prepareStreet, showStreet, StreetError, type StreetView } fr
 import { locale, t, translateMarkup } from "./i18n.ts";
 import "./group.css";
 
-type Mode = "where" | "when" | "both" | "practice" | "street";
+type Mode = "practice" | "street";
 type Round = { mode: Mode; coop: boolean; index: number; count: number; scene: number; serial: number };
 type Entry = [number, Answer];
 type Packet =
@@ -20,7 +21,7 @@ type Packet =
   | { kind: "chat"; text: string; author?: number }
   | { kind: "start"; round: Round }
   | { kind: "lobby"; reason: string }
-  | { kind: "pano"; pano: string }
+  | { kind: "pano"; pano: string; scene: number }
   | { kind: "ready" | "decline" | "show" }
   | { kind: "watch"; target: number }
   | { kind: "view"; view: StreetView; author?: number }
@@ -31,10 +32,7 @@ type Packet =
   | { kind: "results"; results: Entry[] };
 
 function format(score: Score) {
-  return [
-    score.km === undefined ? "" : score.km.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km",
-    score.years === undefined ? "" : score.years === 1 ? t("1 jaar") : t("{years} jaar", { years: score.years }),
-  ].filter(Boolean).join(" · ");
+  return score.km.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km";
 }
 
 export function openGroup(root: HTMLElement) {
@@ -53,16 +51,13 @@ export function openGroup(root: HTMLElement) {
         <label>Spelvorm<select id="g-style">
           <option value="versus">Tegen elkaar</option><option value="coop">Samen ontdekken</option>
         </select></label>
-        <label>Opdracht<select id="g-mode">
-          <option value="where">Waar · foto’s</option><option value="when">Wanneer</option>
-          <option value="both">Waar én wanneer</option><option value="street">Waar · Street View</option>
-        </select></label>
-        <label>Rondes<select id="g-count"><option>1</option><option selected>3</option><option>5</option></select></label>
+        <label id="g-difficulty" hidden></label>
+        <label id="g-round-count">Rondes<select id="g-count"><option>1</option><option selected>3</option><option>5</option></select></label>
       </div>
       <p id="g-cost" hidden>Iedere speler gebruikt een eigen sleutel en dagteller. Ook een afgebroken start telt mee.</p>
       <small id="g-missing" hidden>Voor Street View heeft iedereen een eigen sleutel en de normale ontwikkelserver nodig.</small>
       <div class="g-row">
-        <button id="g-photos" class="action">Start het spel</button>
+        <button id="g-play" class="action">Start het spel</button>
         <button id="g-practice">Eerst oefenen</button>
       </div>
     </div>
@@ -74,10 +69,10 @@ export function openGroup(root: HTMLElement) {
     </div>
     <div id="g-round" hidden>
       <div id="g-scene" role="img" aria-label="Een rood-witte vuurtoren aan zee"></div>
-      <div id="g-photo"></div>
       <div id="g-street"></div>
       <div id="g-map"></div>
-      <label id="g-date">Opnamejaar<input id="g-year" type="number" min="1800" max="${new Date().getFullYear()}" placeholder="Jaar"></label>
+      <div id="g-google" hidden></div>
+      <div class="hints" id="g-hints"></div>
       <button id="g-guess" class="action" disabled>Bevestig mijn gok</button>
       <div id="g-proposals"></div>
       <button id="g-confirm" class="action" hidden>Akkoord met dit voorstel</button>
@@ -91,10 +86,9 @@ export function openGroup(root: HTMLElement) {
   translateMarkup(root);
   const el = (id: string) => root.querySelector<HTMLElement>("#g-" + id)!;
   const name = el("name") as HTMLInputElement;
-  const year = el("year") as HTMLInputElement;
   const guess = el("guess") as HTMLButtonElement;
   const confirm = el("confirm") as HTMLButtonElement;
-  const mode = el("mode") as HTMLSelectElement;
+  const pick = worldPicker(el("difficulty"));
   const peers = new Map<number, RTCDataChannel>();
   const capable = new Set<number>();
   const totals = new Map<number, Score>();
@@ -104,20 +98,16 @@ export function openGroup(root: HTMLElement) {
   let phase: "lobby" | "loading" | "play" | "done" = "lobby";
   let round: Round;
   let serial = 0;
-  let deck: number[] = [];
   let ballot = new Ballot();
   let proposals = new Map<number, Answer>();
   let revision = 0;
   let voted = new Set<number>();
   let pin: Point | undefined;
-  let photo: Photo | undefined;
   let street: ReturnType<typeof showStreet> | undefined;
   let prepared: Awaited<ReturnType<typeof prepareStreet>> | undefined;
   let watching = 0;
   const status = (text: string) => { el("status").textContent = text; };
-  const where = () => round.mode !== "when";
-  const when = () => round.mode === "when" || round.mode === "both";
-  const valid = (a: Answer) => validAnswer(a, where(), when());
+  const valid = (a: Answer) => validAnswer(a);
   const label = (id: number) => playerName(id, players.get(id));
   // Keep the Dutch v2 wire format independent of the host's UI language.
   const newGame = "Kies een nieuw spel met dezelfde groep.";
@@ -212,26 +202,21 @@ export function openGroup(root: HTMLElement) {
   function settings() {
     const available = hasStreet && [...peers.keys()].every(id => capable.has(id));
     el("missing").hidden = available;
-    mode.querySelector<HTMLOptionElement>('[value="street"]')!.disabled = !available;
-    if (!available && mode.value === "street") mode.value = "where";
-    el("cost").hidden = mode.value !== "street";
+    el("difficulty").hidden = el("cost").hidden = el("round-count").hidden = el("play").hidden = !available;
   }
-  mode.onchange = settings;
   function launch(type: Mode) {
     link.cancel();
     const count = type === "practice" ? 1 : Number((el("count") as HTMLSelectElement).value);
-    const pool = type === "street" ? pools.Wereld.map((_, i) => i) : archive.map(p => p.id);
-    deck = draw(pool, count);
-    begin({ mode: type, count, index: 1, scene: deck.pop()!, serial: ++serial,
+    begin({ mode: type, count, index: 1, scene: 0, serial: ++serial,
       coop: (el("style") as HTMLSelectElement).value === "coop" });
   }
   function begin(next: Round) {
     broadcast({ kind: "start", round: next });
   }
-  el("photos").onclick = () => launch(mode.value as Mode);
+  el("play").onclick = () => launch("street");
   el("practice").onclick = () => launch("practice");
   el("again").onclick = () => broadcast({ kind: "lobby", reason: newGame });
-  el("next").onclick = () => begin({ ...round, serial: ++serial, index: round.index + 1, scene: deck.pop()! });
+  el("next").onclick = () => begin({ ...round, serial: ++serial, index: round.index + 1, scene: 0 });
   el("leave").onclick = () => { link.close(); location.reload(); };
   window.addEventListener("pagehide", link.close, { once: true });
 
@@ -271,8 +256,8 @@ export function openGroup(root: HTMLElement) {
       }
     }
     if (p.kind === "answer" && valid(p.answer)) {
-      const { pin, year } = p.answer;
-      const answer = { pin: pin && { lat: pin.lat, lng: pin.lng }, year };
+      const { pin } = p.answer;
+      const answer = { pin: pin && { lat: pin.lat, lng: pin.lng } };
       if (round.coop) ballot.propose(id, answer);
       else if (!ballot.votes.has(id)) ballot.votes.set(id, answer);
     } else if (p.kind === "select" && round.coop) ballot.select(p.id);
@@ -317,7 +302,7 @@ export function openGroup(root: HTMLElement) {
       }
       case "start": {
         const r = p.round;
-        if (!r || !["practice","where","when","both","street"].includes(r.mode)
+        if (!r || !["practice","street"].includes(r.mode)
           || !Number.isSafeInteger(r.scene) || !Number.isSafeInteger(r.serial)
           || ![1,3,5].includes(r.count) || !Number.isInteger(r.index) || r.index < 1 || r.index > r.count) return;
         start(r);
@@ -326,6 +311,8 @@ export function openGroup(root: HTMLElement) {
       case "pano":
         if (phase !== "loading" || host() || typeof p.pano !== "string" || !p.pano || p.pano.length > 512 || prepared) return;
         el("consent").hidden = false;
+        if (round.mode !== "street" || !Number.isInteger(p.scene) || !worldAreas[p.scene]) return;
+        round.scene = p.scene;
         el("accept").onclick = () => void loadStreet(p.pano);
         break;
       case "show":
@@ -364,35 +351,28 @@ export function openGroup(root: HTMLElement) {
     proposals.clear();
     ready.clear();
     pin = prepared = undefined;
-    year.value = "";
-    photo = archive.find(p => p.id === round.scene);
     el("setup").hidden = el("start").hidden = el("next").hidden = true;
     el("again").hidden = !host();
     el("again").textContent = t("Potje afbreken");
     el("result").replaceChildren();
     el("round").hidden = el("consent").hidden = true;
     refreshPlayers();
-    if (round.mode !== "street") {
-      if (round.mode === "practice") photo = undefined;
-      else if (!photo) return status(t("Deze foto ontbreekt. Gebruik dezelfde spelversie."));
-      play();
-      return;
-    }
-    photo = undefined;
+    if (round.mode === "practice") return play();
     phase = "loading";
     status(t("Street View · wachten op de startplek…"));
-    if (host()) void loadStreet(pools.Wereld[round.scene]);
+    if (host()) void loadStreet(pick);
   }
   el("decline").onclick = () => request({ kind: "decline" });
-  async function loadStreet(target: Point | string) {
+  async function loadStreet(target: typeof pick | string) {
     const current = round;
     el("consent").hidden = true;
     try {
-      const result = await prepareStreet(target);
+      const result = await prepareStreet(target, true);
       if (current !== round || phase !== "loading") return;
+      if (result.area) round.scene = result.area.id;
       prepared = result;
       status(t("Wachten tot iedereen Street View heeft geladen…"));
-      if (host()) for (const id of peers.keys()) send(id, { kind: "pano", pano: result.pano });
+      if (host()) for (const id of peers.keys()) send(id, { kind: "pano", pano: result.pano, scene: round.scene });
       request({ kind: "ready" });
     } catch (error) {
       if (current !== round || phase !== "loading") return;
@@ -400,22 +380,27 @@ export function openGroup(root: HTMLElement) {
       messages.notice(error instanceof StreetError ? error.message : t("Street View kon niet laden."));
     }
   }
+  let map: ReturnType<typeof groupMap> | undefined;
   function play() {
     phase = "play";
     el("round").hidden = false;
-    el("round").classList.remove("revealed");
+    startHints(el("hints"), prepared ? worldAreas[round.scene] : undefined);
     el("scene").hidden = round.mode !== "practice";
-    el("photo").innerHTML = photo ? image(photo) : "";
-    if (prepared) street = showStreet(el("street"), prepared.pano);
-    el("map").hidden = !where();
-    el("date").hidden = !when();
+    el("map").hidden = !!prepared;
+    el("google").hidden = !prepared;
+    if (prepared) {
+      map ??= groupMap(el("google"), place);
+      map.reset();
+      street = showStreet(el("street"), prepared.pano);
+      remember(worldAreas[round.scene]);
+    }
     guess.hidden = false;
     guess.textContent = round.coop ? t("Doe een voorstel") : t("Bevestig mijn gok");
     updateProposals();
     el("status").scrollIntoView({ block: "nearest" });
   }
   function draft() {
-    return { pin, year: when() ? year.valueAsNumber : undefined };
+    return { pin };
   }
   function place(point: Point) {
     if (phase !== "play" || (!round.coop && voted.has(me))) return;
@@ -427,9 +412,9 @@ export function openGroup(root: HTMLElement) {
     return entries.flatMap(([id, a]) => a.pin ? [{ ...a.pin, color: playerColor(id), number: id }] : []);
   }
   function redraw() {
-    if (where()) renderMap(el("map"), place, pin, undefined, 0, marks([...proposals]));
+    if (prepared) map!.draw(pin, marks([...proposals]));
+    else renderMap(el("map"), place, pin, undefined, 0, marks([...proposals]));
   }
-  year.oninput = () => { guess.disabled = !valid(draft()); };
   guess.onclick = () => {
     if (valid(draft())) {
       guess.disabled = true;
@@ -444,23 +429,22 @@ export function openGroup(root: HTMLElement) {
     refreshPlayers();
     redraw();
     const locked = !round.coop && voted.has(me);
-    year.disabled = locked;
+    el("hints").hidden = locked;
     guess.disabled = locked || !valid(draft());
     confirm.hidden = !selected;
     confirm.disabled = voted.has(me);
     const list = el("proposals");
     list.replaceChildren();
-    for (const [id, a] of proposals) {
+    for (const id of proposals.keys()) {
       const option = document.createElement("button");
-      option.textContent = id + " · " + label(id) + (a.year ? " · " + a.year : "")
+      option.textContent = id + " · " + label(id)
         + (selected === id ? " ✓" : "");
       option.style.color = playerColor(id);
       option.disabled = selected === id;
       option.onclick = () => request({ kind: "select", id });
       list.append(option);
     }
-    const task = round.mode === "when" ? t("Wanneer?") : round.mode === "both" ? t("Waar én wanneer?") : t("Waar?");
-    const turn = task + " " + t("Ronde {index} van {count}", { index: round.index, count: round.count }) + " · ";
+    const turn = t("Waar?") + " " + t("Ronde {index} van {count}", { index: round.index, count: round.count }) + " · ";
     const counts = { votes: voted.size, count: players.size };
     status(turn + (round.coop
       ? selected ? t("Voorstel van {name} · {votes} van {count} akkoord", { name: label(selected), ...counts })
@@ -478,38 +462,38 @@ export function openGroup(root: HTMLElement) {
     street?.close();
     street = undefined;
     refreshPlayers();
-    el("round").classList.add("revealed");
-    el("date").hidden = guess.hidden = confirm.hidden = true;
+    el("hints").hidden = true;
     el("proposals").replaceChildren();
-    const target = prepared ? pools.Wereld[round.scene] : undefined;
-    const actual = prepared?.actual ?? photo?.actual ?? texel;
-    const title = target?.title ?? photo?.title ?? "Vuurtoren van Texel";
-    status(t(title) + (photo ? " · " + photo.year : ""));
+    const target = prepared ? worldAreas[round.scene] : undefined;
+    const actual = prepared?.actual ?? texel;
+    const title = target ? worldTitle(target) : "Vuurtoren van Texel";
+    status(t(title));
     const mine = results.find(([id]) => id === me)![1];
-    const score = scoreAnswer(mine, actual, photo?.year);
+    const score = scoreAnswer(mine, actual);
     saveVisit({ title, actual: target ? { lat: target.lat, lng: target.lng } : actual,
-      guess: mine.pin, year: photo?.year, guessedYear: mine.year, km: score.km });
+      guess: mine.pin, km: score.km });
     results.sort(([a], [b]) => a - b);
-    if (where()) renderMap(el("map"), () => {}, round.coop ? mine.pin : undefined,
-      actual, 0, round.coop ? [] : marks(results));
+    const shared = round.coop ? mine.pin : undefined;
+    const pins = round.coop ? [] : marks(results);
+    if (prepared) map!.draw(shared, pins, actual);
+    else renderMap(el("map"), () => {}, shared, actual, 0, pins);
     const list = document.createElement("ul");
     for (const [id, answer] of round.coop ? results.slice(0, 1) : results) {
       const row = document.createElement("li");
       const key = round.coop ? 0 : id;
-      const delta = scoreAnswer(answer, actual, photo?.year);
-      const total = addScore(totals.get(key) ?? {}, delta);
+      const delta = scoreAnswer(answer, actual);
+      const total = addScore(totals.get(key) ?? { km: 0 }, delta);
       totals.set(key, total);
       row.style.color = round.coop ? playerColor(1) : playerColor(id);
       row.textContent = (round.coop ? t("Samen") : id + " · " + (id === me ? t("Jij") : label(id)))
-        + (answer.year ? " (" + answer.year + ")" : "") + " · " + t("{score} ernaast", { score: format(delta) })
+        + " · " + t("{score} ernaast", { score: format(delta) })
         + (round.count > 1 ? " · " + t("Totaal {score}", { score: format(total) }) : "");
       list.append(row);
     }
     const result = el("result");
     result.replaceChildren(list);
-    if (photo) result.insertAdjacentHTML("beforeend", `<p>${t(photo.note)}</p>${source(photo)}`);
     if (target) result.append(t(target.clue) + ".");
-    el("next").hidden = !host() || !deck.length;
+    el("next").hidden = !host() || round.index === round.count;
     el("again").textContent = t("Nieuw potje");
     if (round.index === round.count) status(el("status").textContent + " · " + t("Eindstand"));
     result.scrollIntoView({ block: "nearest" });

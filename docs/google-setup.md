@@ -41,10 +41,10 @@ pwsh -NoProfile -File ./setup-google.ps1 -ProjectId somewhere-demo -Apply
 
 Git ignores `.env.local`. Keep the key out of chat, logs and commits. The browser receives the key during use, so keep the development server local and leave the restrictions in place.
 
-The [Street View Service](https://developers.google.com/maps/documentation/javascript/reference/street-view-service) searches by location or panorama ID. The optional `imageDate` refers to the starting image. The service has no search filter for a specific historical month.
+The [Street View Service](https://developers.google.com/maps/documentation/javascript/reference/street-view-service) searches by location or panorama ID. Somewhere requests Google's default outdoor view. The service has no newest-first filter.
 
 ## Daily limit
 
-The local Vite server counts one round per starting panorama before the first Google request of that round. Failed and cancelled starts count too. Looking around and moving down the street do not count as additional rounds. The limit is set by `dailyLimit` in [quota.mjs](../quota.mjs). All browsers using the same server share the counter in `.somewhere/usage.sqlite`. A new day starts at midnight in Los Angeles.
+The local Vite server counts one round per starting panorama before the first Google request of that round. Failed and cancelled starts count too. In World mode, missing imagery can trigger up to three location searches in total per host or solo reservation. Guests look up the shared panorama ID once. Looking around and moving down the street do not count as additional rounds. The limit is set by `dailyLimit` in [quota.mjs](../quota.mjs). All browsers using the same server share the counter in `.somewhere/usage.sqlite`. A new day starts at midnight in Los Angeles.
 
 If the counter is unavailable or the daily limit has been reached, no new Street View round can start. This can interrupt a game. The counter covers only this installation of Somewhere. Other installations and activity outside the app fall outside its scope. It cannot cap your Google bill. The static build excludes Street View and never uses your local key.

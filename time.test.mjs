@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { archive, thenAndNow } from "./history/archive.ts";
+import { archive, referencePrint } from "./history/archive.ts";
 
 test("Archive records have a local JPEG, attribution and coordinates", () => {
-  for (const p of [...archive, ...thenAndNow]) {
+  for (const p of [...archive, referencePrint]) {
     const data = readFileSync(new URL(`./history/${p.id}.jpg`, import.meta.url));
     assert.equal(data.readUInt16BE(), 0xffd8);
     assert.equal(data.readUInt16BE(data.length - 2), 0xffd9);
@@ -15,11 +15,6 @@ test("Archive records have a local JPEG, attribution and coordinates", () => {
   }
 });
 
-test("The timeline has an unambiguous solution", () => {
-  assert.ok(archive.length >= 5);
-  for (const items of [archive, thenAndNow]) {
-    assert.equal(new Set(items.map(p => p.year)).size, items.length);
-    assert.equal(new Set(items.map(p => p.id)).size, items.length);
-  }
-  assert.deepEqual(thenAndNow[0].actual, thenAndNow[1].actual);
+test("Each location photo has a unique ID", () => {
+  assert.equal(new Set(archive.map(p => p.id)).size, archive.length);
 });

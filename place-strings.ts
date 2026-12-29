@@ -31,8 +31,6 @@ export const placeStrings: Record<string, [string, string, string]> = {
   ],
   "Binnen je cirkel van {size}": ["Within your {size} radius", "Innerhalb deines Umkreises von {size}", "Dans ton rayon de {size}"],
   "Buiten je cirkel van {size}": ["Outside your {size} radius", "Außerhalb deines Umkreises von {size}", "Hors de ton rayon de {size}"],
-  "Opname {date} (jij koos {year})": ["Taken {date} (you chose {year})", "Aufnahme {date} (dein Tipp: {year})", "Prise de vue : {date} (ton choix : {year})"],
-  "Opname {date}": ["Taken {date}", "Aufnahme {date}", "Prise de vue : {date}"],
   "Terug naar start": ["Back to start", "Zurück zum Start", "Retour à l’accueil"],
   "Volgende ronde": ["Next round", "Nächste Runde", "Manche suivante"],
   "Dit onderdeel kon niet laden. Ga terug naar het menu en probeer opnieuw.": [

@@ -1,0 +1,21 @@
+.hints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 15px;
+}
+.hints span:empty { display: none; }
+.hints button {
+  flex-shrink: 0;
+  font-size: 14px;
+  color: #124a46;
+  background: #e2eee8;
+  border-radius: 20px;
+  padding: 8px 12px;
+}
+.hints button:disabled { background: transparent; cursor: default; }
+@media (max-width: 500px) {
+  .hints { flex-wrap: wrap; gap: 4px; }
+}

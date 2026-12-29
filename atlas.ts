@@ -8,6 +8,8 @@ type Visit = {
   title: string;
   actual?: Point;
   guess?: Point;
+  photo?: boolean;
+  // Retain legacy entries and exports without displaying old year guesses.
   year?: number;
   guessedYear?: number;
   km?: number;
@@ -92,7 +94,6 @@ export function openAtlas(root: HTMLElement): void {
             <option value="all">Alle rondes</option>
             <option value="favorite">Favorieten</option>
             <option value="wishlist">Wil ik bezoeken</option>
-            <option value="year">Op opnamejaar</option>
           </select>
           <p class="log-empty"></p>
           <ol></ol>
@@ -132,13 +133,10 @@ export function openAtlas(root: HTMLElement): void {
   function render(selected?: string) {
     const mode = filter.value;
     const rows = [...visits].filter(([, entry]) => {
-      if (mode === "year") return entry.year !== undefined;
       if (mode === "favorite" || mode === "wishlist") return entry[mode];
       return true;
     });
-    rows.sort(([, a], [, b]) => mode === "year"
-      ? a.year! - b.year!
-      : b.played.localeCompare(a.played));
+    rows.sort(([, a], [, b]) => b.played.localeCompare(a.played));
     const active = rows.find(([key]) => key === selected) ?? rows[0];
     list.replaceChildren();
     marks.replaceChildren();
@@ -164,7 +162,7 @@ export function openAtlas(root: HTMLElement): void {
       const date = document.createElement("small");
       date.textContent = formatter.format(new Date(entry.played));
       button.textContent = (entry.favorite ? "★ " : "") +
-        (mode === "year" ? entry.year + " · " : "") + t(entry.title);
+        t(entry.title);
       button.append(date);
       button.setAttribute("aria-current", String(key === active[0]));
       button.onclick = () => {
@@ -183,7 +181,7 @@ export function openAtlas(root: HTMLElement): void {
     }
     if (!active) return;
     const [key, entry] = active;
-    const { actual, guess, km, year, guessedYear } = entry;
+    const { actual, guess, km } = entry;
     if (actual && guess) {
       const line = document.createElementNS(marks.namespaceURI!, "path");
       line.setAttribute("d", path({ type: "LineString", coordinates: [
@@ -196,10 +194,8 @@ export function openAtlas(root: HTMLElement): void {
     find("h2").textContent = t(entry.title);
     find(".log-result").textContent = [
       km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
-      year !== undefined && t("Opname") + " " + year,
-      guessedYear !== undefined && t("Jouw gok") + " " + guessedYear,
     ].filter(Boolean).join(" · ");
-    find(".log-note").textContent = entry.guessedYear !== undefined ? t(entry.note ?? "") : entry.note ?? "";
+    find(".log-note").textContent = entry.guessedYear !== undefined || entry.photo ? t(entry.note ?? "") : entry.note ?? "";
     for (const flag of flags) {
       const toggle = find(`[data-flag="${flag}"]`);
       toggle.setAttribute("aria-pressed", String(entry[flag]));

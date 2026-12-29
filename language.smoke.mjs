@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
-import { archive } from "./history/archive.ts";
-import { archiveStrings } from "./archive-strings.ts";
 
 const server = await createServer({
   mode: "demo", cacheDir: "node_modules/.vite-language",
@@ -29,22 +27,23 @@ try {
     await page.selectOption("#language", code);
     await page.waitForSelector('html[lang="' + code + '"] #menu');
     assert.equal(await page.innerText("#menu h1"), title);
+    assert.equal(await page.textContent('#difficulty option[value="mixed"]'),
+      ["Mixed", "Gemischt", "Mixte", "Gemengd"][i]);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.click('[href="#vandaag"]');
-    await page.waitForSelector(".album-print img");
-    const id = Number(await page.getAttribute(".album-print img", "data-print"));
-    const photo = archive.find(p => p.id === id);
-    assert.equal(await page.getAttribute(".album-print img", "alt"), archiveStrings[photo.alt][i] ?? photo.alt);
-    await page.click(".album-map svg");
-    await page.fill("#album-year", String(photo.year));
-    await page.click(".album form button");
-    const note = archiveStrings[photo.note][i] ?? photo.note;
-    assert((await page.innerText(".album-answer")).includes(note));
+    await page.waitForSelector("#play");
+    await page.click("#play");
+    await page.waitForSelector("#map svg");
+    assert.equal(await page.innerText("#hints button"), ["Help me look", "Hilf mir beim Suchen", "Aide-moi à observer", "Help me kijken"][i]);
+    await page.click("#hints button");
+    assert.match(await page.innerText("#hints span"), [/lighthouse/, /Leuchtturm/, /phare/, /vuurtoren/][i]);
+    await page.click("#map svg");
+    await page.click("#guess");
     await page.click("#back");
     await page.click('[href="#atlas"]');
     await page.waitForSelector(".travel-log");
     assert.equal(await page.innerText(".travel-log h1"), atlas);
-    assert.equal(await page.innerText(".log-note"), note);
+    assert.equal(await page.locator(".travel-log li").count(), i + 1);
     await page.click("#back");
     await page.click('[href="#groep"]');
     await page.waitForSelector("#g-invite");

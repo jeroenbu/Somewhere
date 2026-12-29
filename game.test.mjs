@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Ballot, addScore, scoreAnswer, validAnswer, chronological, dailyIndex, distance, draw, withinRadius, yearDifference } from "./game.ts";
+import { nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "./game.ts";
 import { pools } from "./locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
@@ -46,41 +46,96 @@ test("The circle includes its boundary and crosses the date line", () => {
   assert.ok(withinRadius(a, b, distance(a, b)));
   assert.ok(!withinRadius(a, b, 220));
 });
-test("Year differences and sorting preserve the original order", () => {
-  const dates = [{ year: 1920 }, { year: 1880 }];
-  assert.deepEqual(chronological(dates), [dates[1], dates[0]]);
-  assert.equal(dates[0].year, 1920);
-  assert.equal(yearDifference(1880, 1920), 40);
-  assert.equal(yearDifference(1920, 1880), 40);
-  assert.equal(yearDifference(1920, 1920), 0);
-});
-
 test("Cooperative confirmations apply to one proposal revision only", () => {
   const b = new Ballot();
-  b.propose(1, { year: 1920 });
+  b.propose(1, { pin: { lat: 1, lng: 2 } });
   b.confirm(2, b.revision);
   const old = b.revision;
-  b.propose(2, { year: 1940 });
+  b.propose(2, { pin: { lat: 3, lng: 4 } });
   b.confirm(1, old);
   assert.equal(b.votes.size, 0);
   b.select(1);
   b.confirm(1, b.revision);
   b.confirm(2, b.revision);
-  assert.deepEqual([...b.votes.values()], [{ year: 1920 }, { year: 1920 }]);
+  assert.deepEqual([...b.votes.values()], [{ pin: { lat: 1, lng: 2 } }, { pin: { lat: 1, lng: 2 } }]);
   b.leave(1);
   assert.equal(b.votes.size, 0);
   assert.equal(b.selected, undefined);
 });
-test("Distance and year totals remain separate even for zero or missing values", () => {
+test("Only valid locations count and zero distances stay in the total", () => {
   const pin = { lat: 0, lng: 0 };
-  const a = scoreAnswer({ pin, year: 1900 }, pin, 1910);
-  assert.deepEqual(a, { km: 0, years: 10 });
-  assert.deepEqual(addScore(a, { km: 5, years: 1 }), { km: 5, years: 11 });
-  assert.deepEqual(addScore({}, scoreAnswer({ year: 1910 }, pin, 1910)), { km: undefined, years: 0 });
-  assert.deepEqual(addScore({}, scoreAnswer({ pin }, pin)), { km: 0, years: undefined });
-  assert.ok(validAnswer({ pin }, true, false));
-  assert.ok(validAnswer({ year: 1910 }, false, true));
-  assert.ok(!validAnswer({ pin }, true, true));
-  assert.ok(!validAnswer({ year: 3000 }, false, true));
-  assert.ok(!validAnswer({ pin: { lat: 91, lng: 0 } }, true, false));
+  const a = scoreAnswer({ pin }, pin);
+  assert.deepEqual(a, { km: 0 });
+  assert.deepEqual(addScore(a, { km: 5 }), { km: 5 });
+  assert.ok(validAnswer({ pin }));
+  assert.ok(!validAnswer({}));
+  assert.ok(!validAnswer({ pin: { lat: 91, lng: 0 } }));
+});
+
+test("World balances consecutive starts, including separate one-round games", () => {
+  let seed = 8;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const history = [];
+  const counts = new Map();
+  for (let i = 0; i < historyLimit + 10; i++) {
+    const next = pickWorld(pools.Wereld, history, "mixed", [], random);
+    assert.ok(!history.slice(-historyLimit).includes(next));
+    assert.ok(history.slice(-25).every(p => distance(p, next) >= 20));
+    assert.ok(history.slice(-4).every(p => p.continent !== next.continent));
+    assert.ok(history.slice(-3).every(p => p.kind !== next.kind));
+    counts.set(next.continent, (counts.get(next.continent) ?? 0) + 1);
+    history.push(next);
+  }
+  assert.equal(counts.size, 6);
+  assert.ok([...counts.values()].every(n => n >= 25 && n <= 43));
+  assert.ok(new Set(history.map(p => p.country)).size > 35);
+});
+
+test("World retries respect difficulty and skip previous attempts", () => {
+  for (const [level, kind] of [["easy", "city"], ["hard", "road"]]) {
+    const tried = [];
+    for (let i = 0; i < 3; i++) {
+      const area = pickWorld(pools.Wereld, [], level, tried, () => 0);
+      assert.equal(area.kind, kind);
+      assert.ok(!tried.includes(area));
+      tried.push(area);
+      const point = searchPoint(area, () => 0.5);
+      assert.ok(distance(area, point) > 0 && distance(area, point) < 1.51);
+    }
+  }
+});
+
+test("A sparsely mapped country gets the same chance as a dense one", () => {
+  const cities = pools.Wereld.filter(p => p.country === "US" && p.kind === "city");
+  const canada = pools.Wereld.find(p => p.country === "CA" && p.kind === "city");
+  const pool = [...cities, canada];
+  assert.equal(pickWorld(pool, [], "easy", [], () => 0.75), canada);
+  assert.equal(pickWorld(pool, [], "easy", [], () => 0.25).country, "US");
+  assert.equal(pickWorld([canada], [canada], "easy"), canada);
+});
+
+test("The daily location and retries are repeatable until midnight UTC", () => {
+  function searches(date) {
+    const random = dailyRandom(new Date(date));
+    const tried = [];
+    return Array.from({ length: 3 }, () => {
+      const area = pickWorld(pools.Wereld, [], "mixed", tried, random);
+      tried.push(area);
+      return searchPoint(area, random);
+    });
+  }
+  const today = searches("2026-03-20T00:00:00Z");
+  assert.deepEqual(searches("2026-03-20T23:59:59Z"), today);
+  assert.notDeepEqual(searches("2026-03-21T00:00:00Z")[0], today[0]);
+  assert.equal(new Set(today.map(p => p.lat)).size, 3);
+});
+
+test("An optional area hint uses a different city in the same country", () => {
+  const area = { title: "A", country: "NL", lat: 0, lng: 0, kind: "city" };
+  const cities = [area, { ...area, title: "B", country: "BE", lat: 0.3 },
+    { ...area, title: "C", lat: 0.1 }, { ...area, title: "D", lat: 3 },
+    { ...area, title: "E", kind: "town", lat: 0.5 }];
+  assert.equal(nearbyCity(area, cities), undefined);
+  cities.push({ ...area, title: "F", lat: 1.5 }, { ...area, title: "G", lat: 0.88 });
+  assert.deepEqual(nearbyCity(area, cities), { city: "G", radius: 150 });
 });

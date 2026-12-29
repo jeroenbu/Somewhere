@@ -1,17 +1,21 @@
-import { checkQuota, hasStreet, prepareStreet, StreetError, streetOptions } from "./panorama.ts";
-import { distance, draw, withinRadius, type Point } from "./game.ts";
-import { pools, type Place } from "./locations.ts";
+import { centreGuessMap, checkQuota, createGuessMap, hasStreet, prepareStreet, StreetError, streetOptions } from "./panorama.ts";
+import { startHints } from "./hints.ts";
+import { dailyRandom, pickWorld, distance, draw, withinRadius, type Point } from "./game.ts";
+import { areaName, remember, worldPicker, worldTitle } from "./world.ts";
+import { pools, worldAreas, type Place, type WorldArea } from "./locations.ts";
 import { renderMap, texel } from "./practice.ts";
 import { openAtlas, saveVisit } from "./atlas.ts";
 import { locale, t } from "./i18n.ts";
 
 const route = location.hash.slice(1);
 window.addEventListener("hashchange", () => location.reload());
-const useStreet = route === "waar" && hasStreet;
+const daily = route === "vandaag";
+const useStreet = (daily || route === "waar") && hasStreet;
 const el = (id: string) => document.getElementById(id)!;
 const play = el("play") as HTMLButtonElement;
 const guess = el("guess") as HTMLButtonElement;
 const select = (id: string) => (el(id) as HTMLSelectElement).value;
+const pick = worldPicker(el("difficulty"));
 const area = el("area") as HTMLSelectElement;
 const note = el("note") as HTMLInputElement;
 const radius = () => Number(select("radius"));
@@ -20,9 +24,6 @@ let targets: Place[] = [],
   round = 0,
   total = 0;
 let actual: Point, pin: Point | undefined;
-let captured: string | undefined;
-const year = el("year") as HTMLInputElement;
-year.max = String(new Date().getFullYear());
 let phase: "loading" | "guess" | "answer" = "loading";
 let street: google.maps.StreetViewPanorama;
 let map: google.maps.Map;
@@ -36,10 +37,18 @@ el("home").onclick = el("back").onclick = home;
 async function openPage() {
   const root = el("module");
   el("back").hidden = !route;
-  if (route === "waar" || route === "oefenen") {
+  if (daily || route === "waar" || route === "oefenen") {
+    if (daily) {
+      el("settings").hidden = true;
+      el("start").querySelector("h1")!.textContent = t("De plek van vandaag");
+      el("start").querySelector("p")!.textContent = hasStreet
+        ? t("Elke dag dezelfde startplek voor iedereen. Starten telt als één Street View-ronde.")
+        : t("Voor de dagplek heb je een Street View-sleutel nodig. Je kunt wel oefenen met de illustratie.");
+    }
     el("start").hidden = false;
     const region = el("region") as HTMLSelectElement;
     for (const name of Object.keys(pools)) region.add(new Option(t(name), name));
+    region.onchange = () => { el("difficulty").hidden = region.value !== "Wereld"; };
     if (route === "oefenen") play.click();
     return;
   }
@@ -47,9 +56,6 @@ async function openPage() {
   switch (route) {
     case "atlas": return openAtlas(root);
     case "groep": return (await import("./group.ts")).openGroup(root);
-    case "tijd":
-    case "combinatie": return (await import("./time.ts")).openTime(root, route === "combinatie");
-    case "vandaag": return (await import("./time.ts")).openDaily(root);
     default:
       root.hidden = true;
       el("menu").hidden = false;
@@ -118,11 +124,15 @@ async function next() {
   guess.disabled = true;
   guess.textContent = t("Kies een plek op de kaart");
   el("answer").textContent = "";
-  const start = useStreet ? await prepareStreet(targets[round], true) : undefined;
+  el("hints").hidden = true;
+  const random = daily ? dailyRandom() : Math.random;
+  const target = daily ? (tried: WorldArea[]) => pickWorld(worldAreas, [], "mixed", tried, random)
+    : select("region") === "Wereld" ? pick : targets[round];
+  const start = useStreet ? await prepareStreet(target, true, random) : undefined;
   el("start").hidden = true;
   el("game").hidden = false;
   el("status").textContent = useStreet
-    ? t("Ronde {round} / {total}", { round: round + 1, total: targets.length })
+    ? daily ? t("De plek van vandaag") : t("Ronde {round} / {total}", { round: round + 1, total: targets.length })
     : t("Oefenronde");
   if (!start) {
     actual = texel;
@@ -137,36 +147,22 @@ async function next() {
         linksControl: movement === "walk",
         ...streetOptions,
       });
-      map = new google.maps.Map(el("map"), {
-        disableDefaultUI: true,
-        zoomControl: true,
-        gestureHandling: "greedy",
-        clickableIcons: false,
-      });
-      map.addListener("click", (e: google.maps.MapMouseEvent) => {
-        if (e.latLng) place(e.latLng.toJSON());
-      });
+      map = createGuessMap(el("map"), place);
     }
     markers.forEach((m) => m.setMap(null));
     markers = [];
-    captured = start.captured;
-    year.value = "";
-    el("time").hidden = !captured;
     actual = start.actual;
     street.setPano(start.pano);
     street.setPov({ heading: 0, pitch: 0 });
     street.setZoom(1);
     street.setVisible(true);
-    const region = select("region");
-    map.setCenter(
-      region === "Nederland"
-        ? { lat: 52.2, lng: 5.4 }
-        : region === "Europa"
-          ? { lat: 50, lng: 10 }
-          : { lat: 20, lng: 0 },
-    );
-    map.setZoom(region === "Nederland" ? 6 : region === "Europa" ? 3 : 1);
+    if (start.area) {
+      targets[round] = start.area;
+      remember(start.area);
+    }
+    centreGuessMap(map, select("region"));
   }
+  startHints(el("hints"), targets[round], select("region"));
   phase = "guess";
 }
 play.onclick = async () => {
@@ -177,14 +173,15 @@ play.onclick = async () => {
     if (useStreet) {
       const region = select("region");
       const pool = pools[region];
-      targets = draw(pool, Number(select("rounds")));
+      const count = daily ? 1 : Number(select("rounds"));
+      targets = region === "Wereld" ? new Array(count) : draw(pool, count);
       const province = region === "Nederland";
       el("area-label").hidden = false;
       el("area-label").querySelector("span")!.textContent = province ? t("Provincie") : t("Land");
       area.replaceChildren(new Option(t("Geen keuze"), ""));
       const names = new Set(pool.map((p) => province ? p.province! : p.country));
-      for (const name of [...names].sort((a, b) => t(a).localeCompare(t(b), locale)))
-        area.add(new Option(t(name), name));
+      for (const name of [...names].sort((a, b) => areaName(a).localeCompare(areaName(b), locale)))
+        area.add(new Option(areaName(name), name));
     }
     await next();
   } catch (error) {
@@ -197,14 +194,15 @@ guess.onclick = () => {
     else next().catch(fail);
     return;
   }
-  if (!pin || !year.reportValidity()) return;
-  el("time").hidden = true;
+  if (!pin) return;
+  el("hints").hidden = true;
   phase = "answer";
   round++;
   const km = distance(pin, actual);
   total += km;
   const target = targets[round - 1];
-  const title = target?.title ?? "Vuurtoren van Texel";
+  const title = target && select("region") === "Wereld" ? worldTitle(target as WorldArea)
+    : target?.title ?? "Vuurtoren van Texel";
   el("extras").hidden = true;
   el("clue").hidden = false;
   const clue = target
@@ -232,8 +230,8 @@ guess.onclick = () => {
     const correct = province ? target.province! : target.country;
     const label = province ? t("Provincie") : t("Land");
     el("answer").append(" · " + (area.value === correct
-      ? t("{label} goed! {correct}", { label, correct: t(correct) })
-      : t("{label}: {correct} (jij koos {choice})", { label, correct: t(correct), choice: t(area.value) })));
+      ? t("{label} goed! {correct}", { label, correct: areaName(correct) })
+      : t("{label}: {correct} (jij koos {choice})", { label, correct: areaName(correct), choice: areaName(area.value) })));
   }
   if (radius()) {
     const size = format(radius());
@@ -241,12 +239,6 @@ guess.onclick = () => {
       ? t("Binnen je cirkel van {size}", { size })
       : t("Buiten je cirkel van {size}", { size })));
   }
-  if (captured)
-    el("answer").append(
-      " · " + (year.value
-        ? t("Opname {date} (jij koos {year})", { date: captured, year: year.value })
-        : t("Opname {date}", { date: captured })),
-    );
   guess.textContent =
     round >= targets.length ? t("Terug naar start") : t("Volgende ronde");
 };

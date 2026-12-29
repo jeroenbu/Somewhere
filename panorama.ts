@@ -1,5 +1,6 @@
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
-import type { Point } from "./game.ts";
+import type { WorldArea } from "./locations.ts";
+import { searchPoint, type Point } from "./game.ts";
 import { locale, t } from "./i18n.ts";
 
 const key = import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim();
@@ -33,34 +34,83 @@ export async function checkQuota(reserve: boolean) {
 
 let configured = false;
 
-async function lookup(target: Point | string, withMap: boolean) {
+function configureMaps() {
   if (!configured) {
     setOptions({ key, language: locale.split("-")[0] });
     configured = true;
   }
+}
+
+export async function loadMapLibraries() {
+  configureMaps();
+  await Promise.all([importLibrary("maps"), importLibrary("marker")]);
+}
+
+export function createGuessMap(root: HTMLElement, place: (point: Point) => void) {
+  const map = new google.maps.Map(root, {
+    disableDefaultUI: true,
+    zoomControl: true,
+    gestureHandling: "greedy",
+    clickableIcons: false,
+  });
+  map.addListener("click", (e: google.maps.MapMouseEvent) => {
+    if (e.latLng) place(e.latLng.toJSON());
+  });
+  return map;
+}
+
+export function centreGuessMap(map: google.maps.Map, region = "Wereld") {
+  map.setCenter(
+    region === "Nederland"
+      ? { lat: 52.2, lng: 5.4 }
+      : region === "Europa"
+        ? { lat: 50, lng: 10 }
+        : { lat: 20, lng: 0 },
+  );
+  map.setZoom(region === "Nederland" ? 6 : region === "Europa" ? 3 : 1);
+}
+
+type Target = Point | string | ((tried: WorldArea[]) => WorldArea);
+
+async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number) {
+  configureMaps();
   await Promise.all([
     importLibrary("streetView"),
-    ...(withMap ? [importLibrary("maps"), importLibrary("marker")] : []),
+    withMap && loadMapLibraries(),
   ]);
   const service = new google.maps.StreetViewService();
-  const { data } = await service.getPanorama(typeof target === "string"
-    ? { pano: target }
-    : {
-        location: { lat: target.lat, lng: target.lng },
-        radius: 800,
-        sources: [google.maps.StreetViewSource.OUTDOOR],
-      });
-  const pano = data.location?.pano;
-  const actual = data.location?.latLng?.toJSON();
-  if (!pano || !actual || (typeof target === "string" && target !== pano))
-    throw new StreetError(t("Het startpanorama is niet beschikbaar."));
-  return { pano, actual, captured: data.imageDate };
+  const tried: WorldArea[] = [];
+  while (true) {
+    signal.throwIfAborted();
+    const area = typeof source === "function" ? source(tried) : undefined;
+    const target = typeof source === "function" ? searchPoint(area!, random) : source;
+    try {
+      const { data } = await service.getPanorama(typeof target === "string"
+        ? { pano: target }
+        : {
+            location: { lat: target.lat, lng: target.lng },
+            radius: area ? 1500 : 800,
+            sources: [google.maps.StreetViewSource.OUTDOOR],
+          });
+      const pano = data.location?.pano;
+      const actual = data.location?.latLng?.toJSON();
+      if (!pano || !actual || (typeof target === "string" && target !== pano))
+        throw new StreetError(t("Het startpanorama is niet beschikbaar."));
+      return { pano, actual, area };
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? error.code : error;
+      if (!area || !/\bZERO_RESULTS\b/.test(String(code))) throw error;
+      tried.push(area);
+      if (tried.length === 3) throw new StreetError(t("Geen buitenbeelden gevonden. Probeer opnieuw."));
+    }
+  }
 }
 
 // Each player must reserve locally, even when looking up a shared panorama ID.
-export async function prepareStreet(target: Point | string, withMap = false) {
+export async function prepareStreet(target: Target, withMap = false, random = Math.random) {
   if (!hasStreet) throw new StreetError(t("Deze speler heeft geen lokale Street View-sleutel."));
   await checkQuota(true);
+  const controller = new AbortController();
   let timer: number | undefined;
   try {
     const failure = new Promise<never>((_, reject) => {
@@ -70,11 +120,12 @@ export async function prepareStreet(target: Point | string, withMap = false) {
         () => reject(new StreetError(t("Street View reageert niet. Probeer het later opnieuw."))), 20000,
       );
     });
-    return await Promise.race([lookup(target, withMap), failure]);
+    return await Promise.race([lookup(target, withMap, controller.signal, random), failure]);
   } catch (error) {
     if (error instanceof StreetError) throw error;
     throw new StreetError(t("Street View kon het startbeeld niet laden. Controleer je verbinding en Maps-sleutel."));
   } finally {
+    controller.abort();
     clearTimeout(timer);
   }
 }

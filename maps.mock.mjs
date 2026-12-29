@@ -1,16 +1,22 @@
 // Browser tests only. Record calls that would go to Google.
-window.calls = { libraries: 0, panoramas: 0, viewers: 0 };
+window.calls = { libraries: 0, panoramas: 0, viewers: 0, maps: 0, labels: [], fits: 0 };
 export function setOptions() {}
 export async function importLibrary() {
   window.calls.libraries++;
 }
 window.google = {
   maps: {
+    SymbolPath: { CIRCLE: 0 },
     StreetViewSource: { OUTDOOR: "outdoor" },
     StreetViewService: class {
-      async getPanorama({ pano }) {
+      async getPanorama({ pano, location }) {
         window.calls.panoramas++;
+        window.calls.search = location;
         window.calls.requestedPano = pano;
+        if (location && window.failSearches > 0) {
+          window.failSearches--;
+          throw Error(window.searchFailure ?? "ZERO_RESULTS");
+        }
         if (pano === "missing") throw Error("ZERO_RESULTS");
         if (pano === "unauthorized") window.gm_authFailure();
         return { data: { imageDate: "2018-05", location: {
@@ -38,7 +44,9 @@ window.google = {
       getVisible() { return this.visible; }
     },
     Map: class {
-      constructor(element) {
+      constructor(element, options) {
+        window.calls.maps++;
+        window.calls.mapOptions = options;
         this.element = element;
       }
       addListener(event, listener) {
@@ -48,9 +56,12 @@ window.google = {
       }
       setCenter() {}
       setZoom() {}
-      fitBounds() {}
+      fitBounds() { window.calls.fits++; }
     },
-    Marker: class { setMap() {} },
+    Marker: class {
+      constructor({ label }) { window.calls.labels.push(label); }
+      setMap() {}
+    },
     Circle: class {
       constructor({ radius }) { window.calls.radius = radius; }
       setMap() { window.calls.radius = 0; }

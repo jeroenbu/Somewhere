@@ -28,8 +28,6 @@
         <h1>Op ontdekking</h1>
         <nav aria-label="Spelkeuze">
           <a href="#waar">Waar ben ik? <small>Verken een plek</small></a>
-          <a href="#tijd">Wanneer ben ik? <small>Duik het verleden in</small></a>
-          <a href="#combinatie">Waar én wanneer? <small>Raad plaats en jaar</small></a>
           <a href="#atlas">Mijn atlas <small>Bekijk je reizen</small></a>
           <a href="#groep">Samen spelen <small>Verbind met vrienden</small></a>
         </nav>
@@ -42,6 +40,7 @@
         <p>Kijk rond, zoek aanwijzingen en wijs je plek aan op de kaart.</p>
         <div id="settings">
           <label>Kaart of reis<select id="region"></select></label>
+          <label id="difficulty"></label>
           <label
             >Rondes<select id="rounds">
               <option>1</option>
@@ -69,6 +68,7 @@
         <div id="street"></div>
         <div id="panel">
           <div id="map"></div>
+          <div class="hints" id="hints"></div>
           <details id="extras">
             <summary>Hoe zeker ben je? · Optioneel</summary>
             <label id="area-label" hidden><span></span><select id="area"></select></label>
@@ -86,13 +86,6 @@
               <input id="note" maxlength="120" placeholder="Bijvoorbeeld het landschap" />
             </label>
           </details>
-          <label id="time" hidden
-            >Opnamejaar van de startplek (optioneel)<input
-              id="year"
-              type="number"
-              min="1900"
-              placeholder="Jaar"
-          /></label>
           <div id="answer" aria-live="polite"></div>
           <details id="clue" hidden><summary>Wat heeft de plek verraden?</summary><p></p></details>
           <button class="action" id="guess" disabled>

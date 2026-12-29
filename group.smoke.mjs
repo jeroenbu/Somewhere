@@ -111,12 +111,9 @@ try {
     assert.match(await page.innerText("#g-result"), /Jij · .+ km/);
   }
   await host.click("#g-again");
-  await host.click("#g-photos");
-  for (const page of [host, guest, third]) {
-    await page.waitForSelector("#g-photo img");
-    assert.equal(await page.getAttribute("#g-photo img", "data-print"),
-      await host.getAttribute("#g-photo img", "data-print"));
-  }
+  assert.ok(await host.isHidden("#g-play"));
+  assert.ok(await host.isVisible("#g-missing"));
+  await host.click("#g-practice");
   for (const page of [host, guest]) {
     await page.click("#g-map svg");
     await page.click("#g-guess");
@@ -124,73 +121,82 @@ try {
   assert.equal(await host.innerText("#g-result"), "");
   await third.click("#g-leave");
   for (const page of [host, guest]) {
-    await page.waitForSelector("#g-result a");
+    await page.waitForSelector("#g-result li");
     assert.equal(await page.locator("#g-result li").count(), 2);
     assert.equal(await page.evaluate(() => localStorage.length), 2);
   }
   await host.click("#g-again");
-  await host.selectOption("#g-mode", "both");
   await host.selectOption("#g-style", "coop");
-  await host.click("#g-photos");
+  await host.click("#g-practice");
   await host.click("#g-map svg");
-  await host.fill("#g-year", "1917");
   await host.click("#g-guess");
   await guest.click("#g-confirm");
   await guest.click("#g-map svg");
-  await guest.fill("#g-year", "1966");
   await guest.click("#g-guess");
   await host.waitForFunction(() => document.querySelectorAll("#g-proposals button").length === 2);
   await host.click("#g-confirm");
   await guest.click("#g-confirm");
   for (const page of [host, guest]) {
     await page.waitForSelector("#g-result li");
-    assert.match(await page.innerText("#g-result"), /Samen.*1966.*km.*jaar.*Totaal/);
+    assert.match(await page.innerText("#g-result"), /Samen.*km/);
   }
-  await host.click("#g-next");
-  await guest.waitForSelector("#g-year");
-  assert.equal(await guest.inputValue("#g-year"), "");
   await host.click("#g-again");
-  await host.selectOption("#g-mode", "when");
   await host.selectOption("#g-style", "versus");
-  await host.selectOption("#g-count", "1");
-  await host.click("#g-photos");
+  await host.click("#g-practice");
   for (const page of [host, guest]) {
-    await page.fill("#g-year", "1945");
-    assert.equal(await page.isVisible("#g-map"), false);
+    await page.click("#g-map svg");
     await page.click("#g-guess");
   }
   await guest.waitForSelector("#g-result li");
   assert.match(await guest.innerText("#g-status"), /Eindstand/);
-  assert.doesNotMatch(await guest.innerText("#g-result li:first-child"), /km/);
+  assert.match(await guest.innerText("#g-result li:first-child"), /km/);
   assert.match(await host.innerText("#g-chat [role=log]"), /Samen/);
 
   const first = await player(1366, 768, true);
   const second = await player(390, 844, true);
   await pair(first, second);
-  await first.selectOption("#g-mode", "street");
+  await first.waitForSelector("#g-difficulty");
+  await first.selectOption("#g-difficulty select", "hard");
+  const history = page => page.evaluate(() => JSON.parse(localStorage.getItem("somewhere.world.recent.v1") ?? "[]"));
   await first.selectOption("#g-style", "coop");
   second.full = true;
-  await first.click("#g-photos");
+  await first.click("#g-play");
   await second.click("#g-accept");
   await first.waitForSelector("#g-start");
   assert.equal(await first.evaluate(() => window.calls.viewers), 0);
   assert.equal(await second.evaluate(() => window.calls.panoramas), 0);
+  assert.deepEqual(await history(first), []);
   second.full = false;
-  await first.click("#g-photos");
+  await first.evaluate(() => { window.failSearches = 1; });
+  await first.click("#g-play");
   await second.click("#g-accept");
   for (const page of [first, second]) {
     await page.waitForSelector("#g-street > div");
     assert.equal(page.reserved, 2);
   }
   assert.equal(await second.evaluate(() => window.calls.requestedPano), "test");
+  const ids = await history(first);
+  assert.equal(ids.length, 1);
+  assert.deepEqual(await history(second), ids);
+  assert.equal(await first.evaluate(async id => (await import("/locations.ts")).worldAreas[id].kind, ids[0]), "road");
   await second.evaluate(() => window.mockStreet.setPov({heading:75,pitch:1}));
   await first.click("#g-players button");
   await first.waitForFunction(() => window.mockStreet.getPov().heading === 75);
-  await second.click("#g-map svg");
+  await second.click("#g-hints button");
+  assert.match(await second.innerText("#g-hints span"), /wegmarkeringen/);
+  assert.equal(await first.innerText("#g-hints span"), "");
+  await second.click("#g-google");
   await second.click("#g-guess");
   await first.click("#g-confirm");
   await second.click("#g-confirm");
   await first.waitForSelector("#g-result li");
+  assert.match(await first.innerText("#g-result"), /Totaal/);
+  await first.click("#g-next");
+  await second.click("#g-accept");
+  await second.waitForSelector("#g-google");
+  assert.equal(await second.innerText("#g-hints span"), "");
+  assert.ok(await second.isDisabled("#g-guess"));
+  assert.equal(await second.evaluate(() => window.calls.maps), 1);
   assert.deepEqual(errors, []);
   console.log("Group play and simulated Street View via WebRTC OK");
 } finally {

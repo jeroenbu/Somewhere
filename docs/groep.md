@@ -1,6 +1,6 @@
 # Playing together
 
-Everyone runs the same version of Somewhere on their own computer. For example, run `npm run demo`, open the address shown next to **Local** in the terminal and select **Play together**. Players can use different port numbers. Each player’s game server stays local.
+Everyone runs the same version of Somewhere on their own computer. For Street View, run `npm run dev` with a key on each computer. For practice only, run `npm run demo`, open the address shown next to **Local** in the terminal and select **Play together**. Players can use different port numbers. Each player’s game server stays local.
 
 ## Connecting
 
@@ -10,21 +10,21 @@ Choose a screen name if you like. By default, you exchange two codes. With a [se
 2. The host selects **Host a game** and privately shares the full invitation code with one guest.
 3. The guest selects **Join a game**, pastes the code and selects **Connect**. The guest then sends the answer code back to the host privately.
 4. The host pastes the answer into the open field and selects **Connect**. Wait for confirmation and repeat with a fresh invitation for each additional guest.
-5. Choose **Explore together** or **Versus**, the challenge and the number of rounds. Select **Practise first** for a single illustrated practice round or **Start game** to begin the chosen challenge.
+5. Choose **Explore together** or **Versus**, the difficulty and the number of rounds. Select **Practise first** for a single illustrated practice round or **Start game** to begin the chosen challenge.
 
 ## Playing a round
 
-The host can ask players to guess the place, the year or both from a photograph. In **Versus**, a check mark shows who has finished. The game reveals all guesses once the last player confirms. Marker numbers and colours match the players listed at the top. The game keeps separate totals for distance in kilometres and time in years. Smaller differences are better.
+Players explore the same starting panorama. Each player can request hints privately, without affecting scores. In **Versus**, a check mark shows who has finished. The game reveals all guesses once the last player confirms. Marker numbers and colours match the players listed at the top. The game keeps total distances in kilometres. Smaller differences are better.
 
-In **Explore together**, anyone can suggest a place, a year or both. The newest suggestion is selected automatically. Select an earlier suggestion to bring it back. Everyone confirms the same choice. Changing the selection clears all previous confirmations. If the player who made the selected suggestion leaves, choose again.
+In **Explore together**, anyone can suggest a place. The newest suggestion is selected automatically. Select an earlier suggestion to bring it back. Everyone confirms the same choice. Changing the selection clears all previous confirmations. If the player who made the selected suggestion leaves, choose again.
 
 Expand **Group chat** to discuss the round. The host forwards messages to the group. Each browser keeps up to 150 lines in memory. New guests receive no previous messages. The atlas excludes screen names and chat messages. Select **New game** to reset the scores and keep the group connected.
 
 ## Street View
 
-On each computer, use `npm run dev` with a [separate restricted key](./google-setup.md). The host can select Street View once all players have configured a key. At the start of each round, the host reserves a slot in their local daily quota. Guests confirm that they want to join each round and reserve a slot on their own computer. If someone declines, a reservation fails or a panorama fails to load, everyone returns to the game selection screen. Existing reservations still count.
+On each computer, use `npm run dev` with a [separate restricted key](./google-setup.md). The host can start Street View once all players have configured a key. Otherwise only the illustrated practice round is available. At the start of each round, the host reserves a slot in their local daily quota. Guests confirm that they want to join each round and reserve a slot on their own computer. If someone declines, a reservation fails or a panorama fails to load, everyone returns to the game selection screen. Existing reservations still count.
 
-The host shares the panorama ID. Each player loads the view locally and can move around independently. In **Explore together**, select **Follow** to follow another player’s position and viewing direction. The game always measures distance from the starting panorama. Each key stays on its own machine.
+The host selects the World difficulty and shares the selected area ID and panorama ID. Use the same game version on all machines so the area IDs match. Each player loads the view locally and can move around independently. In **Explore together**, select **Follow** to follow another player’s position and viewing direction. The game always measures distance from the starting panorama. Each key stays on its own machine.
 
 Keep the tab open. If a guest disconnects, the host can continue with the remaining players. The game ends when the host or the last guest leaves. Exchange new codes to form a new group. Players cannot yet rejoin a game in progress.
 

@@ -1,15 +1,15 @@
 # Working on Somewhere
 
-Somewhere is a game about recognising places and moments in time. Keep the path from observing a scene to making a guess short and the interface calm.
+Somewhere is a game about recognising places. Keep the path from observing a scene to making a guess short and the interface calm.
 
 ## Player experience
 
-- Let players use the landscape, buildings and other visual clues. Reveal the answer only after they submit their guess.
+- Let players use the landscape, buildings and other visual clues. Offer progressively more specific hints only on request. Reveal the answer after submission.
 - Use English for documentation, identifiers, comments, tests, commits and issue tracking. Keep Dutch as the default interface language and provide English, German and French. Keep player input and protocol identifiers independent of display language.
 - Keep solo play available without an account, lobby or invitation.
 - Keep the map and confirmation button accessible above Street View on small screens. Preserve attribution.
-- Measure distance from the starting panorama even after the player moves. Use the date of the starting image for the optional year question.
-- Keep the illustrated practice round, historical game and group photo games playable without a Google key. Keep personal notes and the atlas on the player's device.
+- Measure distance from the starting panorama even after the player moves.
+- Use Street View for regular, daily and group rounds. Keep the solo and group illustrated practice round playable without a Google key. Keep personal notes and the atlas on the player's device.
 
 ## Code and checks
 

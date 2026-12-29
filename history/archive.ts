@@ -69,10 +69,10 @@ export type Photo = (typeof archive)[number];
 
 // This print depicts the completed tower. It is not a dated photograph.
 const tower = archive.find(photo => photo.id === 1)!;
-export const thenAndNow: Photo[] = [tower, {
+export const referencePrint: Photo = {
   id: 9, title: tower.title, actual: tower.actual, year: 1889,
   credit: "Louis Rousselet", rights: "Publiek domein",
   source: "https://commons.wikimedia.org/wiki/File:Tour_Eiffel,_31_mars_1889.jpg",
   alt: "Een slanke ijzeren toren aan de oever van een rivier.",
   note: "Op de prent zie je de voltooide Eiffeltoren aan de vooravond van de wereldtentoonstelling.",
-}];
+};

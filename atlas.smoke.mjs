@@ -34,11 +34,10 @@ try {
       });
     });
     await page.reload();
-    await page.selectOption(".travel-log select", "year");
-    assert.match(await page.innerText("li:first-child"), /1950 · Haven/);
-    await page.click("li:first-child button");
+    await page.getByText("Haven", { exact: false }).first().click();
     assert.equal(await page.innerText(".log-note"), "<b>Getij</b>");
-    assert.match(await page.innerText(".log-result"), /222,4 km.*1950.*1952/);
+    assert.match(await page.innerText(".log-result"), /222,4 km/);
+    assert.doesNotMatch(await page.innerText(".log-result"), /1950|1952/);
     assert.equal(await page.locator(".travel-log circle").count(), 3);
     assert.equal((await page.getAttribute(".travel-log g path", "d")).match(/M/g).length, 2);
     await page.click('[data-flag="favorite"]');

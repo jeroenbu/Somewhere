@@ -126,13 +126,6 @@ summary {
   width: min(540px, 94vw);
   text-align: center;
 }
-#time {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 8px;
-  gap: 8px;
-}
 input {
   width: 85px;
   font: inherit;

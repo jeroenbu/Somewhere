@@ -1,3 +1,4 @@
+import { dailyRound } from "./daily.smoke.mjs";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
@@ -129,23 +130,72 @@ async function playSeries(server) {
     assert.deepEqual(await page.evaluate(() => window.calls.movement), [false, false]);
     assert.equal(await page.inputValue("#radius"), "0");
     await page.click("#map");
+    assert.equal(await page.innerText("#hints span"), "");
+    await page.click("#hints button");
+    assert.match(await page.innerText("#hints span"), /wegmarkeringen/);
     if (i === 1) {
       await page.click("#extras summary");
       await page.selectOption("#area", "Zeeland");
       await page.selectOption("#radius", "250");
       assert.equal(await page.evaluate(() => window.calls.radius), 250000);
-      await page.fill("#year", "2005");
+      assert.equal(await page.locator("#year").count(), 0);
     }
     await page.click("#guess");
     const answer = await page.innerText("#answer");
-    if (i === 1) assert.match(answer, /Provincie.*cirkel.*2018-05.*2005/);
-    else assert.doesNotMatch(answer, /Provincie|cirkel|2005/);
+    if (i === 1) assert.match(answer, /Provincie.*cirkel/);
+    else assert.doesNotMatch(answer, /Provincie|cirkel|2018-05/);
     if (i === 3) assert.match(answer, /Totaal/);
     await page.click("#guess");
   }
   await page.waitForSelector("#menu");
   await page.close();
   console.log("Three stationary rounds OK");
+}
+
+async function worldGame(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 390, height: 844 }, route => {
+    if (route.request().method() === "POST") reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
+  });
+  await page.click('a[href="#waar"]');
+  assert.equal(await page.inputValue("#difficulty select"), "mixed");
+  await page.selectOption("#region", "Europa");
+  assert.ok(await page.isHidden("#difficulty"));
+  await page.selectOption("#region", "Wereld");
+  await page.selectOption("#difficulty select", "easy");
+  const history = () => page.evaluate(() => JSON.parse(localStorage.getItem("somewhere.world.recent.v1") ?? "[]"));
+  await page.evaluate(() => { window.failSearches = 4; });
+  await page.click("#play");
+  await page.waitForSelector("#error:not(:empty)");
+  assert.equal(await page.evaluate(() => window.calls.panoramas), 3);
+  assert.deepEqual(await history(), []);
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  assert.equal(reservations, 2);
+  assert.equal(await page.evaluate(() => window.calls.panoramas), 5);
+  const ids = await history();
+  assert.equal(ids.length, 1);
+  assert.equal(await page.evaluate(async id => (await import("/locations.ts")).worldAreas[id].kind, ids[0]), "city");
+  await page.reload();
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  assert.equal(new Set(await history()).size, 2);
+  await page.evaluate(async () => {
+    const { remember, worldPicker } = await import("/world.ts");
+    Object.defineProperty(window, "localStorage", { get() { throw Error("blocked"); } });
+    const pick = worldPicker(document.createElement("label"));
+    Math.random = () => 0;
+    const first = pick([]);
+    remember(first);
+    if (pick([]).continent === first.continent) throw Error("No in-memory history");
+    window.failSearches = 3;
+    window.searchFailure = "REQUEST_DENIED";
+    const { prepareStreet } = await import("/panorama.ts");
+    try { await prepareStreet(pick); } catch { /* Expected denial. */ }
+    if (window.failSearches !== 2) throw Error("Unexpected retries after denial");
+  });
+  await page.close();
 }
 
 async function sharedStreet(server) {
@@ -203,6 +253,9 @@ try {
   }
   const mock = await serve(true);
   try {
+    assert.deepEqual(await dailyRound(newPage, mock, 390), await dailyRound(newPage, mock, 1366));
+    await dailyRound(newPage, mock, 390, true);
+    await worldGame(mock);
     await sharedStreet(mock);
     await playSeries(mock);
     for (const status of [429, 503]) {
