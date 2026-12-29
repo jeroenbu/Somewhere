@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { languageKey } from "../../src/i18n/i18n.ts";
-import { recoveryKey, settingsKey } from "../../src/settings/keys.ts";
+import { handoverKey, recoveryKey, settingsKey } from "../../src/settings/keys.ts";
 
 const server = await createServer({ mode: "demo", cacheDir: "node_modules/.vite-settings",
   server: { port: 0, strictPort: false, hmr: false } });
@@ -127,11 +127,22 @@ try {
     await page.check(".preview input");
     await page.click("#backup-apply");
     await other.waitForFunction(async key => (await navigator.locks.query()).pending.some(lock => lock.name === key), recoveryKey);
-    await other.evaluate(key => {
+    // Hand over the lock before the other tab's write reaches this tab, as
+    // Chromium may do between processes. The shared counter already moved on.
+    const handover = await other.evaluate(async () => {
+      const { indexedCounter } = await import("/src/settings/handover.ts");
+      const next = await indexedCounter.raise(1);
+      window.releaseBackup();
+      return next;
+    });
+    await page.waitForFunction(async key => (await navigator.locks.query()).held.some(lock => lock.name === key), recoveryKey);
+    await page.waitForTimeout(300);
+    assert.equal(await page.innerText('.preferences [role="status"]'), "", "The import waits for the previous holder's writes");
+    await other.evaluate(([key, counterKey, count]) => {
       const current = JSON.parse(localStorage.getItem(key));
       localStorage.setItem(key, JSON.stringify({ ...current, rounds: 5 }));
-      window.releaseBackup();
-    }, settingsKey);
+      localStorage.setItem(counterKey, String(count));
+    }, [settingsKey, handoverKey, handover]);
     await page.waitForSelector('.preferences [role="status"]:not(:empty)');
     assert.match(await page.innerText('.preferences [role="status"]'), /Data changed/);
     assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).rounds, settingsKey), 5);
@@ -144,7 +155,9 @@ try {
     assert.equal(await page.innerText('.preferences [role="status"]'), "Import complete.");
     // A second tab starting mid-import cannot roll back a live journal.
     await holdLock();
-    await other.evaluate(([journal, key]) => {
+    await other.evaluate(async ([journal, key]) => {
+      const { begin, indexedCounter } = await import("/src/settings/handover.ts");
+      window.handoverCount = await begin(localStorage, indexedCounter);
       localStorage.setItem(journal, JSON.stringify([[key, null]]));
     }, [recoveryKey, settingsKey]);
     await page.reload();
@@ -160,10 +173,18 @@ try {
         return !locks.pending.some(lock => lock.name === key) && locks.held.some(lock => lock.name === key);
       }, recoveryKey);
       assert.ok(await other.evaluate(key => localStorage.getItem(key), settingsKey));
-      await other.evaluate(key => localStorage.removeItem(key), recoveryKey);
-    } else {
-      await other.evaluate(key => {
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator("#pref-large").count(), 0, "Startup waits for the journal removal");
+      await other.evaluate(async key => {
+        const { finish } = await import("/src/settings/handover.ts");
         localStorage.removeItem(key);
+        finish(localStorage, window.handoverCount);
+      }, recoveryKey);
+    } else {
+      await other.evaluate(async key => {
+        const { finish } = await import("/src/settings/handover.ts");
+        localStorage.removeItem(key);
+        finish(localStorage, window.handoverCount);
         window.releaseBackup();
       }, recoveryKey);
     }
@@ -171,7 +192,28 @@ try {
     assert.equal(await page.evaluate(() => performance.timeOrigin), documentStart);
     assert.ok(await page.isChecked("#pref-large"), "The waiting tab must keep the committed settings");
     assert.ok(await other.evaluate(key => localStorage.getItem(key), settingsKey));
-    await other.close();
+    if (width === 360) {
+      // A writer that dies mid-import never copies the counter. The next tab
+      // waits for whatever it sent, then rolls the interrupted import back.
+      const saved = await page.evaluate(key => localStorage.getItem(key), settingsKey);
+      await holdLock();
+      await other.evaluate(async ([journal, key]) => {
+        const { begin, indexedCounter } = await import("/src/settings/handover.ts");
+        await begin(localStorage, indexedCounter);
+        const previous = localStorage.getItem(key);
+        localStorage.setItem(journal, JSON.stringify([[key, previous]]));
+        localStorage.setItem(key, JSON.stringify({ ...JSON.parse(previous), rounds: 1 }));
+      }, [recoveryKey, settingsKey]);
+      await page.reload();
+      await other.waitForFunction(async key => (await navigator.locks.query()).pending.some(lock => lock.name === key), recoveryKey);
+      const closed = Date.now();
+      await other.close();
+      await page.waitForSelector("#pref-large", { timeout: 12000 });
+      assert.ok(Date.now() - closed >= 5000, "Recovery waits for the counter and the journal removal");
+      assert.equal(await page.locator(".log-warning").count(), 0);
+      assert.equal(await page.evaluate(key => localStorage.getItem(key), recoveryKey), null);
+      assert.equal(await page.evaluate(key => localStorage.getItem(key), settingsKey), saved, "The crashed import is rolled back");
+    } else await other.close();
     await page.evaluate(([journal, key, lang]) => {
       localStorage.setItem(journal, JSON.stringify([[key, localStorage.getItem(key)], [lang, "en"]]));
       localStorage.setItem(lang, "de");

@@ -1,5 +1,6 @@
 import { explainChoice, movementHelp } from "../choice-help.ts";
 import { languageKey, localize, preferredLanguage, setLanguage } from "../i18n/i18n.ts";
+import { HandoverError, handoverWait, withHandover } from "./handover.ts";
 import { recoveryKey, settingsKey } from "./keys.ts";
 import { label } from "./labels.ts";
 import { choices, ConflictError, defaults, exportData, previewImport, recoverImport, RecoverySpaceError,
@@ -11,9 +12,9 @@ const maxImportBytes = 16 * 1024 * 1024;
 
 // Keep the final snapshot check, journal and replacement in one critical
 // section. Never hold a lock while waiting for a file or user consent.
-async function withBackupLock<T>(task: () => T): Promise<T> {
-  if (!navigator.locks) return task();
-  return navigator.locks.request(recoveryKey, task);
+// A task that may change storage passes `writes` so the next holder waits for it.
+function withBackupLock<T>(task: () => T | Promise<T>, writes = false): Promise<T> {
+  return withHandover(() => task(), { writes });
 }
 
 function readPreferences(): Preferences {
@@ -37,37 +38,32 @@ function applyPreferences() {
   }
 }
 
-// A Web Lock handover and the writer's storage events can arrive in either
-// order. Never replay a journal seen during a live transfer over its result.
+// Without a current shared counter (IndexedDB unavailable, a tab still running
+// an older version, or a writer that has gone), give a finished writer's
+// journal removal time to arrive before rolling the journal back.
+function journalRemoved() {
+  return new Promise<void>(resolve => {
+    function done() {
+      clearTimeout(timer);
+      window.removeEventListener("storage", changed);
+      resolve();
+    }
+    function changed(event: StorageEvent) {
+      if (event.storageArea === localStorage && (event.key === recoveryKey || event.key === null)
+        && event.newValue === null) done();
+    }
+    const timer = setTimeout(done, handoverWait);
+    window.addEventListener("storage", changed);
+  });
+}
+
+// Under the lock, once the previous writer's changes have arrived or it has
+// gone, a remaining journal belongs to an interrupted transfer.
 async function recoverAtStartup() {
-  if (!navigator.locks) return recoverImport(localStorage);
-  const acquired = await navigator.locks.request(recoveryKey, { ifAvailable: true }, lock => {
-    if (!lock) return false;
+  await withHandover(async handover => {
+    if (handover !== "current" && localStorage.getItem(recoveryKey) !== null) await journalRemoved();
     recoverImport(localStorage);
-    return true;
-  });
-  if (acquired) return;
-  await withBackupLock(async () => {
-    if (localStorage.getItem(recoveryKey) === null) return;
-    await new Promise<void>((resolve, reject) => {
-      function finish() {
-        clearTimeout(timer);
-        window.removeEventListener("storage", changed);
-        resolve();
-      }
-      function changed(event: StorageEvent) {
-        if (event.storageArea === localStorage && (event.key === recoveryKey || event.key === null)
-          && event.newValue === null) finish();
-      }
-      // A crashed writer may never send the event. Leave the journal intact
-      // for recovery on the next launch instead of guessing that it is stale.
-      const timer = setTimeout(() => {
-        window.removeEventListener("storage", changed);
-        reject(new RollbackError());
-      }, 3000);
-      window.addEventListener("storage", changed);
-    });
-  });
+  }, { writes: true, late: true });
 }
 
 async function resumeImport(refreshHistory: () => void) {
@@ -187,9 +183,9 @@ export function openSettings(root: HTMLElement): void {
             await withBackupLock(() => {
               if (!discard.isConnected || localStorage.getItem(recoveryKey) !== pending) throw new ConflictError();
               localStorage.removeItem(recoveryKey);
-            });
+            }, true);
             location.reload();
-          } catch { warning.textContent = label("rollback"); }
+          } catch (error) { warning.textContent = label(error instanceof HandoverError ? "busy" : "rollback"); }
         };
         warning.after(discard);
         warning.textContent = label("rollback");
@@ -236,7 +232,7 @@ export function openSettings(root: HTMLElement): void {
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         status.textContent = "";
-      } catch { status.textContent = label("storage"); }
+      } catch (error) { status.textContent = label(error instanceof HandoverError ? "busy" : "storage"); }
     };
     function reset() {
       preview.hidden = confirm.disabled = true;
@@ -285,9 +281,9 @@ export function openSettings(root: HTMLElement): void {
             await withBackupLock(() => {
               if (!input.isConnected) throw new ConflictError();
               apply();
-            });
+            }, true);
           } catch (error) {
-            status.textContent = label(error instanceof RollbackError ? "rollback" : error instanceof ConflictError ? "conflict"
+            status.textContent = label(error instanceof HandoverError ? "busyImport" : error instanceof RollbackError ? "rollback" : error instanceof ConflictError ? "conflict"
               : error instanceof RecoverySpaceError ? "space" : "failed");
             return;
           } finally { input.disabled = false; }
@@ -304,7 +300,8 @@ export function openSettings(root: HTMLElement): void {
       } catch (error) {
         if (input.files?.[0] !== file) return;
         input.value = "";
-        status.textContent = label(error instanceof RollbackError ? "rollback" : error instanceof DOMException ? "storage" : "invalid");
+        status.textContent = label(error instanceof HandoverError ? "busy" : error instanceof RollbackError ? "rollback"
+          : error instanceof DOMException ? "storage" : "invalid");
       }
     };
   });

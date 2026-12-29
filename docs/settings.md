@@ -46,12 +46,34 @@ Import files are limited to 16 MiB before parsing. Browsers with Web Locks
 serialise exports, previews, confirmed replacements, recovery and journal discard across
 tabs on the same origin. The lock is released while you review a preview.
 Confirmation checks the snapshot again under the lock, so a second tab must
-preview again if the first import changed its data. A tab opened mid-import
-waits for the writer and the journal removal to reach its storage. If the writer disappears during that wait, the tab leaves the journal intact and shows a warning. Reopen the game to recover once the writer has stopped.
+preview again if the first import changed its data.
+
+Chromium can hand over the lock before another tab's `localStorage` writes
+arrive. A lock holder that may change storage therefore raises a counter in the
+IndexedDB database `somewhere-backup` before its first write, and copies it into
+`localStorage` after its last write ([handover.ts](../src/settings/handover.ts)).
+Raising is atomic, so the counter never decreases and two writers never share a
+value. The next holder waits until its own `localStorage` shows the counter, so
+it sees all writes of the previous holder. The counter holds no personal data
+and is not part of a backup.
+
+If the counter does not arrive within three seconds, the previous holder has
+gone, for example because its tab closed mid-import. Export, preview and import
+then stop and ask you to try again; a second attempt works. A tab that starts
+during such a transfer instead waits three more seconds for the journal
+removal, then rolls back the interrupted import from its journal. A finished
+import whose writes take longer than those six seconds to reach the new tab
+would also be rolled back; the previous behaviour, keeping the journal until a
+later launch, could block recovery for good when storage was full. The waiting
+tab aligns its counter, so clearing only `localStorage` cannot block later
+transfers. Without a usable counter (IndexedDB unavailable, not answering
+within a second, or a tab still running an older version) and in browsers
+without Web Locks, startup recovery first gives the journal removal three
+seconds to arrive, and other transfers proceed without waiting.
 
 Close other game tabs for a transfer. Ordinary gameplay writes and clearing
 browser storage do not use the backup lock. Browsers without Web Locks retain
 the snapshot and recovery checks but cannot serialise competing imports.
 
-Run `node --test tests/unit/settings.test.mjs` and
+Run `node --test tests/unit/settings.test.mjs tests/unit/handover.test.mjs` and
 `node tests/browser/settings.smoke.mjs` for focused checks.
