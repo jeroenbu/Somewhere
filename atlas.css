@@ -142,3 +142,9 @@
   .log-grid { grid-template-columns: minmax(0, 1fr); }
   .log-key { font-size: 12px; }
 }
+.log-progress {
+  background: #e2eee8;
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+.log-progress p { margin: 4px 0; font-variant-numeric: tabular-nums; }

@@ -1,4 +1,4 @@
-import { t, translateMarkup } from "./i18n.ts";
+import { t, translatedText, translateMarkup } from "./i18n.ts";
 
 const protocol = "somewhere-group-v2";
 
@@ -57,7 +57,7 @@ export function connections(
   onClose: (id: number) => void,
 ) {
   if (!window.RTCPeerConnection) {
-    root.textContent = t("Deze browser ondersteunt geen WebRTC.");
+    translatedText(root, () => t("Deze browser ondersteunt geen WebRTC."));
     return { close() {}, cancel() {} };
   }
   root.innerHTML = `
@@ -92,7 +92,7 @@ export function connections(
   const input = el("input") as HTMLTextAreaElement;
   const output = el("code") as HTMLTextAreaElement;
   const serviceField = el("service") as HTMLInputElement;
-  const status = (message: string) => { el("connect-status").textContent = message; };
+  const status = (message: () => string) => translatedText(el("connect-status"), message);
   const peers = new Map<number, RTCPeerConnection>();
   let nextId = 2;
   let pending: RTCPeerConnection | undefined;
@@ -100,16 +100,16 @@ export function connections(
   let invitation: Invitation | undefined;
   let service = "";
 
-  function lobby(message = "") {
+  function lobby(message?: () => string) {
     el("link").hidden = true;
-    el("invite").textContent = peers.size ? t("Nog iemand uitnodigen") : t("Een spel organiseren");
+    translatedText(el("invite"), () => peers.size ? t("Nog iemand uitnodigen") : t("Een spel organiseren"));
     el("advanced").hidden = el("invite").hidden = peers.has(1);
     el("join").hidden = peers.size > 0;
     output.value = input.value = "";
-    status(message || (peers.has(1) ? t("Verbonden. Wacht tot de organisator de ronde start.") : ""));
+    status(message ?? (() => peers.has(1) ? t("Verbonden. Wacht tot de organisator de ronde start.") : ""));
   }
 
-  function cancel(message = "") {
+  function cancel(message?: () => string) {
     request?.abort();
     request = undefined;
     if (invitation) void send(service, "cancel", invitation).catch(() => {});
@@ -121,7 +121,7 @@ export function connections(
   }
 
   function disconnect(id: number, pc: RTCPeerConnection) {
-    if (pc === pending) return cancel(t("Verbinden mislukt. Controleer het netwerk en wissel nieuwe codes uit."));
+    if (pc === pending) return cancel(() => t("Verbinden mislukt. Controleer het netwerk en wissel nieuwe codes uit."));
     if (peers.get(id) !== pc) return;
     peers.delete(id);
     pc.close();
@@ -152,8 +152,8 @@ export function connections(
     invitation = { code, ticket };
     output.value = code;
     el("out").hidden = false;
-    el("instruction").textContent = t("Stuur deze eenmalige code naar één speler. Geldig voor {seconds} seconden.", { seconds: expiresIn });
-    status(t("Wacht op de andere speler…"));
+    translatedText(el("instruction"), () => t("Stuur deze eenmalige code naar één speler. Geldig voor {seconds} seconden.", { seconds: expiresIn }));
+    status(() => t("Wacht op de andere speler…"));
     while (!signal.aborted) {
       await new Promise(resolve => setTimeout(resolve, 1200));
       if (signal.aborted) return;
@@ -162,7 +162,7 @@ export function connections(
       if (answer.description) {
         invitation = undefined;
         el("out").hidden = true;
-        status(t("Verbinden…"));
+        status(() => t("Verbinden…"));
         await pc.setRemoteDescription(remoteCode(answer.description, "answer"));
         return;
       }
@@ -206,11 +206,11 @@ export function connections(
       output.value = description;
       el("out").hidden = false;
       el("in").hidden = !host;
-      el("instruction").textContent = host ? t("Stuur deze uitnodiging naar één speler.") : t("Stuur deze antwoordcode naar de organisator.");
-      el("label").textContent = t("Plak hier de antwoordcode.");
-      status(host ? "" : t("Wacht tot de organisator je antwoordcode gebruikt."));
+      translatedText(el("instruction"), () => host ? t("Stuur deze uitnodiging naar één speler.") : t("Stuur deze antwoordcode naar de organisator."));
+      translatedText(el("label"), () => t("Plak hier de antwoordcode."));
+      status(() => host ? "" : t("Wacht tot de organisator je antwoordcode gebruikt."));
     } catch {
-      if (request === controller) cancel(service
+      if (request === controller) cancel(() => service
         ? t("Controleer de koppeldienst en vraag een nieuwe code. De oude kan verlopen of gebruikt zijn.")
         : t("Controleer de verbindingscode en de optionele STUN-server. Probeer opnieuw."));
     }
@@ -220,16 +220,16 @@ export function connections(
     try {
       service = serviceUrl(serviceField.value.trim());
     } catch {
-      status(t("Controleer het adres van de koppeldienst. Gebruik HTTPS of laat het veld leeg."));
+      status(() => t("Controleer het adres van de koppeldienst. Gebruik HTTPS of laat het veld leeg."));
       return;
     }
     el("advanced").hidden = el("invite").hidden = el("join").hidden = true;
     el("link").hidden = false;
     el("out").hidden = true;
     el("in").hidden = host;
-    el("label").textContent = service ? t("Vul de zes tekens van je uitnodiging in.") : t("Plak hier de uitnodiging.");
-    el("copy").textContent = t("Code kopiëren");
-    status(host ? t("Uitnodiging maken…") : "");
+    translatedText(el("label"), () => service ? t("Vul de zes tekens van je uitnodiging in.") : t("Plak hier de uitnodiging."));
+    translatedText(el("copy"), () => t("Code kopiëren"));
+    status(() => host ? t("Uitnodiging maken…") : "");
     if (host) void connect(true);
     else input.focus();
   }
@@ -238,23 +238,23 @@ export function connections(
   el("cancel").onclick = () => cancel();
   el("connect").onclick = async () => {
     el("in").hidden = true;
-    status(t("Verbinden…"));
+    status(() => t("Verbinden…"));
     const pc = pending;
     if (!pc) return connect(false);
     try {
       await pc.setRemoteDescription(remoteCode(input.value, "answer"));
       if (pending === pc) el("out").hidden = true;
     } catch {
-      if (pending === pc) cancel(t("Ongeldige antwoordcode. Maak een nieuwe uitnodiging."));
+      if (pending === pc) cancel(() => t("Ongeldige antwoordcode. Maak een nieuwe uitnodiging."));
     }
   };
   el("copy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(output.value);
-      el("copy").textContent = t("Gekopieerd");
+      translatedText(el("copy"), () => t("Gekopieerd"));
     } catch {
       output.select();
-      status(t("Kopieer de geselecteerde code handmatig."));
+      status(() => t("Kopieer de geselecteerde code handmatig."));
     }
   };
   function close() {

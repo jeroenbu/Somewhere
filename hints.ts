@@ -1,4 +1,5 @@
-import { t } from "./i18n.ts";
+import { hintCount } from "./score.ts";
+import { t, localize, translateMarkup } from "./i18n.ts";
 import { areaName } from "./world.ts";
 import { nearbyCity } from "./game.ts";
 import { worldAreas, type Place, type WorldArea } from "./locations.ts";
@@ -36,6 +37,10 @@ function hints(place?: Place, region?: string) {
     }
     result.push(areaName(place.country));
   }
+  if ("municipality" in place) {
+    result.push(t(place.clue), t(place.province!));
+    return result;
+  }
   if (place.province) result.push(t(place.province));
   if ("continent" in place) {
     const near = nearbyCity(place as WorldArea, worldAreas);
@@ -45,18 +50,36 @@ function hints(place?: Place, region?: string) {
 }
 
 export function startHints(root: HTMLElement, place?: Place, region?: string) {
-  const steps = hints(place, region);
   const button = document.createElement("button");
   const message = document.createElement("span");
   message.setAttribute("aria-live", "polite");
   button.type = "button";
-  button.textContent = t("Help me kijken");
+  const counter = document.createElement("small");
+  const guide = document.createElement("details");
+  guide.innerHTML = `<summary></summary>
+    <p>Vergelijk de kleur van de middenstreep met de kantstrepen. Kijk ook naar de vorm en de reflectoren van bermpaaltjes.</p>
+    <p>Let op de dwarsbalken van elektriciteitspalen. Een zichtbaar dakrek of een onscherpe plek onder de camera kan iets zeggen over de opnameauto.</p>
+    <p>Combineer meerdere aanwijzingen. Eén kenmerk is zelden uniek voor een land.</p>
+    <a target="_blank" rel="noopener noreferrer" href="https://www.plonkit.net/beginners-guide">Plonk It ↗</a>
+    <a target="_blank" rel="noopener noreferrer" href="https://geotips.net/">GeoTips ↗</a>`;
+  translateMarkup(guide);
   let next = 0;
-  button.onclick = () => {
-    message.textContent = steps[next++];
-    button.textContent = next < steps.length ? t("Volgende hint") : t("Laatste hint");
+  let meta = false;
+  const usage = () => ({ hints: next + Number(meta), meta });
+  function render() {
+    const steps = hints(place, region);
+    counter.textContent = hintCount(usage().hints);
+    guide.querySelector("summary")!.textContent = meta ? t("Metagids") : t("Metagids (+1 hint)");
+    message.textContent = next ? steps[next - 1] : "";
     button.disabled = next === steps.length;
+    button.textContent = !next ? t("Help me kijken") : button.disabled ? t("Laatste hint") : t("Volgende hint");
+  }
+  button.onclick = () => { next++; render(); };
+  guide.ontoggle = () => {
+    if (guide.open && !meta) { meta = true; render(); }
   };
+  localize(root, render);
   root.hidden = false;
-  root.replaceChildren(message, button);
+  root.replaceChildren(message, button, counter, guide);
+  return usage;
 }

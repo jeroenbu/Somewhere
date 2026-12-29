@@ -1,6 +1,6 @@
 import { historyLimit, pickWorld, type Difficulty } from "./game.ts";
 import { worldAreas, type WorldArea } from "./locations.ts";
-import { locale, t } from "./i18n.ts";
+import { locale, t, translateMarkup } from "./i18n.ts";
 
 const key = "somewhere.world.recent.v1";
 let memory: WorldArea[] = [];
@@ -26,13 +26,18 @@ export function worldPicker(label: HTMLElement) {
   const select = document.createElement("select");
   for (const [value, text] of Object.entries({
     mixed: "Gemengd", easy: "Makkelijk · stad", hard: "Moeilijk · buitengebied",
-  })) select.add(new Option(t(text), value));
-  label.replaceChildren(t("Niveau"), select);
+  })) select.add(new Option(text, value));
+  label.replaceChildren("Niveau", select);
+  translateMarkup(label);
   return (tried: WorldArea[]) => pickWorld(worldAreas, history(), select.value as Difficulty, tried);
 }
 
-const names = new Intl.DisplayNames([locale], { type: "region" });
-export const areaName = (name: string) => /^[A-Z]{2}$/.test(name) ? names.of(name)! : t(name);
+const names = new Map<string, Intl.DisplayNames>();
+export function areaName(name: string) {
+  if (!/^[A-Z]{2}$/.test(name)) return t(name);
+  if (!names.has(locale)) names.set(locale, new Intl.DisplayNames([locale], { type: "region" }));
+  return names.get(locale)!.of(name)!;
+}
 export function worldTitle(area: WorldArea) {
   return t("Omgeving van {place}", { place: area.title }) + " · " + areaName(area.country);
 }

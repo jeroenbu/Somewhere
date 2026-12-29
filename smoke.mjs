@@ -113,6 +113,113 @@ async function checkStart(server, deniedRound, status) {
   console.log("Reservation", deniedRound, status, "OK");
 }
 
+async function areaSelection(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 360, height: 800 }, route => {
+    if (route.request().method() === "POST") reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
+  });
+  await page.click('a[href="#waar"]');
+  await page.selectOption("#region", "Nederland");
+  await page.click("#areas summary");
+  const add = async (term, key) => {
+    await page.fill("#areas .search", term);
+    await page.click('#areas .matches [data-key="' + key + '"]');
+  };
+  await add("utrecht", "P:Utrecht");
+  const size = await page.innerText("#areas .coverage");
+  await add("utrecht", "M:Utrecht");
+  await add("lombok oost", "BU03440121");
+  assert.equal(await page.innerText("#areas .coverage"), size);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.fill(".list-name", "Lek en stad");
+  await page.click("#areas .save");
+  await page.reload();
+  await page.selectOption("#region", "Nederland");
+  await page.selectOption(".saved", { label: "Lek en stad" });
+  await page.click("#areas summary");
+  assert.equal(await page.locator("#areas .chosen button").count(), 3);
+  await page.selectOption("#language", "en");
+  assert.equal(await page.innerText("#areas summary"), "Choose areas");
+  assert.equal(await page.inputValue(".list-name"), "Lek en stad");
+  await page.selectOption("#language", "nl");
+  await page.click('#areas .chosen [data-key="P:Utrecht"]');
+  await page.click('#areas .chosen [data-key="M:Utrecht"]');
+  await page.selectOption("#difficulty select", "hard");
+  await page.click("#play");
+  await page.waitForSelector("#error:not(:empty)");
+  assert.equal(reservations, 0);
+  await page.selectOption("#difficulty select", "easy");
+  await page.selectOption("#rounds", "1");
+  await page.click("#areas .save");
+  await page.evaluate(() => { window.outside = 1; });
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  assert.equal(reservations, 1);
+  assert.equal(await page.evaluate(() => window.calls.panoramas), 2);
+  assert.equal(await page.evaluate(() => window.calls.fits), 1);
+  await page.click("#map");
+  await page.click("#guess");
+  assert.match(await page.innerText("#answer"), /Lombok-Oost/);
+  await page.click("#guess");
+  await page.click('a[href="#waar"]');
+  await page.selectOption("#region", "Nederland");
+  await page.selectOption(".saved", { label: "Lek en stad" });
+  assert.equal(await page.locator("#areas .chosen button").count(), 1);
+  await page.click("#areas summary");
+  page.once("dialog", dialog => dialog.accept());
+  await page.click("#areas .remove");
+  assert.equal(await page.locator("#areas .saved option").count(), 1);
+  await page.close();
+  console.log("Dutch area lists, levels and boundary retries OK");
+}
+
+async function regionalHistory(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 390, height: 844 }, route => {
+    if (route.request().method() === "POST") reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
+  });
+  async function start(movement, isolated = 0) {
+    await page.click('a[href="#waar"]');
+    await page.selectOption("#region", "Nederland");
+    await page.selectOption("#movement", movement);
+    await page.evaluate(n => { Math.random = () => 0; window.isolated = n; }, isolated);
+    await page.click("#play");
+    await page.waitForSelector("#game");
+    return page.evaluate(() => ({
+      calls: window.calls, pano: window.mockStreet.getPano(),
+      recent: JSON.parse(localStorage.getItem("somewhere.curated.recent.v1")),
+    }));
+  }
+  const first = await start("still");
+  assert.equal(first.recent.length, 1);
+  assert.match(first.recent[0], /^BU/);
+  await page.click("#back");
+  const second = await start("walk");
+  assert.notEqual(first.pano, second.pano);
+  assert.notEqual(first.recent[0], second.recent[0]);
+  assert.deepEqual(second.recent.slice(1), first.recent);
+  assert.deepEqual(second.calls.movement, [true, true]);
+  await page.click("#back");
+  const third = await start("turn", 1);
+  assert.equal(third.calls.searches.length, 2);
+  assert.equal(new Set(third.recent).size, 3);
+  assert.deepEqual(third.recent.slice(1), second.recent);
+  for (const search of third.calls.searches) {
+    assert.deepEqual(search.sources, ["google", "outdoor"]);
+    assert.equal(search.preference, "nearest");
+  }
+  assert.equal(third.calls.viewers, 1);
+  assert.equal(reservations, 3);
+  await page.click("#map");
+  await page.click("#guess");
+  const expected = await page.evaluate(async code => (await (await import("/locations.ts")).loadNetherlands()).find(p => p.code === code).title, third.recent[0]);
+  assert.ok((await page.innerText("#answer")).includes(expected));
+  await page.close();
+  console.log("Regional history and isolated panorama fallback OK");
+}
+
 async function playSeries(server) {
   let reservations = 0;
   const page = await newPage(server, { width: 390, height: 844 }, (route) => {
@@ -257,6 +364,8 @@ try {
     await dailyRound(newPage, mock, 390, true);
     await worldGame(mock);
     await sharedStreet(mock);
+    await areaSelection(mock);
+    await regionalHistory(mock);
     await playSeries(mock);
     for (const status of [429, 503]) {
       await checkStart(mock, 1, status);

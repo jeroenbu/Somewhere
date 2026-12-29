@@ -1,0 +1,23 @@
+#areas {
+  flex: 1 1 100%;
+  min-width: 0;
+  background: #fffcf2f5;
+  padding: 12px;
+  border-radius: 14px;
+}
+#areas label { padding: 6px 10px; }
+#areas select { width: 100%; }
+#areas details { width: 100%; max-width: none; margin: 6px 0; padding: 4px; }
+#areas summary { font-weight: 600; }
+#areas input { width: 100%; padding: 8px; margin: 8px 0; border-radius: 8px; border: 1px solid #153e3d66; }
+#areas .matches, #areas .chosen { max-height: 165px; overflow-y: auto; }
+#areas button { padding: 8px; text-align: left; border-radius: 8px; overflow-wrap: anywhere; }
+#areas .matches button, #areas .chosen button { display: block; width: 100%; }
+#areas .chosen button { background: #e2eee8; margin: 3px 0; }
+#areas button:hover { background: #eee5cd; }
+#areas .list-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#areas .save:enabled { color: white; background: #124a46; }
+#areas .save:disabled { opacity: .5; cursor: default; }
+#areas .remove, #areas .short { color: #983b25; }
+#areas small { display: block; font-size: 13px; margin-top: 5px; }
+#start:has(#areas:not([hidden])) { padding-bottom: 40px; }

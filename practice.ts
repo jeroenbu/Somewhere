@@ -1,4 +1,4 @@
-import { t } from "./i18n.ts";
+import { t, localize } from "./i18n.ts";
 import { geoCircle, geoEquirectangular, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
@@ -39,6 +39,7 @@ export function renderMap(
     ${actual ? dot(actual, "#d5512f") : ""}
   </svg>`;
   const svg = root.querySelector("svg")!;
+  localize(svg, () => svg.setAttribute("aria-label", t("Wereldkaart")));
   svg.onclick = (e) => {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
       svg.getScreenCTM()!.inverse(),

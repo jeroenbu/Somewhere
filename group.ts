@@ -1,3 +1,4 @@
+import { scoreLabel } from "./score.ts";
 import { Ballot, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "./game.ts";
 import { saveVisit } from "./atlas.ts";
 import { groupMap } from "./group-map.ts";
@@ -8,7 +9,7 @@ import { renderMap, texel } from "./practice.ts";
 import { chat, cleanMessage, nameLimit, playerColor, playerName } from "./chat.ts";
 import { connections } from "./connections.ts";
 import { hasStreet, prepareStreet, showStreet, StreetError, type StreetView } from "./panorama.ts";
-import { locale, t, translateMarkup } from "./i18n.ts";
+import { locale, t, translatedText, translateMarkup } from "./i18n.ts";
 import "./group.css";
 
 type Mode = "practice" | "street";
@@ -95,6 +96,7 @@ export function openGroup(root: HTMLElement) {
   const ready = new Set<number>();
   let players = new Map<number, string>();
   let me = 1;
+  let usage: ReturnType<typeof startHints>;
   let phase: "lobby" | "loading" | "play" | "done" = "lobby";
   let round: Round;
   let serial = 0;
@@ -106,7 +108,7 @@ export function openGroup(root: HTMLElement) {
   let street: ReturnType<typeof showStreet> | undefined;
   let prepared: Awaited<ReturnType<typeof prepareStreet>> | undefined;
   let watching = 0;
-  const status = (text: string) => { el("status").textContent = text; };
+  const status = (text: () => string) => translatedText(el("status"), text);
   const valid = (a: Answer) => validAnswer(a);
   const label = (id: number) => playerName(id, players.get(id));
   // Keep the Dutch v2 wire format independent of the host's UI language.
@@ -155,7 +157,7 @@ export function openGroup(root: HTMLElement) {
     capable.delete(id);
     if (id === 1 || !peers.size) {
       link.cancel();
-      reset(t("De verbinding is beëindigd. Maak een nieuwe groep."));
+      reset(() => t("De verbinding is beëindigd. Maak een nieuwe groep."));
       el("setup").hidden = el("start").hidden = el("chat").hidden = true;
       el("leave").hidden = false;
       el("players").replaceChildren();
@@ -173,10 +175,12 @@ export function openGroup(root: HTMLElement) {
     for (const id of players.keys()) {
       const row = document.createElement("span");
       row.style.color = playerColor(id);
-      row.textContent = id + " · " + label(id) + (id === me ? " " + t("(jij)") : "") + (voted.has(id) ? " ✓" : "");
+      const info = document.createTextNode("");
+      translatedText(info, () => id + " · " + label(id) + (id === me ? " " + t("(jij)") : "") + (voted.has(id) ? " ✓" : ""));
+      row.append(info);
       if (street && phase === "play" && round.coop && id !== me) {
         const watch = document.createElement("button");
-        watch.textContent = watching === id ? t("Stop meekijken") : t("Kijk mee");
+        translatedText(watch, () => watching === id ? t("Stop meekijken") : t("Kijk mee"));
         watch.onclick = () => {
           watching = watching === id ? 0 : id;
           if (watching) request({ kind: "watch", target: watching });
@@ -187,7 +191,7 @@ export function openGroup(root: HTMLElement) {
       el("players").append(row);
     }
   }
-  function reset(reason: string) {
+  function reset(reason: () => string) {
     phase = "lobby";
     street?.close();
     street = undefined;
@@ -288,7 +292,7 @@ export function openGroup(root: HTMLElement) {
         el("chat").hidden = el("leave").hidden = false;
         el("start").hidden = !host() || phase !== "lobby" || players.size !== peers.size + 1;
         if (!host()) el("setup").hidden = true;
-        if (phase === "lobby") status(host() ? t("Kies een spel of nodig nog iemand uit.") : t("Wacht op de organisator."));
+        if (phase === "lobby") status(() => host() ? t("Kies een spel of nodig nog iemand uit.") : t("Wacht op de organisator."));
         settings();
         refreshPlayers();
         break;
@@ -297,7 +301,7 @@ export function openGroup(root: HTMLElement) {
         break;
       case "lobby": {
         const id = [...players.keys()].find(id => wireName(id) + declined === p.reason);
-        reset(id ? t("{name} kon niet starten. Kies een ander spel.", { name: label(id) }) : t(newGame));
+        reset(() => id ? t("{name} kon niet starten. Kies een ander spel.", { name: label(id) }) : t(newGame));
         break;
       }
       case "start": {
@@ -353,13 +357,13 @@ export function openGroup(root: HTMLElement) {
     pin = prepared = undefined;
     el("setup").hidden = el("start").hidden = el("next").hidden = true;
     el("again").hidden = !host();
-    el("again").textContent = t("Potje afbreken");
+    translatedText(el("again"), () => t("Potje afbreken"));
     el("result").replaceChildren();
     el("round").hidden = el("consent").hidden = true;
     refreshPlayers();
     if (round.mode === "practice") return play();
     phase = "loading";
-    status(t("Street View · wachten op de startplek…"));
+    status(() => t("Street View · wachten op de startplek…"));
     if (host()) void loadStreet(pick);
   }
   el("decline").onclick = () => request({ kind: "decline" });
@@ -371,7 +375,7 @@ export function openGroup(root: HTMLElement) {
       if (current !== round || phase !== "loading") return;
       if (result.area) round.scene = result.area.id;
       prepared = result;
-      status(t("Wachten tot iedereen Street View heeft geladen…"));
+      status(() => t("Wachten tot iedereen Street View heeft geladen…"));
       if (host()) for (const id of peers.keys()) send(id, { kind: "pano", pano: result.pano, scene: round.scene });
       request({ kind: "ready" });
     } catch (error) {
@@ -384,7 +388,7 @@ export function openGroup(root: HTMLElement) {
   function play() {
     phase = "play";
     el("round").hidden = false;
-    startHints(el("hints"), prepared ? worldAreas[round.scene] : undefined);
+    usage = startHints(el("hints"), prepared ? worldAreas[round.scene] : undefined);
     el("scene").hidden = round.mode !== "practice";
     el("map").hidden = !!prepared;
     el("google").hidden = !prepared;
@@ -395,7 +399,7 @@ export function openGroup(root: HTMLElement) {
       remember(worldAreas[round.scene]);
     }
     guess.hidden = false;
-    guess.textContent = round.coop ? t("Doe een voorstel") : t("Bevestig mijn gok");
+    translatedText(guess, () => round.coop ? t("Doe een voorstel") : t("Bevestig mijn gok"));
     updateProposals();
     el("status").scrollIntoView({ block: "nearest" });
   }
@@ -437,16 +441,16 @@ export function openGroup(root: HTMLElement) {
     list.replaceChildren();
     for (const id of proposals.keys()) {
       const option = document.createElement("button");
-      option.textContent = id + " · " + label(id)
-        + (selected === id ? " ✓" : "");
+      translatedText(option, () => id + " · " + label(id)
+        + (selected === id ? " ✓" : ""));
       option.style.color = playerColor(id);
       option.disabled = selected === id;
       option.onclick = () => request({ kind: "select", id });
       list.append(option);
     }
-    const turn = t("Waar?") + " " + t("Ronde {index} van {count}", { index: round.index, count: round.count }) + " · ";
+    const turn = () => t("Waar?") + " " + t("Ronde {index} van {count}", { index: round.index, count: round.count }) + " · ";
     const counts = { votes: voted.size, count: players.size };
-    status(turn + (round.coop
+    status(() => turn() + (round.coop
       ? selected ? t("Voorstel van {name} · {votes} van {count} akkoord", { name: label(selected), ...counts })
         : t("Doe een voorstel. Iedereen bevestigt dezelfde keuze.")
       : t("Tegen elkaar · {votes} van {count} klaar", counts)));
@@ -467,10 +471,11 @@ export function openGroup(root: HTMLElement) {
     const target = prepared ? worldAreas[round.scene] : undefined;
     const actual = prepared?.actual ?? texel;
     const title = target ? worldTitle(target) : "Vuurtoren van Texel";
-    status(t(title));
+    status(() => (target ? worldTitle(target) : t(title)) + (round.index === round.count ? " · " + t("Eindstand") : ""));
     const mine = results.find(([id]) => id === me)![1];
     const score = scoreAnswer(mine, actual);
-    saveVisit({ title, actual: target ? { lat: target.lat, lng: target.lng } : actual,
+    const help = usage();
+    saveVisit({ ...help, individual: !!prepared && !round.coop, title, actual: target ? { lat: target.lat, lng: target.lng } : actual,
       guess: mine.pin, km: score.km });
     results.sort(([a], [b]) => a - b);
     const shared = round.coop ? mine.pin : undefined;
@@ -485,17 +490,22 @@ export function openGroup(root: HTMLElement) {
       const total = addScore(totals.get(key) ?? { km: 0 }, delta);
       totals.set(key, total);
       row.style.color = round.coop ? playerColor(1) : playerColor(id);
-      row.textContent = (round.coop ? t("Samen") : id + " · " + (id === me ? t("Jij") : label(id)))
+      translatedText(row, () => (round.coop ? t("Samen") : id + " · " + (id === me ? t("Jij") : label(id)))
         + " · " + t("{score} ernaast", { score: format(delta) })
-        + (round.count > 1 ? " · " + t("Totaal {score}", { score: format(total) }) : "");
+        + (round.count > 1 ? " · " + t("Totaal {score}", { score: format(total) }) : ""));
       list.append(row);
     }
     const result = el("result");
-    result.replaceChildren(list);
-    if (target) result.append(t(target.clue) + ".");
+    const personal = document.createElement("p");
+    translatedText(personal, () => t("Jouw score") + " · " + scoreLabel(score.km, help.hints, help.meta));
+    result.replaceChildren(list, personal);
+    if (target) {
+      const clue = document.createElement("span");
+      translatedText(clue, () => t(target.clue) + ".");
+      result.append(clue);
+    }
     el("next").hidden = !host() || round.index === round.count;
-    el("again").textContent = t("Nieuw potje");
-    if (round.index === round.count) status(el("status").textContent + " · " + t("Eindstand"));
+    translatedText(el("again"), () => t("Nieuw potje"));
     result.scrollIntoView({ block: "nearest" });
   }
 }

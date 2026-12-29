@@ -1,4 +1,4 @@
-import type { WorldArea } from "./locations.ts";
+import type { DutchArea, Place, WorldArea } from "./locations.ts";
 
 export const earthRadius = 6371.0088;
 export type Point = { lat: number; lng: number };
@@ -18,6 +18,20 @@ export function draw<T>(pool: T[], count: number, random = Math.random) {
     () => remaining.splice(Math.floor(random() * remaining.length), 1)[0],
   );
 }
+// Newest first. Keep the last start out even when missing imagery forces retries.
+// Prefer fresh areas and fall back to the least recently visited ones on short trips.
+export function curatedOrder(pool: Place[], recent: string[], random = Math.random) {
+  const last = [...new Set(recent.filter(title => pool.some(p => p.title === title)))];
+  const cooldown = Math.min(10, pool.length - 1);
+  function rank(place: Place) {
+    const index = last.indexOf(place.title);
+    return index < 0 || index >= cooldown ? 0 : cooldown - index;
+  }
+  return draw(pool, pool.length, random)
+    .filter(p => p.title !== last[0] || pool.length === 1)
+    .sort((a, b) => rank(a) - rank(b));
+}
+
 export function dailyIndex(count: number, now = new Date()) {
   if (!Number.isInteger(count) || count < 1) throw RangeError("Lege of ongeldige selectie");
   const day = Math.floor(now.getTime() / 86_400_000);
@@ -163,4 +177,111 @@ export function nearbyCity(area: WorldArea, pool: WorldArea[]) {
   }
   // Allow for the search offset and panorama radius before rounding up.
   if (nearest) return { city: nearest.title, radius: Math.ceil((km + 4) / 50) * 50 };
+}
+
+// A 250 km miss earns half the maximum. Keep assistance separate from accuracy.
+export function points(km: number) {
+  return Math.round(1000 / (1 + km / 250));
+}
+
+export type Performance = { km: number; hints: number };
+
+export function progress(newestFirst: Performance[]) {
+  if (!newestFirst.length) return;
+  const size = Math.min(5, Math.max(1, Math.floor(newestFirst.length / 2)));
+  function average(start: number) {
+    const rows = newestFirst.slice(start, start + size);
+    return {
+      score: Math.round(rows.reduce((total, row) => total + points(row.km), 0) / size),
+      hints: rows.reduce((total, row) => total + row.hints, 0) / size,
+    };
+  }
+  return { size, recent: average(0), previous: newestFirst.length > 1 ? average(size) : undefined };
+}
+
+export function settlement(density: number) {
+  if (density < 0) return "unknown";
+  if (density < 500) return "rural";
+  return density >= 1500 ? "urban" : "mixed";
+}
+
+export function selectDutch(pool: DutchArea[], keys: Set<string>, level: Difficulty) {
+  return pool.filter(p => (!keys.size || keys.has(p.code) || keys.has("P:" + p.province)
+    || keys.has("M:" + p.municipality)) && (level === "mixed"
+    || settlement(p.density) === (level === "easy" ? "urban" : "rural")));
+}
+
+// Even-odd membership handles islands and holes in the local CBS boundaries.
+export function insideArea(area: DutchArea, point: Point) {
+  const x = point.lng * 1e5, y = point.lat * 1e5;
+  let inside = false;
+  for (const ring of area.boundary) {
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      const a = ring[i], b = ring[i + 1], c = ring[j], d = ring[j + 1];
+      if ((b > y) !== (d > y) && x < a + (y - b) * (c - a) / (d - b)) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+export function dutchPoint(area: DutchArea, random = Math.random): Point {
+  const radius = settlement(area.density) === "rural" ? 0.012 : 0.003;
+  for (let i = 0; i < 12; i++) {
+    const point = { lat: area.lat + (2 * random() - 1) * radius,
+      lng: area.lng + (2 * random() - 1) * radius * 1.6 };
+    if (insideArea(area, point)) return point;
+  }
+  return { lat: area.lat, lng: area.lng };
+}
+
+// Exclude areas already played in this game. Relax history only
+// when a narrow selection runs out of fresh or sufficiently distant options.
+export function dutchCandidates(pool: DutchArea[], recent: string[], random = Math.random, played: Place[] = []) {
+  const byCode = new Map(pool.map(area => [area.code, area]));
+  const past = recent.map(id => byCode.get(id)).filter((area): area is DutchArea => !!area);
+  const used = new Set(recent);
+  const provinces = new Set(past.slice(0, 4).map(p => p.province));
+  const towns = new Set([...past.slice(0, 12).map(p => p.municipality), ...recent.slice(0, 5)]);
+  const candidates: DutchArea[] = [];
+  const prefer = <T>(items: T[], test: (item: T) => boolean) => {
+    const matches = items.filter(test);
+    return matches.length ? matches : items;
+  };
+  const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
+  const unplayed = pool.filter(p => !played.includes(p));
+  const available = prefer(unplayed, p => p !== past[0]);
+  let remaining = available;
+  for (let attempt = 0; attempt < 3 && available.length; attempt++) {
+    if (!remaining.length) remaining = available;
+    let choices = prefer(remaining, p => !used.has(p.code));
+    if (choices.every(p => used.has(p.code))) {
+      const oldest = past.findLast(p => remaining.includes(p));
+      if (oldest) choices = [oldest];
+    }
+    choices = prefer(choices, p => past.slice(0, 10).every(q => distance(p, q) >= 3));
+    const province = pick(prefer([...new Set(choices.map(p => p.province))], p => !provinces.has(p)));
+    const region = choices.filter(p => p.province === province);
+    const town = pick(prefer([...new Set(region.map(p => p.municipality))], name => !towns.has(name)));
+    const candidate = pick(region.filter(p => p.municipality === town));
+    candidates.push(candidate);
+    towns.add(town);
+    provinces.add(province);
+    remaining = remaining.filter(p => p !== candidate);
+  }
+  return candidates;
+}
+
+export function dutchBounds(areas: DutchArea[]) {
+  let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+  for (const p of areas) {
+    for (const ring of p.boundary) {
+      for (let i = 0; i < ring.length; i += 2) {
+        west = Math.min(west, ring[i]);
+        east = Math.max(east, ring[i]);
+        south = Math.min(south, ring[i + 1]);
+        north = Math.max(north, ring[i + 1]);
+      }
+    }
+  }
+  return { west: west / 1e5, east: east / 1e5, south: south / 1e5, north: north / 1e5 };
 }

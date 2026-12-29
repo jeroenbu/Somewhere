@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [Somewhere on your computer](http://127.0.0.1:5173/). The game starts in Dutch. Use the language selector on the main menu to switch to English, German or French. These instructions use the English labels.
+Open [Somewhere on your computer](http://127.0.0.1:5173/). The game starts in Dutch. Use the language selector in the header to switch to English, German or French, even mid-round. Your pin, hints, notes and group connection stay in place. Google’s map controls and labels keep the language used when Maps first loaded until you reload or leave the game. These instructions use the English labels.
 
 Select **Practice round** to make your first guess. You can practise alone or with friends using the coastal illustration and save your guesses in **My atlas**. For live panoramas, follow the [Street View setup instructions](#setting-up-street-view).
 
@@ -32,13 +32,33 @@ Click the map and select **Confirm my guess**. In the practice round and Street 
 
 The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After several rounds, you see the total distance. The atlas marks the selected starting area, which may differ slightly from the actual panorama location.
 
+## Hints and progress
+
+Open **Meta guide** for a short checklist of road markings, roadside posts, utility poles and camera-car clues. The first opening counts as one hint per round. Reopening the guide or switching language adds nothing. The links to [Plonk It](https://www.plonkit.net/beginners-guide) and [GeoTips](https://geotips.net/) open external reference sites. The game does not send them the starting location.
+
+The result and **My atlas** show your hint count and accuracy score separately. A perfect guess earns 1,000 points, a 250 km miss earns 500 and a 750 km miss earns 250. See [the scoring formula](./game.ts). Group play keeps the distance totals and each player's hint count stays local.
+
+**My progress** in the atlas compares your latest individual Street View rounds with the preceding group of the same size, up to five rounds each. It shows average points and average hints. Solo, daily and versus rounds contribute. Practice, cooperative guesses and older records without hint counts are excluded. Your map and difficulty choices can affect the comparison.
+
 ## Setting up Street View
 
 Follow the [Google setup guide](./docs/google-setup.md). Street View requires a restricted browser key and active billing. All players on the same server share a [local daily limit](./docs/google-setup.md#daily-limit). Failed starts count towards the limit. The counter cannot cap your Google bill.
 
+## Dutch areas and saved lists
+
+In **Where am I?**, select **Netherlands**. **All of the Netherlands** covers the twelve provinces of the European Netherlands. Choose **Mixed** for all neighbourhoods. **Easy** favours built-up areas by requiring at least 1,500 surrounding addresses per square kilometre. **Hard** requires fewer than 500. Areas with missing density data appear only in **Mixed**. Density estimates the setting and cannot guarantee how easy a particular panorama will be.
+
+Open **Choose areas** and search by province, municipality or neighbourhood. Select a result to add it or a selected item to remove it. Selections form a union, so a neighbourhood inside a selected municipality counts once. Official residential localities are a separate classification. The count shows how many neighbourhoods qualify at the current difficulty. Choose at least as many as the number of rounds.
+
+Enter a list name and select **Save**. Choose it later under **My areas** in the same browser at the same address and port. Editing and saving updates the selected list. Select **All of the Netherlands** to start a new one. Lists are local and separate from the atlas. Custom areas apply to solo games. Daily and group rounds use World.
+
+Each round picks a province, municipality and neighbourhood, favouring fresh areas. A neighbourhood cannot repeat within a game. Small lists can repeat across games. The map initially fits the selected areas. The game checks the starting panorama against a simplified neighbourhood boundary and tries up to three search points per reservation. A neighbourhood may lack suitable Street View coverage. Walking can take you outside it.
+
+The local Dutch catalogue uses [CBS Wijken en Buurten 2024](https://api.pdok.nl/cbs/wijken-en-buurten-2024/ogc/v1/api) and [Kadaster BRK Bestuurlijke Gebieden](https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/api) via PDOK, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [generator](./build-netherlands.mjs) joins municipality codes, omits water and zero-hectare records, derives interior coordinates and simplifies the boundaries to within a few metres. Run `node build-netherlands.mjs` to refresh both files. The Kadaster endpoint can change over time. Downloading the source geometry takes substantially more data than playing. The browser only loads the two local files when Netherlands is selected.
+
 ## World selection
 
-World starts in **Mixed** mode, alternating between cities, smaller settlements, outskirts and roads. **Easy** uses cities and **Hard** uses roads farther from settlements. These are estimates based on the nearest catalogued place. A road may run through a village or a suburb. Other regions and named journeys keep their curated lists.
+World starts in **Mixed** mode, alternating between cities, smaller settlements, outskirts and roads. **Easy** uses cities and **Hard** uses roads farther from settlements. These are estimates based on the nearest catalogued place. A road may run through a village or a suburb. Europe and named journeys keep their curated lists. They share a local history across movement settings and exclude the last start on the selected map. They favour places outside the ten most recent distinct starts on that map, using the least recent places when options run low. The first draw can use existing atlas entries. Starting a round counts even if you leave before submitting a guess.
 
 Each round favours continents absent from the last four starts, then chooses a setting, a country and a random area. This gives countries with fewer mapped roads a chance. Your browser stores the IDs of the last 200 World areas you played, separately from the atlas. The draw skips these areas and aims to stay at least 20 km from the last 25. With storage blocked, history lasts until the page reloads. Failed searches and unplayed rounds do not enter history.
 

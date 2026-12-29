@@ -16,28 +16,57 @@ function preference(): Language {
   return "nl";
 }
 
-export const language = preference();
-export const locale = locales[language];
-const column = ["en", "de", "fr"].indexOf(language);
+export let language = preference();
+export let locale = locales[language];
+
 const strings = new Map(Object.entries({ ...uiStrings, ...archiveStrings, ...placeStrings, ...groupStrings }));
 
 export function t(text: string, values: Record<string, string | number> = {}): string {
-  const pattern = strings.get(text)?.[column] ?? text;
+  const pattern = strings.get(text)?.[["en", "de", "fr"].indexOf(language)] ?? text;
   return pattern.replace(/\{(\w+)\}/g, (original, name) =>
     Object.hasOwn(values, name) ? String(values[name]) : original);
 }
 
-// Translate static templates before inserting any user content or Google controls.
+// Keep callbacks attached to their own nodes so discarded rounds can be collected.
+const translations = new WeakMap<Node, () => void>();
+
+export function localize(node: Node, render: () => void) {
+  translations.set(node, render);
+  render();
+}
+
+export function translatedText(node: Node, text: () => string) {
+  localize(node, () => { node.textContent = text(); });
+}
+
+export function setLanguage(value: string) {
+  if (!Object.hasOwn(locales, value)) return;
+  language = value as Language;
+  locale = locales[language];
+  document.documentElement.lang = language;
+  // Collect before rendering because some callbacks replace their own text nodes.
+  const updates: (() => void)[] = [];
+  const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node: Node | null = document.body; node; node = nodes.nextNode()) {
+    const update = translations.get(node);
+    if (update) updates.push(update);
+  }
+  for (const update of updates) update();
+}
+
+// Only register known template labels, before user content or Google controls arrive.
 export function translateMarkup(root: HTMLElement) {
-  if (language === "nl") return;
   const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
     const raw = node.nodeValue!;
     const label = raw.trim().replace(/\s+/g, " ");
-    if (strings.has(label)) node.nodeValue = raw.replace(raw.trim(), () => t(label));
+    if (strings.has(label)) translatedText(node, () => raw.replace(raw.trim(), () => t(label)));
   }
-  for (const attr of ["aria-label", "placeholder", "alt"]) {
-    for (const element of root.querySelectorAll("[" + attr + "]"))
-      element.setAttribute(attr, t(element.getAttribute(attr)!));
+  for (const element of root.querySelectorAll("[aria-label], [placeholder], [alt]")) {
+    const attrs = ["aria-label", "placeholder", "alt"].filter(key => element.hasAttribute(key))
+      .map(key => [key, element.getAttribute(key)!]);
+    localize(element, () => {
+      for (const [key, source] of attrs) element.setAttribute(key, t(source));
+    });
   }
 }

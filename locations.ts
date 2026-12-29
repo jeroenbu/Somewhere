@@ -1,5 +1,5 @@
 import catalogue from "./world.json" with { type: "json" };
-import type { Point } from "./game.ts";
+import { settlement, type Point } from "./game.ts";
 
 export type Place = Point & { title: string; country: string; province?: string; clue: string };
 function place(title: string, country: string, lat: number, lng: number, clue: string): Place {
@@ -92,9 +92,49 @@ for (const group of catalogue) {
 export const pools: Record<string, Place[]> = {
   Wereld: worldAreas,
   Europa: [...eu, nl[0]],
-  Nederland: nl,
   "Aan zee": journey("Den Helder", "Harlingen", "Split", "Galway", "Kaapstad", "Sydney", "Faro"),
   "Tussen de bergen": journey("Interlaken", "Banff", "Queenstown", "Cusco", "Brașov", "Tromsø"),
   "Op eilanden": journey("Reykjavík", "Tokio", "Singapore", "Londen", "Galway", "Queenstown", "Kanazawa"),
   "Langs het water": journey("Amsterdam", "Utrecht", "Rotterdam", "Stockholm", "Urk", "Dordrecht", "Lissabon"),
 };
+
+export type DutchArea = Place & {
+  code: string;
+  neighbourhood: string;
+  boundary: number[][];
+  municipality: string;
+  province: string;
+  density: number;
+};
+type Municipality = {
+  province: string;
+  name: string;
+  areas: [string, string, number, number, number][];
+};
+
+const descriptions = { unknown: "Nederlandse buurt", rural: "landelijke omgeving", urban: "dichte bebouwing", mixed: "gemengde bebouwing" };
+
+export function dutchAreas(groups: Municipality[], boundaries: Record<string, number[][]>): DutchArea[] {
+  return groups.flatMap(group => group.areas.map(([code, name, lat, lng, density]) => ({
+    code, neighbourhood: name, boundary: boundaries[code], lat, lng, density, municipality: group.name, country: "Nederland",
+    province: group.province === "Fryslân" ? "Friesland" : group.province,
+    title: name === group.name ? name : name + " · " + group.name,
+    clue: descriptions[settlement(density)],
+  })));
+}
+
+let national: DutchArea[] | undefined;
+export async function loadNetherlands() {
+  if (!national) {
+    const [response, shapes] = await Promise.all([
+      fetch(new URL("./netherlands.json", import.meta.url)),
+      fetch(new URL("./nl-boundaries.bin", import.meta.url)),
+    ]);
+    if (!response.ok || !shapes.ok || !shapes.body) throw Error("Dutch catalogue unavailable");
+    const stream = shapes.body.pipeThrough(new DecompressionStream("gzip"));
+    national = dutchAreas(await response.json(), await new Response(stream).json());
+  }
+  return national;
+}
+
+export const mapNames = ["Wereld", "Europa", "Nederland", ...Object.keys(pools).slice(2)];

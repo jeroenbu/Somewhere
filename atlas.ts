@@ -1,6 +1,7 @@
 import { locale, t, translateMarkup } from "./i18n.ts";
 import { geoPath } from "d3-geo";
-import type { Point } from "./game.ts";
+import { scoreLabel } from "./score.ts";
+import { progress, type Point } from "./game.ts";
 import { outline, projection } from "./practice.ts";
 import "./atlas.css";
 
@@ -9,6 +10,9 @@ type Visit = {
   actual?: Point;
   guess?: Point;
   photo?: boolean;
+  individual?: boolean;
+  hints?: number;
+  meta?: boolean;
   // Retain legacy entries and exports without displaying old year guesses.
   year?: number;
   guessedYear?: number;
@@ -66,11 +70,28 @@ function readEntry(key: string): Entry {
   return entry;
 }
 
+// Seed the first regional draw after upgrading from versions without start history.
+export function previousVisits() {
+  const visits: Entry[] = [];
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(prefix)) continue;
+      try { visits.push(readEntry(key)); } catch { /* Skip malformed visits. */ }
+    }
+  } catch { /* Storage is optional. */ }
+  return visits.sort((a, b) => b.played.localeCompare(a.played)).map(entry => entry.title);
+}
+
 export function openAtlas(root: HTMLElement): void {
   root.innerHTML = `
     <section class="travel-log">
       <h1>Mijn atlas</h1>
       <p>Je rondes blijven in deze browser op dit webadres.</p>
+      <section class="log-progress" hidden>
+        <strong>Mijn vooruitgang</strong>
+        <p></p><p></p>
+        <small>Alleen individuele Street View-rondes. Hints kosten geen punten.</small>
+      </section>
       <p class="log-status" role="status"></p>
       <div class="log-grid">
         <div>
@@ -131,6 +152,20 @@ export function openAtlas(root: HTMLElement): void {
   const path = geoPath(projection);
   const flags = ["favorite", "wishlist"] as const;
   function render(selected?: string) {
+    const trend = progress([...visits.values()].sort((a, b) => b.played.localeCompare(a.played))
+      .flatMap(row => row.individual === true && row.km !== undefined && row.km >= 0
+        && Number.isSafeInteger(row.hints) && row.hints! >= 0 ? [{ km: row.km, hints: row.hints! }] : []));
+    const panel = find(".log-progress");
+    panel.hidden = !trend;
+    if (trend) {
+      const [recent, previous] = panel.querySelectorAll("p");
+      const summary = (sample: typeof trend.recent) => t("Gemiddeld {points} punten · {hints} hints", {
+        points: sample.score.toLocaleString(locale), hints: sample.hints.toLocaleString(locale, { maximumFractionDigits: 1 }),
+      });
+      recent.textContent = t("Laatste {n}", { n: trend.size }) + " · " + summary(trend.recent);
+      previous.textContent = trend.previous
+        ? t("Vorige {n}", { n: trend.size }) + " · " + summary(trend.previous) : "";
+    }
     const mode = filter.value;
     const rows = [...visits].filter(([, entry]) => {
       if (mode === "favorite" || mode === "wishlist") return entry[mode];
@@ -193,6 +228,7 @@ export function openAtlas(root: HTMLElement): void {
     if (actual) dot(actual, "start", 7);
     find("h2").textContent = t(entry.title);
     find(".log-result").textContent = [
+      km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta),
       km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
     ].filter(Boolean).join(" · ");
     find(".log-note").textContent = entry.guessedYear !== undefined || entry.photo ? t(entry.note ?? "") : entry.note ?? "";

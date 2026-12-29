@@ -1,5 +1,5 @@
 import "./chat.css";
-import { t, translateMarkup } from "./i18n.ts";
+import { t, translatedText, translateMarkup } from "./i18n.ts";
 
 export const nameLimit = 24;
 const messageLimit = 500;
@@ -44,6 +44,8 @@ export function chat(root: HTMLElement, send: (text: string) => void) {
   const input = root.querySelector("input")!;
   const button = root.querySelector("button")!;
   let unread = 0;
+  const unreadLabel = () => unread ? t("{count} nieuw", { count: unread }) : "";
+  translatedText(badge, unreadLabel);
 
   box.ontoggle = () => {
     if (!box.open) return;
@@ -72,7 +74,10 @@ export function chat(root: HTMLElement, send: (text: string) => void) {
     log.append(row);
     if (log.childElementCount > historyLimit) log.firstElementChild!.remove();
     if (box.open && atBottom) log.scrollTop = log.scrollHeight;
-    if (!box.open && author) badge.textContent = t("{count} nieuw", { count: ++unread });
+    if (!box.open && author) {
+      unread++;
+      badge.textContent = unreadLabel();
+    }
   }
 
   return {

@@ -19,3 +19,10 @@
 @media (max-width: 500px) {
   .hints { flex-wrap: wrap; gap: 4px; }
 }
+.hints { flex-wrap: wrap; }
+.hints span:not(:empty), .hints details[open] { flex-basis: 100%; }
+.hints details { margin: 0; padding: 6px 8px; background: #f0ede3; }
+.hints details[open] { max-height: 23svh; overflow-y: auto; text-align: left; }
+.hints details p { margin: 8px 0; max-width: 62ch; }
+.hints a { color: #124a46; margin-right: 12px; }
+.hints small { white-space: nowrap; }

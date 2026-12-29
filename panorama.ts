@@ -1,6 +1,6 @@
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
-import type { WorldArea } from "./locations.ts";
-import { searchPoint, type Point } from "./game.ts";
+import type { DutchArea, Place, WorldArea } from "./locations.ts";
+import { dutchPoint, insideArea, distance, searchPoint, type Point } from "./game.ts";
 import { locale, t } from "./i18n.ts";
 
 const key = import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim();
@@ -26,7 +26,7 @@ export async function checkQuota(reserve: boolean) {
     const usage = await response.json();
     if (usage.allowed !== true || !Number.isInteger(usage.remaining))
       throw unavailable;
-    return t("Vandaag nog {remaining} van {limit} rondes", { remaining: usage.remaining, limit: usage.limit });
+    return () => t("Vandaag nog {remaining} van {limit} rondes", { remaining: usage.remaining, limit: usage.limit });
   } catch (error) {
     throw error instanceof StreetError ? error : unavailable;
   }
@@ -70,7 +70,7 @@ export function centreGuessMap(map: google.maps.Map, region = "Wereld") {
   map.setZoom(region === "Nederland" ? 6 : region === "Europa" ? 3 : 1);
 }
 
-type Target = Point | string | ((tried: WorldArea[]) => WorldArea);
+type Target = Point | Place[] | string | ((tried: WorldArea[]) => WorldArea);
 
 async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number) {
   configureMaps();
@@ -80,30 +80,40 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
   ]);
   const service = new google.maps.StreetViewService();
   const tried: WorldArea[] = [];
-  while (true) {
+  const attempts = Array.isArray(source) ? Math.min(3, source.length) : typeof source === "function" ? 3 : 1;
+  for (let attempt = 0; attempt < attempts; attempt++) {
     signal.throwIfAborted();
     const area = typeof source === "function" ? source(tried) : undefined;
-    const target = typeof source === "function" ? searchPoint(area!, random) : source;
+    const place = Array.isArray(source) ? source[attempt] : undefined;
+    const dutch = place && "code" in place ? place as DutchArea : undefined;
+    const target = dutch ? dutchPoint(dutch, random) : Array.isArray(source) ? source[attempt]
+      : typeof source === "function" ? searchPoint(area!, random) : source;
+    const radius = area ? 1500 : 800;
+    if (area) tried.push(area);
     try {
       const { data } = await service.getPanorama(typeof target === "string"
         ? { pano: target }
         : {
             location: { lat: target.lat, lng: target.lng },
-            radius: area ? 1500 : 800,
-            sources: [google.maps.StreetViewSource.OUTDOOR],
+            radius,
+            preference: place ? "nearest" : "best",
+            sources: [google.maps.StreetViewSource.GOOGLE, google.maps.StreetViewSource.OUTDOOR],
           });
       const pano = data.location?.pano;
       const actual = data.location?.latLng?.toJSON();
       if (!pano || !actual || (typeof target === "string" && target !== pano))
         throw new StreetError(t("Het startpanorama is niet beschikbaar."));
-      return { pano, actual, area };
+      // Only accept connected imagery. Guests must load the exact host panorama.
+      if (typeof target !== "string" && !data.links?.some(link => link.pano && link.pano !== pano)) continue;
+      if (dutch && !insideArea(dutch, actual)) continue;
+      if (place && typeof target !== "string" && distance(target, actual) * 1000 > radius) continue;
+      return { pano, actual, area, place };
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? error.code : error;
-      if (!area || !/\bZERO_RESULTS\b/.test(String(code))) throw error;
-      tried.push(area);
-      if (tried.length === 3) throw new StreetError(t("Geen buitenbeelden gevonden. Probeer opnieuw."));
+      if ((!area && !place) || !/\bZERO_RESULTS\b/.test(String(code))) throw error;
     }
   }
+  throw new StreetError(t("Geen buitenbeelden gevonden. Probeer opnieuw."));
 }
 
 // Each player must reserve locally, even when looking up a shared panorama ID.

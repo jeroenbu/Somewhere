@@ -7,11 +7,12 @@ export async function importLibrary() {
 window.google = {
   maps: {
     SymbolPath: { CIRCLE: 0 },
-    StreetViewSource: { OUTDOOR: "outdoor" },
+    StreetViewSource: { GOOGLE: "google", OUTDOOR: "outdoor" },
     StreetViewService: class {
-      async getPanorama({ pano, location }) {
+      async getPanorama({ pano, location, sources, preference }) {
         window.calls.panoramas++;
         window.calls.search = location;
+        if (location) (window.calls.searches ??= []).push({ location, sources, preference });
         window.calls.requestedPano = pano;
         if (location && window.failSearches > 0) {
           window.failSearches--;
@@ -19,8 +20,14 @@ window.google = {
         }
         if (pano === "missing") throw Error("ZERO_RESULTS");
         if (pano === "unauthorized") window.gm_authFailure();
-        return { data: { imageDate: "2018-05", location: {
-          latLng: { toJSON: () => ({ lat: 52, lng: 4 }) }, pano: "test",
+        const regional = preference === "nearest";
+        const outside = window.outside > 0;
+        if (outside) window.outside--;
+        const isolated = window.isolated > 0;
+        if (isolated) window.isolated--;
+        return { data: { links: isolated ? [] : [{ pano: "adjacent" }], location: {
+          latLng: { toJSON: () => outside ? { lat: 52.09057, lng: 5.09694 } : regional ? location : { lat: 52, lng: 4 } },
+          pano: regional ? JSON.stringify(location) : "test",
         } } };
       }
     },
