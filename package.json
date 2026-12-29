@@ -4,8 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo": "vite --mode demo --port 5174",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test game.test.mjs quota.test.mjs"
+    "test": "node --test *.test.mjs",
+    "smoke": "node smoke.mjs && node time.smoke.mjs && node atlas.smoke.mjs && node group.smoke.mjs"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",

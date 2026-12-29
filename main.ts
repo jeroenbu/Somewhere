@@ -1,53 +1,21 @@
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
-import { geoEquirectangular, geoPath } from "d3-geo";
-import { feature } from "topojson-client";
-import type { Topology, GeometryCollection } from "topojson-specification";
-import atlas from "world-atlas/countries-110m.json";
-import { distance, draw, type Point } from "./game.ts";
+import { distance, draw, withinRadius, type Point } from "./game.ts";
+import { pools, type Place } from "./locations.ts";
+import { renderMap, texel } from "./practice.ts";
+import { openAtlas, saveVisit } from "./atlas.ts";
 
-const key = import.meta.env.VITE_GOOGLE_MAPS_KEY;
+const route = location.hash.slice(1);
+window.addEventListener("hashchange", () => location.reload());
+const key = route === "waar" && import.meta.env.VITE_GOOGLE_MAPS_KEY;
 const el = (id: string) => document.getElementById(id)!;
 const play = el("play") as HTMLButtonElement;
 const guess = el("guess") as HTMLButtonElement;
 const select = (id: string) => (el(id) as HTMLSelectElement).value;
-const nl = [
-  [52.373, 4.895],
-  [51.921, 4.48],
-  [52.09, 5.12],
-  [53.218, 6.566],
-  [51.847, 5.864],
-  [50.85, 5.69],
-  [52.512, 6.09],
-  [51.44, 5.48],
-];
-const eu = [
-  [48.856, 2.351],
-  [41.89, 12.49],
-  [38.71, -9.14],
-  [59.33, 18.066],
-  [52.52, 13.405],
-  [51.506, -0.127],
-  [50.087, 14.42],
-  [40.416, -3.703],
-];
-const world = [
-  [40.75, -73.985],
-  [-33.87, 151.206],
-  [35.68, 139.76],
-  [-34.61, -58.38],
-  [-33.928, 18.42],
-  [43.65, -79.38],
-  [1.29, 103.85],
-  [19.433, -99.133],
-  [-23.55, -46.63],
-  [37.78, -122.41],
-];
-const pools: Record<string, number[][]> = {
-  Wereld: [...world, ...eu, nl[0]],
-  Europa: [...eu, nl[0]],
-  Nederland: nl,
-};
-let targets: number[][] = [],
+const area = el("area") as HTMLSelectElement;
+const note = el("note") as HTMLInputElement;
+const radius = () => Number(select("radius"));
+let circle: google.maps.Circle | undefined;
+let targets: Place[] = [],
   round = 0,
   total = 0;
 let actual: Point, pin: Point | undefined;
@@ -61,7 +29,33 @@ let map: google.maps.Map;
 let markers: google.maps.Marker[] = [];
 const format = (km: number) =>
   km.toLocaleString("nl-NL", { maximumFractionDigits: 1 }) + " km";
-el("home").onclick = () => location.reload();
+function home() {
+  location.hash = "";
+}
+el("home").onclick = el("back").onclick = home;
+async function openPage() {
+  const root = el("module");
+  el("back").hidden = !route;
+  if (route === "waar" || route === "oefenen") {
+    el("start").hidden = false;
+    const region = el("region") as HTMLSelectElement;
+    for (const name of Object.keys(pools)) region.add(new Option(name));
+    if (route === "oefenen") play.click();
+    return;
+  }
+  root.hidden = false;
+  switch (route) {
+    case "atlas": return openAtlas(root);
+    case "groep": return (await import("./group.ts")).openGroup(root);
+    case "tijd":
+    case "combinatie": return (await import("./time.ts")).openTime(root, route === "combinatie");
+    case "vandaag": return (await import("./time.ts")).openDaily(root);
+    default:
+      root.hidden = true;
+      el("menu").hidden = false;
+  }
+}
+
 class QuotaError extends Error {}
 async function checkQuota(reserve: boolean) {
   const unavailable = new QuotaError(
@@ -101,6 +95,7 @@ if (!key) {
     .catch(fail);
 }
 function fail(error?: unknown) {
+  el("settings").inert = false;
   el("game").hidden = true;
   el("start").hidden = false;
   el("status").textContent = "";
@@ -117,48 +112,34 @@ function place(p: Point) {
   guess.disabled = false;
   guess.textContent = "Bevestig mijn gok";
   if (key) {
+    circle?.setMap(null);
+    if (radius()) {
+      circle = new google.maps.Circle({
+        map, center: p, radius: radius() * 1000, clickable: false,
+        strokeColor: "#124a46", fillColor: "#124a46", strokeWeight: 2,
+      });
+    }
     markers[0]?.setMap(null);
     markers[0] = new google.maps.Marker({ map, position: p, label: "?" });
   } else renderDemo();
 }
-const projection = geoEquirectangular()
-  .scale(360 / Math.PI)
-  .translate([360, 180]);
-const data = atlas as unknown as Topology<{ countries: GeometryCollection }>;
-const outline = geoPath(projection)(feature(data, data.objects.countries));
 function renderDemo() {
-  const dot = (p: Point, color: string) => {
-    const [x, y] = projection([p.lng, p.lat])!;
-    return (
-      '<circle cx="' +
-      x +
-      '" cy="' +
-      y +
-      '" r="7" stroke="white" stroke-width="2" fill="' +
-      color +
-      '"/>'
-    );
-  };
-  el("map").innerHTML =
-    '<svg class="atlas" viewBox="0 0 720 360"><path fill="#fff5da" stroke="#90a99e" stroke-width=".6" d="' +
-    outline +
-    '"/>' +
-    (pin ? dot(pin, "#124a46") : "") +
-    (phase === "answer" ? dot(actual, "#d5512f") : "") +
-    "</svg>";
-  const svg = document.querySelector<SVGSVGElement>("svg.atlas")!;
-  svg.onclick = (e) => {
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-      svg.getScreenCTM()!.inverse(),
-    );
-    if (p.x < 0 || p.x > 720 || p.y < 0 || p.y > 360) return;
-    const [lng, lat] = projection.invert!([p.x, p.y])!;
-    place({ lat, lng });
-  };
+  renderMap(el("map"), place, pin, phase === "answer" ? actual : undefined, radius());
 }
+el("radius").onchange = () => {
+  if (pin) place(pin);
+};
 async function next() {
   phase = "loading";
   pin = undefined;
+  circle?.setMap(null);
+  area.value = "";
+  note.value = "";
+  (el("radius") as HTMLSelectElement).value = "0";
+  el("extras").hidden = false;
+  el("extras").removeAttribute("open");
+  el("clue").hidden = true;
+  el("clue").removeAttribute("open");
   guess.disabled = true;
   guess.textContent = "Kies een plek op de kaart";
   el("answer").textContent = "";
@@ -168,12 +149,12 @@ async function next() {
     ? "Ronde " + (round + 1) + " / " + targets.length
     : "Oefenronde";
   if (!key) {
-    actual = { lat: 53.182, lng: 4.855 };
+    actual = texel;
     renderDemo();
   } else {
     markers.forEach((m) => m.setMap(null));
     markers = [];
-    const [lat, lng] = targets[round];
+    const { lat, lng } = targets[round];
     const { data } = await service.getPanorama({
       location: { lat, lng },
       radius: 800,
@@ -201,11 +182,20 @@ async function next() {
 }
 play.onclick = async () => {
   play.disabled = true;
+  el("settings").inert = true;
   el("error").textContent = "";
   try {
     if (key) {
       Object.assign(window, { gm_authFailure: fail });
-      targets = draw(pools[select("region")], Number(select("rounds")));
+      const region = select("region");
+      const pool = pools[region];
+      targets = draw(pool, Number(select("rounds")));
+      const province = region === "Nederland";
+      el("area-label").hidden = false;
+      el("area-label").querySelector("span")!.textContent = province ? "Provincie" : "Land";
+      area.replaceChildren(new Option("Geen keuze", ""));
+      const names = new Set(pool.map((p) => province ? p.province! : p.country));
+      for (const name of [...names].sort()) area.add(new Option(name));
       await checkQuota(true);
       await Promise.all([
         importLibrary("maps"),
@@ -217,7 +207,14 @@ play.onclick = async () => {
     el("game").hidden = false;
     if (key) {
       service = new google.maps.StreetViewService();
+      const movement = select("movement");
+      el("street").inert = movement === "still";
       street = new google.maps.StreetViewPanorama(el("street"), {
+        clickToGo: movement === "walk",
+        linksControl: movement === "walk",
+        motionTracking: false,
+        motionTrackingControl: false,
+        disableDefaultUI: movement === "still",
         imageDateControl: false,
         addressControl: false,
         showRoadLabels: false,
@@ -241,7 +238,7 @@ play.onclick = async () => {
 };
 guess.onclick = () => {
   if (phase === "answer") {
-    if (round >= targets.length) location.reload();
+    if (round >= targets.length) home();
     else next().catch(fail);
     return;
   }
@@ -251,6 +248,20 @@ guess.onclick = () => {
   round++;
   const km = distance(pin, actual);
   total += km;
+  const target = targets[round - 1];
+  const title = target?.title ?? "Vuurtoren van Texel";
+  el("extras").hidden = true;
+  el("clue").hidden = false;
+  const clue = target
+    ? "Kenmerkend voor de omgeving, soms buiten beeld: " + target.clue + "."
+    : "De rood-witte vuurtoren met zijn donkere lantaarn staat tussen de duinen aan de noordkant van Texel.";
+  const observation = note.value.trim();
+  el("clue").querySelector("p")!.textContent =
+    clue + (observation ? " Jij zag: " + observation : "");
+  saveVisit({
+    title, actual: target ? { lat: target.lat, lng: target.lng } : texel,
+    guess: pin, km, note: observation,
+  });
   if (key) {
     markers.push(new google.maps.Marker({ map, position: actual, label: "!" }));
     map.fitBounds(
@@ -259,10 +270,22 @@ guess.onclick = () => {
     );
   } else renderDemo();
   el("answer").textContent =
-    (key ? "" : "Vuurtoren van Texel · ") +
+    title + " · " +
     format(km) +
     " ernaast" +
     (round === targets.length && round > 1 ? " · Totaal " + format(total) : "");
+  if (target && area.value) {
+    const province = select("region") === "Nederland";
+    const correct = province ? target.province : target.country;
+    const label = province ? "Provincie" : "Land";
+    el("answer").append(area.value === correct
+      ? " · " + label + " goed! " + correct
+      : " · " + label + ": " + correct + " (jij koos " + area.value + ")");
+  }
+  if (radius()) {
+    const result = withinRadius(pin, actual, radius()) ? "Binnen" : "Buiten";
+    el("answer").append(" · " + result + " je cirkel van " + format(radius()));
+  }
   if (captured)
     el("answer").append(
       " · Opname " +
@@ -272,3 +295,7 @@ guess.onclick = () => {
   guess.textContent =
     round >= targets.length ? "Terug naar start" : "Volgende ronde";
 };
+
+openPage().catch(() => {
+  el("module").textContent = "Dit onderdeel kon niet laden. Ga terug naar het menu en probeer opnieuw.";
+});

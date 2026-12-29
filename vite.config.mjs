@@ -1,14 +1,16 @@
 import { mkdirSync } from "node:fs";
 import { openQuota } from "./quota.mjs";
 
-export default ({ command }) => ({
-  // Een statische build heeft geen server die de daglimiet bewaakt.
-  envDir: command === "build" ? false : ".",
-  envPrefix: command === "build" ? [] : ["VITE_"],
+export default ({ command, mode }) => ({
+  // Alleen de normale ontwikkelserver mag lokale sleutels laden.
+  ...(command === "serve" && mode !== "demo"
+    ? {}
+    : { envDir: false, envPrefix: [] }),
   server: {
     host: "127.0.0.1",
     port: 5173,
-    strictPort: true,
+    // Alleen Street View is gebonden aan de poort van de browsersleutel.
+    strictPort: mode !== "demo",
     cors: false,
     watch: { ignored: ["**/.somewhere/**"] },
     fs: {

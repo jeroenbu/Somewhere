@@ -1,0 +1,81 @@
+.group-panel {
+  width: min(94vw, 630px);
+  margin: 0 auto 2rem;
+  padding: clamp(14px, 3vw, 32px);
+  background: #fffcf2f5;
+  border-radius: 22px;
+  box-shadow: 0 8px 40px #19353519;
+}
+.group-panel h2 {
+  margin: 0;
+  font: normal clamp(32px, 5vw, 48px)/1.1 Georgia, serif;
+  letter-spacing: -.04em;
+}
+.group-panel p {
+  max-width: none;
+  margin: 12px 0;
+}
+.group-panel details {
+  margin: 0;
+  padding: 8px 0;
+  max-width: none;
+}
+.group-panel textarea,
+.group-panel input {
+  font: inherit;
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 6px;
+  resize: vertical;
+  border: 1px solid #124a4655;
+  border-radius: 6px;
+}
+.group-panel textarea {
+  overflow-wrap: anywhere;
+}
+.g-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.group-panel button:not(.action) {
+  padding: 10px 0;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+#g-start, #g-connect {
+  margin-top: 12px;
+}
+#g-status {
+  font-weight: 600;
+}
+#g-scene {
+  height: clamp(120px, 26vh, 240px);
+  background: url(/coast.svg) 100% 48% / cover;
+  border-radius: 12px;
+}
+#g-photo img {
+  display: block;
+  margin: auto;
+  width: auto;
+  max-width: 100%;
+  max-height: 40svh;
+  border-radius: 8px;
+}
+#g-result small {
+  display: block;
+  margin-bottom: 12px;
+}
+#g-map .atlas {
+  display: block;
+  background: #badbdd;
+  width: 100%;
+  margin: 12px 0;
+  cursor: crosshair;
+  border-radius: 12px;
+}
+#g-result li::marker {
+  color: #384f87;
+  font-weight: 700;
+}

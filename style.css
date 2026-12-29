@@ -192,3 +192,133 @@ input {
     bottom: 30px;
   }
 }
+#back {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#menu {
+  width: min(520px, 52vw);
+  margin-left: 9vw;
+  padding: clamp(20px, 6vh, 85px) 0 64px;
+}
+#menu h1 {
+  font-size: clamp(52px, 6.4vw, 94px);
+}
+#menu nav {
+  margin: 28px 0;
+  max-width: 470px;
+  border-block: 1px solid #153e3d40;
+}
+#menu a {
+  text-decoration: none;
+  display: inline-block;
+}
+#menu nav a {
+  color: inherit;
+  font: normal 26px/1.3 Georgia, serif;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 11px 0;
+}
+#menu nav a + a {
+  border-top: 1px solid #153e3d25;
+}
+#menu small {
+  font: 14px/1.5 system-ui, sans-serif;
+}
+#menu nav a:hover, #menu .practice:hover {
+  color: #983b25;
+}
+#menu .practice {
+  margin: 12px;
+  color: inherit;
+  border-bottom: 1px solid currentColor;
+}
+#menu .action:hover {
+  background: #08655b;
+}
+#settings {
+  flex-wrap: wrap;
+}
+#panel {
+  max-height: calc(100dvh - 135px);
+  overflow-y: auto;
+}
+#panel details {
+  margin: 6px 0 0;
+  width: 100%;
+  max-width: none;
+  padding: 5px;
+  text-align: left;
+}
+#panel details label {
+  padding: 4px 8px;
+  margin-top: 6px;
+}
+#panel details p {
+  margin: 6px 0;
+  max-width: none;
+}
+#note {
+  width: 100%;
+  border: none;
+  font-size: 16px;
+}
+#guess {
+  position: sticky;
+  bottom: 0;
+}
+#status {
+  text-align: center;
+}
+@media (max-width: 900px) {
+  #menu {
+    margin: 0 auto;
+    padding: 16px 5vw 20px;
+    width: min(94vw, 520px);
+    border-radius: 22px;
+    background: #fffcf2ed;
+  }
+  #menu nav {
+    margin: 20px 0;
+  }
+  #menu nav a {
+    font-size: 23px;
+  }
+  #menu small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  body:has(#map svg.atlas) {
+    background-position: 80% 55px;
+    background-size: auto 58svh;
+    background-color: #256a70;
+  }
+  body:has(#map svg.atlas) header {
+    background: #f9f1df;
+  }
+  #panel {
+    max-height: calc(100dvh - 102px);
+  }
+  header {
+    padding: 0 3vw;
+    gap: 8px;
+  }
+  #home {
+    gap: 4px;
+  }
+  #status {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+}
+@media (min-width: 901px) {
+  body:has(#menu:not([hidden]), #start:not([hidden])) {
+    background-image: linear-gradient(90deg, #faf3e3ed, #faf3e3c9 38%, transparent 64%), url(/coast.svg);
+  }
+}
