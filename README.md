@@ -17,6 +17,8 @@ npm run dev
 
 Open [Somewhere on your computer](http://127.0.0.1:5173/). The game starts in Dutch. Use the language selector in the header to switch to English, German or French, even mid-round. Use the monitor, sun or moon in the header to follow your device theme or choose light or dark. Your pin, hints, notes and group connection stay in place. Google’s map controls and labels keep the language used when Maps first loaded until you reload or leave the game. These instructions use the English labels.
 
+While `npm run dev` or `npm run demo` runs, the server fetches `origin/main` at most once an hour. The main menu tells you when your checkout is missing commits. Stop the server, run `git pull` and `npm ci`, then start it again. Nothing updates automatically, and without Git or a network connection the menu shows no notice. The static build never checks.
+
 Select **Practice round** to make your first guess. You can practise alone or with friends using the coastal illustration and save your guesses in **My atlas**. For live panoramas, follow the [Street View setup instructions](#setting-up-street-view).
 
 ## Ways to play

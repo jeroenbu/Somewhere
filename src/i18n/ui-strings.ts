@@ -1,4 +1,7 @@
 export const uiStrings: Record<string, [string, string, string]> = {
+  "Er staat nieuwere code op GitHub (1 commit).": ["Newer code is available on GitHub (1 commit).", "Auf GitHub gibt es neueren Code (1 Commit).", "Du code plus récent est disponible sur GitHub (1 commit)."],
+  "Er staat nieuwere code op GitHub ({n} commits).": ["Newer code is available on GitHub ({n} commits).", "Auf GitHub gibt es neueren Code ({n} Commits).", "Du code plus récent est disponible sur GitHub ({n} commits)."],
+  "Stop de server, voer {pull} en {install} uit en start opnieuw.": ["Stop the server, run {pull} and {install}, then start again.", "Beende den Server, führe {pull} und {install} aus und starte neu.", "Arrête le serveur, lance {pull} puis {install} et redémarre."],
   "Sprongen · −{n} punten": ["Jumps · −{n} points", "Sprünge · −{n} Punkte", "Sauts · −{n} points"],
   "Spring vooruit": ["Jump ahead", "Vorwärtssprung", "Avancer"],
   "Kijk in de richting waarin je wilt springen.": ["Look in the direction you want to jump.", "Schau in die gewünschte Sprungrichtung.", "Regarde dans la direction souhaitée."],

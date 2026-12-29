@@ -18,8 +18,20 @@ try {
     page.setDefaultTimeout(6000);
     page.on("pageerror", e => errors.push(e.message));
     await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    // The local server reports how far this checkout is behind origin/main.
+    await page.route(url + "api/updates", route => {
+      assert.equal(route.request().headers()["x-somewhere"], "1");
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ahead: 0, behind: 3 }) });
+    });
     await page.goto(url);
     await page.waitForSelector('#menu:not([hidden])');
+    const update = page.locator("#menu .update-notice");
+    await update.waitFor();
+    assert.match(await update.innerText(), /3 commits\)\. Stop de server, voer git pull en npm ci uit en start opnieuw\./);
+    assert.deepEqual(await update.locator("code").allInnerTexts(), ["git pull", "npm ci"]);
+    const box = await update.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width, "Update notice fits the screen");
+    await page.unroute(url + "api/updates");
     const palette = () => page.evaluate(() => ({
       text: getComputedStyle(document.querySelector("#home")).color,
       backdrop: getComputedStyle(document.body).backgroundImage,

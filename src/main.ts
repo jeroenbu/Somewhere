@@ -1,6 +1,7 @@
 import { explainChoice } from "./choice-help.ts";
 import { answerOptions, soloOptions, usesLists } from "./solo-setup.ts";
 import { menuGuide } from "./menu-guide.ts";
+import { showUpdates } from "./updates.ts";
 import { scoreLabel } from "./score.ts";
 import { loadStartHistory, rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
 import { curatedKey } from "./game/version.ts";
@@ -171,6 +172,7 @@ async function openPage() {
     default:
       root.hidden = true;
       menuGuide(el("menu"), hasStreet);
+      void showUpdates(el("menu"));
       el("menu").hidden = false;
   }
 }
