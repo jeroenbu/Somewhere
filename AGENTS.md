@@ -13,10 +13,10 @@ Somewhere is a game about recognising places. Keep the path from observing a sce
 
 ## Code and checks
 
-- Keep game rules in `game.ts` independent of Google Maps and the DOM. Store starting areas in `locations.ts`. Cover changes in `game.test.mjs`.
+- Keep game rules in `src/game/game.ts` independent of Google Maps and the DOM. Store starting areas in `src/game/locations.ts`. Cover changes in `tests/unit/game.test.mjs`.
 - Run automated tests without real Google requests unless the user explicitly requests them.
-- Reserve a slot before each Street View round on each machine. Never start a panorama when the counter is unavailable or full. See `quota.mjs` and `quota.test.mjs`.
-- After changing code, run `npm test` and `npm run build`. For control changes, also run `node smoke.mjs` for desktop and phone. Use `npm run smoke` for all browser checks.
+- Reserve a slot before each Street View round on each machine. Never start a panorama when the counter is unavailable or full. See `server/quota.mjs` and `tests/unit/quota.test.mjs`.
+- After changing code, run `npm test` and `npm run build`. For control changes, also run `node tests/browser/smoke.mjs` for desktop and phone. Use `npm run smoke` for all browser checks.
 
 See the [README](./README.md) for local setup, Google configuration and testing.
 

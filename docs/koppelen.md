@@ -14,7 +14,7 @@ The service receives temporary connection details from both devices. These detai
 On a trusted machine with Node.js 24 or 26, run the following command from the project directory.
 
 ```sh
-node signaling.mjs
+node server/signaling.mjs
 ```
 
 The service listens only on `http://127.0.0.1:5180`. To test on one machine, open two browser windows and enter this address in **Pairing service for short codes (optional)** in both windows. Clear **STUN server** in both windows to keep the entire test local.
@@ -25,4 +25,4 @@ This small service is designed for a private group. Restrict access to your grou
 
 ## Testing
 
-`node --test signaling.test.mjs` checks that invitations expire and can be used only once. `node connections.smoke.mjs` starts a temporary local service and connects two players in separate Edge browser contexts with a single code. It checks communication in both directions, cancellation and rejection of a reused code. No external STUN server is required.
+`node --test tests/unit/signaling.test.mjs` checks that invitations expire and can be used only once. `node tests/browser/connections.smoke.mjs` starts a temporary local service and connects two players in separate Edge browser contexts with a single code. It checks communication in both directions, cancellation and rejection of a reused code. No external STUN server is required.

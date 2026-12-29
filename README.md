@@ -30,13 +30,15 @@ Select **Practice round** to make your first guess. You can practise alone or wi
 
 Click the map and select **Confirm my guess**. In the practice round and Street View, open **How sure are you?** before confirming to choose a radius around your guess and note what caught your eye. In Street View you can also guess the country, or the province on the Netherlands map. After the round, you can read about features of the area. Some may be outside the chosen panorama.
 
+**Walk freely** deducts one point from your accuracy score each time you move to another panorama. Walking back counts too. Turning, zooming and following another player are free. **Back to start location** restores the original panorama, view and zoom for free. It keeps previous deductions. The score stops at zero. The same personal scoring applies in daily and group Street View rounds. Group standings still use distance.
+
 The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After several rounds, you see the total distance. The atlas marks the selected starting area, which may differ slightly from the actual panorama location.
 
 ## Hints and progress
 
 Open **Meta guide** for a short checklist of road markings, roadside posts, utility poles and camera-car clues. The first opening counts as one hint per round. Reopening the guide or switching language adds nothing. The links to [Plonk It](https://www.plonkit.net/beginners-guide) and [GeoTips](https://geotips.net/) open external reference sites. The game does not send them the starting location.
 
-The result and **My atlas** show your hint count and accuracy score separately. A perfect guess earns 1,000 points, a 250 km miss earns 500 and a 750 km miss earns 250. See [the scoring formula](./game.ts). Group play keeps the distance totals and each player's hint count stays local.
+The result and **My atlas** show your hint count and accuracy score separately. A perfect guess earns 1,000 points, a 250 km miss earns 500 and a 750 km miss earns 250. See [the scoring formula](./src/game/game.ts). Group play keeps the distance totals and each player's hint count stays local.
 
 **My progress** in the atlas compares your latest individual Street View rounds with the preceding group of the same size, up to five rounds each. It shows average points and average hints. Solo, daily and versus rounds contribute. Practice, cooperative guesses and older records without hint counts are excluded. Your map and difficulty choices can affect the comparison.
 
@@ -48,9 +50,13 @@ Follow the [Google setup guide](./docs/google-setup.md). Street View requires a 
 
 In **Where am I?**, select **Netherlands**. **All of the Netherlands** covers the twelve provinces of the European Netherlands. Choose **Mixed** for all neighbourhoods. **Easy** favours built-up areas by requiring at least 1,500 surrounding addresses per square kilometre. **Hard** requires fewer than 500. Areas with missing density data appear only in **Mixed**. Density estimates the setting and cannot guarantee how easy a particular panorama will be.
 
+Open **My areas** from the main menu to create, rename, edit or delete lists without starting a game. This also works without a Google key.
+
 For a custom solo game, select **My areas** and use **Choose areas**. Search in one field for Dutch provinces, municipalities, official localities or neighbourhoods, and for countries, regions and selected places abroad. For example, combine Friesland, Antwerp province, Tuscany and Brittany. Search also accepts names such as Antwerpen, Toscane and Bretagne. Select a result to add it or a selected item to remove it. Check the type and country when names overlap.
 
 Enter a list name and select **Save**. Choose it later under **My areas** in the same browser at the same address and port. Editing and saving updates the selected list. Select **New list** to start another. Existing Dutch lists still work. Lists are local and separate from the atlas. Daily and group rounds use World.
+
+For solo games and group hosts, Somewhere checks the returned panorama against the last 200 Street View starts on this browser and origin. Starts must be at least 500 metres apart. The browser stores start coordinates locally when play begins, including rounds you leave early. If storage is unavailable, the history lasts for the current page. Daily rounds use a shared draw, and group guests follow the host. A small area may have no fresh coverage left.
 
 The count shows eligible starting areas after difficulty filtering. Select at least as many as the number of rounds. Overlapping selections count shared anchors once. The draw favours fresh areas and rotates between selections. Each start is checked against simplified boundaries. The map initially fits the selected areas. The game tries up to three search points per reservation and reports missing coverage if none succeeds. Walking can take you outside the starting area.
 
@@ -58,7 +64,9 @@ Dutch localities use [Kadaster BAG via PDOK](https://api.pdok.nl/kadaster/bag/og
 
 Outside the Netherlands, the catalogue includes 1,327 subdivisions in 57 countries with matching World anchors. It uses [Natural Earth Admin 1](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/) version 5.1.2 (public domain). Coverage depends on the World catalogue. Individual places marked **3 km** use a zone around the catalogue point clipped to the subdivision. These zones approximate the surroundings of a place. Abroad, **Easy** uses city anchors and **Hard** uses road anchors. Choose **Mixed** for the widest selection.
 
-The local Dutch catalogue uses [CBS Wijken en Buurten 2024](https://api.pdok.nl/cbs/wijken-en-buurten-2024/ogc/v1/api) and [Kadaster BRK Bestuurlijke Gebieden](https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/api) via PDOK, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [generator](./build-netherlands.mjs) joins municipality codes, omits water and zero-hectare records, derives interior coordinates and simplifies the boundaries to within a few metres. Run `node build-netherlands.mjs` to refresh both files. The Kadaster endpoint can change over time. Downloading the source geometry takes substantially more data than playing. The browser loads the local boundary files when you select Netherlands or My areas. After rebuilding either the Dutch or World catalogue, run [`node build-areas.mjs`](./build-areas.mjs) to refresh the locality and region files. The region file references World anchors by index.
+In the Netherlands, Belgium, France, Germany and Italy, regional games can sample a random point along a local road segment. In the Netherlands these segments supplement the neighbourhood data. Elsewhere they supplement regional and country selections on Mixed and Hard. Hard excludes segments within 10 km of a catalogued settlement, measured at the midpoint. The geometry comes from [Natural Earth roads](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/) 5.1.2 and is generalised. The game checks the actual starting panorama against the selection.
+
+The local Dutch catalogue uses [CBS Wijken en Buurten 2024](https://api.pdok.nl/cbs/wijken-en-buurten-2024/ogc/v1/api) and [Kadaster BRK Bestuurlijke Gebieden](https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/api) via PDOK, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [generator](./scripts/build-netherlands.mjs) joins municipality codes, omits water and zero-hectare records, derives interior coordinates and simplifies the boundaries to within a few metres. Run `node scripts/build-netherlands.mjs` to refresh both files. The Kadaster endpoint can change over time. Downloading the source geometry takes substantially more data than playing. The browser loads the local boundary files when you select Netherlands or My areas. After rebuilding either the Dutch or World catalogue, run [`node scripts/build-areas.mjs`](./scripts/build-areas.mjs) to refresh the locality and region files. The region file references World anchors by index. Then run [`node scripts/build-roads.mjs`](./scripts/build-roads.mjs) to refresh the road segments.
 
 ## World selection
 
@@ -68,24 +76,41 @@ Each round favours continents absent from the last four starts, then chooses a s
 
 The game varies the search coordinates within each area. Street View coverage varies, so a nearby outdoor panorama may differ from the expected setting or lie across a border. The country question refers to the selected area. When no imagery is found, the game tries up to two other areas within the same reservation. A group uses the host’s selection and every player remembers the shared start locally.
 
-The bundled [catalogue](./world.json) is generated from Natural Earth’s public-domain [populated places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/), [roads](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/) and country boundaries. Run `node build-world.mjs` to rebuild it from version 5.1.2. The [generator](./build-world.mjs) selects countries with likely coverage and uses distance to settlements as a proxy for the setting. Bump the history key in [world.ts](./world.ts) if the catalogue order changes.
+The bundled [catalogue](./data/world.json) is generated from Natural Earth’s public-domain [populated places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/), [roads](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/) and country boundaries. Run `node scripts/build-world.mjs` to rebuild it from version 5.1.2. The [generator](./scripts/build-world.mjs) selects countries with likely coverage and uses distance to settlements as a proxy for the setting. Bump the history key in [world.ts](./src/game/world.ts) if the catalogue order changes.
+
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [src](./src) | Browser entry points, screens, styles and Street View integration |
+| [src/game](./src/game) | Game rules, location selection and catalogues |
+| [src/group](./src/group) | Multiplayer, WebRTC and chat |
+| [src/i18n](./src/i18n) | Language switching and translations |
+| [data](./data) | Geographic data and the historical archive |
+| [public](./public) | Static artwork |
+| [server](./server) | Daily quota and optional pairing service |
+| [scripts](./scripts) | Data generators and Google setup |
+| [tests](./tests) | Unit tests and browser tests with simulated Google services |
+| [docs](./docs) | Setup, multiplayer and data source notes |
+
+Run commands from the repository root. Keep local settings in `.env.local` and runtime data in `.somewhere/`.
 
 ## How it works
 
-- [main.ts](./main.ts) connects the controls to Street View and the practice map.
-- [locations.ts](./locations.ts) defines the starting areas for each map. [game.ts](./game.ts) draws locations and calculates distances.
-- [vite.config.mjs](./vite.config.mjs) exposes the daily counter from [quota.mjs](./quota.mjs) on the local server. The static build supports solo and group practice, chat and the atlas. Street View and Place of the day require the local development server and a Google key.
+- [main.ts](./src/main.ts) connects the controls to Street View and the practice map.
+- [locations.ts](./src/game/locations.ts) defines the starting areas for each map. [game.ts](./src/game/game.ts) draws locations and calculates distances.
+- [vite.config.mjs](./vite.config.mjs) exposes the daily counter from [quota.mjs](./server/quota.mjs) on the local server. The static build supports solo and group practice, chat and the atlas. Street View and Place of the day require the local development server and a Google key.
 
 ## Development and testing
 
 - `npm run demo` starts the game without Street View, even if a local key is configured. Vite tries port 5174 first and moves to the next available port if needed. Open the address shown next to **Local** in the terminal. Each port has its own atlas.
 - `npm test` checks distances, locations, random selection, the daily challenge, the daily limit and group play.
 - `npm run build` checks TypeScript and builds the site.
-- `node smoke.mjs` starts a temporary server and tests the controls at desktop and phone sizes in Microsoft Edge. The tests simulate Google services and the daily counter responses when starting rounds.
+- `node tests/browser/smoke.mjs` starts a temporary server and tests the controls at desktop and phone sizes in Microsoft Edge. The tests simulate Google services and the daily counter responses when starting rounds.
 - `npm run smoke` runs the full browser test suite, including the daily location, atlas, chat, short codes and group rounds over WebRTC.
 
 ## Sources
 
 The practice map uses public domain country boundaries from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) at a scale of 1:110 million, distributed via [world-atlas](https://github.com/topojson/world-atlas) under the [ISC licence](https://github.com/topojson/world-atlas/blob/master/LICENSE).
 
-The coastal illustration [coast.svg](./coast.svg) has been in this repository since the first version of the game. No separate source or licence is recorded for it. Check the rights before reusing it outside this project.
+The coastal illustration [coast.svg](./public/coast.svg) has been in this repository since the first version of the game. No separate source or licence is recorded for it. Check the rights before reusing it outside this project.

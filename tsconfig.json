@@ -10,5 +10,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["*.ts"]
+  "include": ["src/**/*.ts", "data/history/archive.ts"]
 }

@@ -38,4 +38,4 @@ Some routers and firewalls block direct connections. There is no TURN relay to f
 
 ## Testing
 
-`node group.smoke.mjs` runs three players with local photos and two with simulated panoramas on separate local servers in Edge. It checks invalid codes, WebRTC connections, rounds, shared results, guest departure and local storage at desktop and phone sizes. To test over the internet, use two computers on different networks. Check that everyone sees the same photo and receives the results together.
+`node tests/browser/group.smoke.mjs` runs three players with local photos and two with simulated panoramas on separate local servers in Edge. It checks invalid codes, WebRTC connections, rounds, shared results, guest departure and local storage at desktop and phone sizes. To test over the internet, use two computers on different networks. Check that everyone sees the same photo and receives the results together.

@@ -1,0 +1,327 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { interiorPoint, outline } from "../../scripts/neighbourhood.mjs";
+import { freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
+import { worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
+
+for (const [region, pool] of Object.entries(pools)) {
+  test(`${region} has unique and valid starting points for a full game`, () => {
+    assert.equal(new Set(pool.map(({ lat, lng }) => [lat, lng].join())).size, pool.length);
+    for (const { lat, lng, title, clue, country, province } of pool) {
+      assert.ok(title && clue && country);
+      if (region === "Nederland") assert.ok(province);
+      assert.ok(Math.abs(lat) <= 90 && Math.abs(lng) <= 180);
+    }
+    assert.equal(new Set(draw(pool, 5)).size, 5);
+  });
+}
+test("Distances in km across the date line and between antipodes", () => {
+  const origin = { lat: 0, lng: 0 };
+  assert.equal(distance(origin, origin), 0);
+  assert.equal(Math.round(distance(origin, { lat: 0, lng: 180 })), 20015);
+  assert.equal(
+    Math.round(distance({ lat: 0, lng: 179 }, { lat: 0, lng: -179 })),
+    222,
+  );
+  assert.equal(
+    Math.round(distance({ lat: 52.37, lng: 4.9 }, { lat: 48.86, lng: 2.35 })),
+    430,
+  );
+});
+test("Drawing without replacement preserves the original pool", () => {
+  const pool = [1, 2, 3, 4];
+  assert.equal(new Set(draw(pool, 3)).size, 3);
+  assert.deepEqual(pool, [1, 2, 3, 4]);
+  assert.throws(() => draw(pool, 5));
+});
+
+test("The daily challenge changes at midnight UTC and wraps around", () => {
+  assert.equal(dailyIndex(3, new Date("1970-01-03T23:59:59Z")), 2);
+  assert.equal(dailyIndex(3, new Date("1970-01-04T00:00:00Z")), 0);
+  assert.equal(dailyIndex(3, new Date("1970-01-04T01:00:00+01:00")), 0);
+  assert.throws(() => dailyIndex(0));
+});
+test("The circle includes its boundary and crosses the date line", () => {
+  const a = { lat: 0, lng: 179 };
+  const b = { lat: 0, lng: -179 };
+  assert.ok(withinRadius(a, b, distance(a, b)));
+  assert.ok(!withinRadius(a, b, 220));
+});
+test("Cooperative confirmations apply to one proposal revision only", () => {
+  const b = new Ballot();
+  b.propose(1, { pin: { lat: 1, lng: 2 } });
+  b.confirm(2, b.revision);
+  const old = b.revision;
+  b.propose(2, { pin: { lat: 3, lng: 4 } });
+  b.confirm(1, old);
+  assert.equal(b.votes.size, 0);
+  b.select(1);
+  b.confirm(1, b.revision);
+  b.confirm(2, b.revision);
+  assert.deepEqual([...b.votes.values()], [{ pin: { lat: 1, lng: 2 } }, { pin: { lat: 1, lng: 2 } }]);
+  b.leave(1);
+  assert.equal(b.votes.size, 0);
+  assert.equal(b.selected, undefined);
+});
+test("Only valid locations count and zero distances stay in the total", () => {
+  const pin = { lat: 0, lng: 0 };
+  const a = scoreAnswer({ pin }, pin);
+  assert.deepEqual(a, { km: 0 });
+  assert.deepEqual(addScore(a, { km: 5 }), { km: 5 });
+  assert.ok(validAnswer({ pin }));
+  assert.ok(!validAnswer({}));
+  assert.ok(!validAnswer({ pin: { lat: 91, lng: 0 } }));
+});
+
+test("World balances consecutive starts, including separate one-round games", () => {
+  let seed = 8;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const history = [];
+  const counts = new Map();
+  for (let i = 0; i < historyLimit + 10; i++) {
+    const next = pickWorld(pools.Wereld, history, "mixed", [], random);
+    assert.ok(!history.slice(-historyLimit).includes(next));
+    assert.ok(history.slice(-25).every(p => distance(p, next) >= 20));
+    assert.ok(history.slice(-4).every(p => p.continent !== next.continent));
+    assert.ok(history.slice(-3).every(p => p.kind !== next.kind));
+    counts.set(next.continent, (counts.get(next.continent) ?? 0) + 1);
+    history.push(next);
+  }
+  assert.equal(counts.size, 6);
+  assert.ok([...counts.values()].every(n => n >= 25 && n <= 43));
+  assert.ok(new Set(history.map(p => p.country)).size > 35);
+});
+
+test("World retries respect difficulty and skip previous attempts", () => {
+  for (const [level, kind] of [["easy", "city"], ["hard", "road"]]) {
+    const tried = [];
+    for (let i = 0; i < 3; i++) {
+      const area = pickWorld(pools.Wereld, [], level, tried, () => 0);
+      assert.equal(area.kind, kind);
+      assert.ok(!tried.includes(area));
+      tried.push(area);
+      const point = searchPoint(area, () => 0.5);
+      assert.ok(distance(area, point) > 0 && distance(area, point) < 1.51);
+    }
+  }
+});
+
+test("A sparsely mapped country gets the same chance as a dense one", () => {
+  const cities = pools.Wereld.filter(p => p.country === "US" && p.kind === "city");
+  const canada = pools.Wereld.find(p => p.country === "CA" && p.kind === "city");
+  const pool = [...cities, canada];
+  assert.equal(pickWorld(pool, [], "easy", [], () => 0.75), canada);
+  assert.equal(pickWorld(pool, [], "easy", [], () => 0.25).country, "US");
+  assert.equal(pickWorld([canada], [canada], "easy"), canada);
+});
+
+test("The daily location and retries are repeatable until midnight UTC", () => {
+  function searches(date) {
+    const random = dailyRandom(new Date(date));
+    const tried = [];
+    return Array.from({ length: 3 }, () => {
+      const area = pickWorld(pools.Wereld, [], "mixed", tried, random);
+      tried.push(area);
+      return searchPoint(area, random);
+    });
+  }
+  const today = searches("2026-03-20T00:00:00Z");
+  assert.deepEqual(searches("2026-03-20T23:59:59Z"), today);
+  assert.notDeepEqual(searches("2026-03-21T00:00:00Z")[0], today[0]);
+  assert.equal(new Set(today.map(p => p.lat)).size, 3);
+});
+
+test("An optional area hint uses a different city in the same country", () => {
+  const area = { title: "A", country: "NL", lat: 0, lng: 0, kind: "city" };
+  const cities = [area, { ...area, title: "B", country: "BE", lat: 0.3 },
+    { ...area, title: "C", lat: 0.1 }, { ...area, title: "D", lat: 3 },
+    { ...area, title: "E", kind: "town", lat: 0.5 }];
+  assert.equal(nearbyCity(area, cities), undefined);
+  cities.push({ ...area, title: "F", lat: 1.5 }, { ...area, title: "G", lat: 0.88 });
+  assert.deepEqual(nearbyCity(area, cities), { city: "G", radius: 150 });
+});
+
+test("Points reward closer guesses without charging for hints", () => {
+  assert.equal(points(0), 1000);
+  assert.equal(points(250), 500);
+  assert.equal(points(750), 250);
+  assert.ok(points(20015) < points(750));
+});
+
+test("Progress compares equal recent windows of up to five individual rounds", () => {
+  assert.equal(progress([]), undefined);
+  const a = { km: 0, hints: 1 };
+  const b = { km: 250, hints: 0 };
+  assert.equal(progress([a]).previous, undefined);
+  assert.deepEqual(progress([a, b, b, b, a]), {
+    size: 2, recent: { score: 750, hints: 0.5 }, previous: { score: 500, hints: 0 },
+  });
+  assert.equal(progress(Array(12).fill(b)).size, 5);
+});
+
+test("Regional games avoid recent starts across different movement modes", () => {
+  const nl = pools.Europa;
+  const recent = nl.slice(0, 10).map(p => p.title);
+  const next = curatedOrder(nl, recent, () => 0);
+  assert.ok(next.slice(0, 5).every(p => !recent.includes(p.title)));
+  assert.ok(!next.includes(nl[0]));
+  assert.equal(new Set(next).size, nl.length - 1);
+  assert.equal(curatedOrder(nl, [], () => 0)[0], nl[0]);
+});
+
+test("Even a fully played short journey can start five distinct rounds", () => {
+  const journey = pools["Tussen de bergen"];
+  const order = curatedOrder(journey, journey.map(p => p.title), () => 0);
+  assert.equal(new Set(order.slice(0, 5)).size, 5);
+  assert.ok(!order.includes(journey[0]));
+  assert.equal(order[0], journey.at(-1));
+});
+
+const national = dutchAreas(
+  JSON.parse(readFileSync(new URL("../../data/netherlands.json", import.meta.url))),
+  JSON.parse(gunzipSync(readFileSync(new URL("../../data/nl-boundaries.bin", import.meta.url)))),
+);
+test("The Dutch catalogue covers every province and municipality with unique interior points", () => {
+  assert.equal(new Set(national.map(p => p.municipality)).size, 342);
+  assert.equal(new Set(national.map(p => p.code)).size, national.length);
+  assert.ok(national.length > 14000);
+  for (const p of national) {
+    assert.ok(insideArea(p, p), p.code);
+    assert.ok(insideArea(p, listPoint(p, () => 0.9)), p.code);
+  }
+  for (const level of ["easy", "mixed", "hard"]) {
+    const pool = selectDutch(national, new Set(), level);
+    assert.equal(new Set(pool.map(p => p.province)).size, 12);
+    if (level === "easy") assert.ok(pool.every(p => p.density >= 1500));
+    if (level === "hard") assert.ok(pool.every(p => p.density >= 0 && p.density < 500));
+    if (level === "mixed") assert.equal(pool.length, national.length);
+    const recent = [];
+    for (let i = 0; i < 5; i++) {
+      const area = listCandidates(pool, recent.map(p => p.code), () => 0)[0];
+      assert.ok(recent.every(p => p.province !== area.province && distance(p, area) >= 3));
+      recent.unshift(area);
+    }
+  }
+});
+
+test("Dutch lists combine overlapping levels once and keep retries within the chosen areas", () => {
+  const keys = new Set(["P:Utrecht", "M:Utrecht", "BU03440121"]);
+  const union = selectDutch(national, keys, "mixed");
+  assert.deepEqual(union, national.filter(p => p.province === "Utrecht"));
+  const small = selectDutch(national, new Set(["BU03440121", "BU03440123"]), "easy");
+  assert.equal(small.length, 2);
+  assert.equal(selectDutch(small, new Set(), "hard").length, 0);
+  assert.ok(listCandidates(small, small.map(p => p.code), () => 0, [small[0]]).every(p => p === small[1]));
+  assert.equal(listCandidates(small, [], () => 0, small).length, 0);
+});
+
+test("Boundary sampling excludes holes and handles separate islands", () => {
+  const box = (a,b) => [[a,a],[b,a],[b,b],[a,b],[a,a]];
+  const polygons = [[box(0, 10), box(2, 8)], [box(11, 12)]];
+  const area = { boundary: polygons.flat().map(outline) };
+  const [lng, lat] = interiorPoint(polygons);
+  assert.ok(insideArea(area, { lat, lng }));
+  assert.deepEqual(listBounds([area]), { south: 0, north: 12, west: 0, east: 12 });
+  assert.ok(!insideArea(area, { lat: 4, lng: 4 }));
+  assert.ok(insideArea(area, { lat: 11.5, lng: 11.5 }));
+});
+
+const shapes = name => JSON.parse(gunzipSync(readFileSync(new URL(name, import.meta.url))));
+const catalogue = { roads: shapes("../../data/roads.bin"), neighbourhoods: national, worldAreas,
+  localities: shapes("../../data/localities.bin"), regions: shapes("../../data/regions.bin") };
+const selection = (...keys) => selectAreas(catalogue, new Set(keys), "mixed");
+
+test("Every BAG locality has an interior anchor and namesakes can be selected independently", () => {
+  const { localities } = catalogue;
+  const byCode = new Map(national.map(p => [p.code, p]));
+  assert.ok(localities.length > 2400);
+  for (const town of localities) {
+    assert.ok(insideArea(town, town));
+    for (const code of town.codes) assert.ok(insideArea(town, byCode.get(code)));
+  }
+  const small = localities.find(p => !p.codes.length);
+  assert.equal(selection(small.id)[0].code, small.id);
+  const namesakes = localities.filter(p => p.name === "Broekhuizen");
+  assert.ok(new Set(namesakes.map(p => p.municipality)).size > 1);
+  for (const town of namesakes) {
+    const pool = selection(town.id);
+    assert.ok(pool.length && pool.every(p => p.group === town.id && insideArea(town, listPoint(p))));
+  }
+});
+
+test("Mixed lists rotate through the four requested areas and deduplicate overlapping regions", () => {
+  const keys = ["P:Friesland", "NE:BEL-3480", "R:IT:Toscana", "R:FR:Bretagne"];
+  const pool = selection(...keys);
+  const played = [];
+  for (let i = 0; i < keys.length; i++) {
+    played.unshift(listCandidates(pool, played.map(p => p.code), () => 0, played)[0]);
+  }
+  assert.deepEqual(new Set(played.map(p => p.country)), new Set(["Nederland", "BE", "IT", "FR"]));
+  assert.equal(selection("C:BE", keys[1]).length, selection("C:BE").length);
+  assert.equal(selection("P:Noord-Brabant", "BAG:1000").length, selection("P:Noord-Brabant").length);
+  assert.equal(selection("C:NL", "BAG:1000").length, national.length);
+  assert.equal(selection("NE:missing").length, 0);
+});
+
+test("International anchors match their country and region, city zones stay local", () => {
+  for (const region of catalogue.regions) {
+    for (const id of region.ids) {
+      assert.equal(worldAreas[id].country, region.country);
+      assert.ok(insideArea(region, worldAreas[id]));
+    }
+  }
+  const city = worldAreas.find(p => p.title === "Antwerp" && p.country === "BE" && p.kind === "city");
+  const key = cityKey(city);
+  const pool = selection(key);
+  assert.equal(pool.length, 5);
+  for (const area of pool) {
+    const point = listPoint(area, () => 0.99);
+    assert.ok(insideArea(area, point) && distance(city, point) <= 3);
+    assert.ok(!insideArea(area, { ...city, lat: city.lat + 0.03 }));
+  }
+  assert.equal(selectAreas(catalogue, new Set([key]), "hard").length, 0);
+  assert.equal(selection("NE:BEL-3480", key).length, selection("NE:BEL-3480").length);
+});
+
+test("The exclusion radius applies to every recent start, including across the date line", () => {
+  const recent = [{ lat: 51, lng: 4 }, { lat: 0, lng: 179.999 }];
+  assert.equal(freshStart({ lat: 51.00009, lng: 4 }, recent), false);
+  assert.equal(freshStart({ lat: 51.00449, lng: 4 }, recent), false);
+  assert.equal(freshStart({ lat: 51.00450, lng: 4 }, recent), true);
+  assert.equal(freshStart({ lat: 0, lng: -179.999 }, recent), false);
+});
+
+test("Walking costs one point per step, including in progress, without negative scores", () => {
+  assert.equal(points(0, 3), 997);
+  assert.equal(points(250, 1), 499);
+  assert.equal(points(750, 251), 0);
+  assert.equal(progress([{ km: 0, hints: 0, steps: 4 }]).recent.score, 996);
+});
+
+test("Regional road draws interpolate within the chosen subdivision and respect difficulty", () => {
+  const keys = new Set(["R:IT:Toscana"]);
+  const mixed = selectAreas(catalogue, keys, "mixed").filter(p => p.road);
+  assert.ok(mixed.length > 500);
+  for (const p of mixed) {
+    for (const n of [0, 0.5, 0.99]) assert.ok(insideArea(p, listPoint(p, () => n)));
+  }
+  assert.notDeepEqual(listPoint(mixed[0], () => 0.3), listPoint(mixed[0], () => 0.7));
+  assert.ok(selectAreas(catalogue, keys, "easy").every(p => !p.road));
+  assert.ok(selectAreas(catalogue, keys, "hard").every(p => !p.road || p.road[4]));
+});
+
+test("Dutch roads stay within their neighbourhood and any selected BAG boundary", () => {
+  const withRoads = national.filter(p => catalogue.roads[p.code]);
+  assert.ok(withRoads.length > 100);
+  for (const p of withRoads) {
+    const localRoads = catalogue.roads[p.code];
+    for (const [x, y] of localRoads) assert.ok(insideArea(p, { lng: x / 1e5, lat: y / 1e5 }));
+    assert.ok(insideArea(p, listPoint({ ...p, localRoads }, () => 0.02)));
+  }
+  const town = catalogue.localities.find(t => withRoads.some(p => t.codes.includes(p.code)));
+  for (const p of selection(town.id)) {
+    assert.ok(insideArea(town, listPoint({ ...p, localRoads: catalogue.roads[p.code] }, () => 0.9)));
+  }
+});

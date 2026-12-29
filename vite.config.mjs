@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { openQuota } from "./quota.mjs";
+import { openQuota } from "./server/quota.mjs";
 
 export default ({ command, mode }) => ({
   // Only the regular dev server should load local keys.

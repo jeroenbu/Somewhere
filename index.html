@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Somewhere</title>
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <header>
@@ -28,6 +28,7 @@
         <h1>Op ontdekking</h1>
         <nav aria-label="Spelkeuze">
           <a href="#waar">Waar ben ik? <small>Verken een plek</small></a>
+          <a href="#gebieden">Mijn gebieden <small>Beheer je lijsten</small></a>
           <a href="#atlas">Mijn atlas <small>Bekijk je reizen</small></a>
           <a href="#groep">Samen spelen <small>Verbind met vrienden</small></a>
         </nav>
@@ -50,7 +51,7 @@
           >
           <label>Rondkijken
             <select id="movement">
-              <option value="walk">Vrij rondlopen</option>
+              <option value="walk">Vrij rondlopen · −1 punt per stap</option>
               <option value="turn">Op de plek</option>
               <option value="still">Eén blik</option>
             </select>
@@ -95,7 +96,7 @@
         </div>
       </section>
     </main>
-    <script type="module" src="/language.ts"></script>
-    <script type="module" src="/main.ts"></script>
+    <script type="module" src="/src/i18n/language.ts"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

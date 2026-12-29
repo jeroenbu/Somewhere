@@ -16,16 +16,16 @@ Create a project in the [Google Cloud Console](https://console.cloud.google.com/
 Use PowerShell 7 and the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install). Sign in yourself with `gcloud auth login`. Run `gcloud auth list` to check which account is active. Replace `somewhere-demo` with the **project ID** of your development project. The first command shows the plan without contacting Google.
 
 ```powershell
-pwsh -NoProfile -File ./setup-google.ps1 -ProjectId somewhere-demo
+pwsh -NoProfile -File ./scripts/setup-google.ps1 -ProjectId somewhere-demo
 ```
 
 Run the next command only if you have permission to enable services and create a key in that project.
 
 ```powershell
-pwsh -NoProfile -File ./setup-google.ps1 -ProjectId somewhere-demo -Apply
+pwsh -NoProfile -File ./scripts/setup-google.ps1 -ProjectId somewhere-demo -Apply
 ```
 
-[The script](../setup-google.ps1) checks the active account and existing billing configuration, enables the Maps JavaScript API and the API Keys API, and requests a [restricted browser key](https://docs.cloud.google.com/sdk/gcloud/reference/services/api-keys/create) with the fixed ID `somewhere-local`. It leaves existing keys intact and never links a billing account or retrieves the key value. The request runs in the background. In **Credentials**, verify that the key was created and both restrictions match the settings above.
+[The script](../scripts/setup-google.ps1) checks the active account and existing billing configuration, enables the Maps JavaScript API and the API Keys API, and requests a [restricted browser key](https://docs.cloud.google.com/sdk/gcloud/reference/services/api-keys/create) with the fixed ID `somewhere-local`. It leaves existing keys intact and never links a billing account or retrieves the key value. The request runs in the background. In **Credentials**, verify that the key was created and both restrictions match the settings above.
 
 ### Save the key locally
 
@@ -45,6 +45,6 @@ The [Street View Service](https://developers.google.com/maps/documentation/javas
 
 ## Daily limit
 
-The local Vite server counts one round per starting panorama before the first Google request of that round. Failed and cancelled starts count too. Missing or unsuitable imagery can trigger up to three location searches in total per host or solo reservation. Guests look up the shared panorama ID once. Looking around and moving down the street do not count as additional rounds. The limit is set by `dailyLimit` in [quota.mjs](../quota.mjs). All browsers using the same server share the counter in `.somewhere/usage.sqlite`. A new day starts at midnight in Los Angeles.
+The local Vite server counts one round per starting panorama before the first Google request of that round. Failed and cancelled starts count too. Missing or unsuitable imagery can trigger up to three location searches in total per host or solo reservation. Guests look up the shared panorama ID once. Looking around and moving down the street do not count as additional rounds. The limit is set by `dailyLimit` in [quota.mjs](../server/quota.mjs). All browsers using the same server share the counter in `.somewhere/usage.sqlite`. A new day starts at midnight in Los Angeles.
 
 If the counter is unavailable or the daily limit has been reached, no new Street View round can start. This can interrupt a game. The counter covers only this installation of Somewhere. Other installations and activity outside the app fall outside its scope. It cannot cap your Google bill. The static build excludes Street View and never uses your local key.
