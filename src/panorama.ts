@@ -84,7 +84,8 @@ export function rememberStart(actual: Point) {
   try { localStorage.setItem(startsKey, JSON.stringify(starts)); } catch { /* Session only. */ }
 }
 
-async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number, avoidRecent: boolean) {
+type CheckCountry = (country: string, actual: Point) => boolean;
+async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number, avoidRecent: boolean, checkCountry?: CheckCountry) {
   let tooClose = false;
   configureMaps();
   await Promise.all([
@@ -99,7 +100,7 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
     const area = typeof source === "function" ? source(tried) : undefined;
     const place = Array.isArray(source) ? source[attempt] : undefined;
     const listed = place && "code" in place ? place as ListArea : undefined;
-    const target = listed ? listPoint(listed, random) : Array.isArray(source) ? source[attempt]
+    const target = listed ? listPoint(listed, random, starts) : Array.isArray(source) ? source[attempt]
       : area?.kind === "road" ? worldRoadPoint(area, await countryRoads(area.country), random)
       : typeof source === "function" ? searchPoint(area!, random) : source;
     signal.throwIfAborted();
@@ -120,6 +121,7 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
         throw new StreetError(t("Het startpanorama is niet beschikbaar."));
       // Only accept connected imagery. Guests must load the exact host panorama.
       if (typeof target !== "string" && !data.links?.some(link => link.pano && link.pano !== pano)) continue;
+      if (area && checkCountry && !checkCountry(area.country, actual)) continue;
       if (listed && !insideArea(listed, actual)) continue;
       if (place && typeof target !== "string" && distance(target, actual) * 1000 > radius) continue;
       if (avoidRecent && !freshStart(actual, starts)) {
@@ -137,7 +139,7 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
 }
 
 // Each player must reserve locally, even when looking up a shared panorama ID.
-export async function prepareStreet(target: Target, withMap = false, random = Math.random, daily = false) {
+export async function prepareStreet(target: Target, withMap = false, random = Math.random, daily = false, checkCountry?: CheckCountry) {
   if (!hasStreet) throw new StreetError(t("Deze speler heeft geen lokale Street View-sleutel."));
   await checkQuota(true);
   const controller = new AbortController();
@@ -152,7 +154,7 @@ export async function prepareStreet(target: Target, withMap = false, random = Ma
     });
     // Daily starts and guests must load the same place regardless of local history.
     const avoidRecent = !daily && (Array.isArray(target) || typeof target === "function");
-    return await Promise.race([lookup(target, withMap, controller.signal, random, avoidRecent), failure]);
+    return await Promise.race([lookup(target, withMap, controller.signal, random, avoidRecent, checkCountry), failure]);
   } catch (error) {
     if (error instanceof StreetError) throw error;
     throw new StreetError(t("Street View kon het startbeeld niet laden. Controleer je verbinding en Maps-sleutel."));

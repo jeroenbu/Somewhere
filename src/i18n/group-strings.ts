@@ -1,4 +1,10 @@
 export const groupStrings: Record<string, [string, string, string]> = {
+  "Bullseye · Samen zoeken": ["Bullseye · Search together","Bullseye · Gemeinsam suchen","Bullseye · Chercher ensemble"],
+  "Iedereen mag één cirkel testen. Kies daarna samen de definitieve plek.": ["Each player can test one circle. Agree on a final pin together.","Jeder darf einen Kreis testen. Einigt euch dann auf einen Ort.","Chacun peut tester un cercle. Choisissez ensuite ensemble le lieu final."],
+  "Zoekstraal": ["Search radius","Suchradius","Rayon de recherche"],
+  "Test mijn cirkel": ["Test my circle","Kreis prüfen","Tester mon cercle"],
+  "Binnen de cirkel": ["Inside the circle","Im Kreis","Dans le cercle"],
+  "Buiten de cirkel": ["Outside the circle","Außerhalb des Kreises","Hors du cercle"],
   "Speler {id}": ["Player {id}", "Spieler {id}", "Joueur {id}"],
   "Groepschat": ["Group chat", "Gruppenchat", "Discussion de groupe"],
   "Groepsberichten": ["Group messages", "Gruppennachrichten", "Messages du groupe"],

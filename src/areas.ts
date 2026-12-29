@@ -1,4 +1,4 @@
-import { cityKey, regionKey, selectedRoads, selectAreas, type Difficulty } from "./game/game.ts";
+import { separationMetres, cityKey, regionKey, selectedRoads, selectAreas, type Difficulty } from "./game/game.ts";
 import { areaName } from "./game/world.ts";
 import { countryRoads, listCatalogue } from "./game/locations.ts";
 import { language, localize, t, translateMarkup } from "./i18n/i18n.ts";
@@ -101,8 +101,10 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
       + selectedRoads(catalogue.regions, chosen, level()).count;
     const label = find(".coverage");
     label.textContent = count === 1 ? t("1 startgebied op dit niveau") : t("{n} startgebieden op dit niveau", { n: count });
-    if (count < Number(rounds.value)) label.textContent += " · " + t("Kies minder rondes, een ander niveau of meer gebieden.");
-    label.classList.toggle("short", count < Number(rounds.value));
+    if (!count) label.textContent += " · " + t("Kies een ander niveau of voeg gebieden toe.");
+    else if (count < Number(rounds.value)) label.textContent += " · " +
+      t("Gebieden kunnen terugkomen. Startplekken liggen minstens {n} m uit elkaar.", { n: separationMetres });
+    label.classList.toggle("short", !count);
   }
   function item(key: string, selected: boolean) {
     const record = options.get(key)!;

@@ -20,8 +20,9 @@ Select **Practice round** to make your first guess. You can practise alone or wi
 ## Ways to play
 
 - **Where am I?** Choose a region or a themed journey in Street View. Play one, three or five rounds without repeating a starting area. Walk around freely, turn and zoom from one spot or study a single fixed view.
+- **Country Streak** asks for the starting country in consecutive World rounds. Choose a difficulty and confirm one country per round. A miss ends the streak. Your best streak stays in this browser. Each start uses one Street View reservation. The game checks the returned panorama against local boundaries before showing it. Walking is free in this mode and there are no hints or distance scores.
 - **Place of the day** uses the same World search coordinates for everyone on the same game version. They change at midnight UTC. The search ignores local history and uses the same fallback sequence if imagery is missing. Google may return different panoramas. Starting consumes one Street View reservation.
-- **Play together** connects local installations via WebRTC. Cooperate or compete, discuss clues in the group chat and explore the same Street View panorama. Learn [how to invite players](./docs/groep.md) and [how short codes work](./docs/koppelen.md).
+- **Play together** connects local installations via WebRTC. Cooperate, test shared search circles in **Bullseye** or compete. Discuss clues in the group chat and explore the same Street View panorama. Learn [how to invite players](./docs/groep.md) and [how short codes work](./docs/koppelen.md).
 - **My atlas** stores your rounds and notes in this browser, separately for each web address and port. Mark favourites and places you want to visit, export your data as JSON or clear your atlas.
 
 ## Guessing a location
@@ -58,7 +59,7 @@ Enter a list name and select **Save**. Choose it later under **My areas** in the
 
 For solo games and group hosts, Somewhere checks the returned panorama against the last 200 Street View starts on this browser and origin. Starts must be at least 500 metres apart. The browser stores start coordinates locally when play begins, including rounds you leave early. If storage is unavailable, the history lasts for the current page. Daily rounds use a shared draw, and group guests follow the host. A small area may have no fresh coverage left.
 
-The count shows eligible starting areas after difficulty filtering. Select at least as many as the number of rounds. Overlapping selections count shared anchors once. The draw favours fresh areas and rotates between selections. Each start is checked against simplified boundaries. The map initially fits the selected areas. The game tries up to three search points per reservation and reports missing coverage if none succeeds. Walking can take you outside the starting area.
+The count shows eligible starting areas after difficulty filtering. Even one starting area can support multiple rounds. The game tries unused areas first and can revisit a neighbourhood if the new starting panorama is at least 500 metres from recent starts. Overlapping selections count shared anchors once. The draw favours fresh areas and rotates between selections. Each start is checked against simplified boundaries. The map initially fits the selected areas. The game tries up to three search points per reservation and reports missing coverage if none succeeds. Walking can take you outside the starting area.
 
 Dutch localities use [Kadaster BAG via PDOK](https://api.pdok.nl/kadaster/bag/ogc/v2/collections/woonplaats?f=html&lang=nl). The snapshot contains 2,503 designated localities. It uses neighbourhood anchors inside each locality and supplies an interior point where none exists. The locality and neighbourhood boundaries can differ.
 

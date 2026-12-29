@@ -177,11 +177,15 @@ export function countryRoads(country: string) {
   return packs.get(country)!;
 }
 
+export function loadRegions() {
+  return readShapes<Region[]>(new URL("../../data/regions.bin", import.meta.url));
+}
+
 export async function listCatalogue() {
   const [neighbourhoods, localities, regions, roads] = await Promise.all([
     loadNetherlands(),
     readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)),
-    readShapes<Region[]>(new URL("../../data/regions.bin", import.meta.url)),
+    loadRegions(),
     countryRoads("NL"),
   ]);
   for (const p of neighbourhoods) p.localRoads = roads[p.code];

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { interiorPoint, outline } from "../../scripts/neighbourhood.mjs";
-import { worldRoadPoint, selectedRoads, freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
+import { Bullseye, countryGuess, worldRoadPoint, selectedRoads, freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
 import { worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
@@ -213,8 +213,10 @@ test("Dutch lists combine overlapping levels once and keep retries within the ch
   const small = selectDutch(national, new Set(["BU03440121", "BU03440123"]), "easy");
   assert.equal(small.length, 2);
   assert.equal(selectDutch(small, new Set(), "hard").length, 0);
-  assert.ok(listCandidates(small, small.map(p => p.code), () => 0, [small[0]]).every(p => p === small[1]));
-  assert.equal(listCandidates(small, [], () => 0, small).length, 0);
+  const attempts = listCandidates(small, small.map(p => p.code), () => 0, [small[0]]);
+  assert.equal(attempts[0], small[1]);
+  assert.equal(attempts[1], small[0]);
+  assert.equal(listCandidates(small, [], () => 0, small).length, 3);
 });
 
 test("Boundary sampling excludes holes and handles separate islands", () => {
@@ -365,4 +367,37 @@ test("World road draws are repeatable for daily play and stay within the hint al
   const day = new Date("2026-03-01");
   assert.deepEqual(worldRoadPoint(area, pack, dailyRandom(day)), worldRoadPoint(area, pack, dailyRandom(day)));
   assert.deepEqual(worldRoadPoint(area, {}, () => 0.2), searchPoint(area, () => 0.2));
+});
+
+test("A miss ends a country streak without adding a point or losing the record", () => {
+  assert.deepEqual(countryGuess(3, 3, "NL", "NL"), { correct: true, length: 4, best: 4 });
+  assert.deepEqual(countryGuess(3, 6, "BE", "NL"), { correct: false, length: 3, best: 6 });
+  assert.equal(countryGuess(0, 6, "JP", "JP").best, 6);
+});
+
+test("Bullseye allows one valid probe per player, handles the date line and resets each round", () => {
+  const game = new Bullseye();
+  const center = { lat: 0, lng: -179 }, start = { lat: 0, lng: 179 };
+  assert.equal(game.probe(1, center, -1, start), undefined);
+  assert.equal(game.probe(1, { lat: NaN, lng: 0 }, 250, start), undefined);
+  assert.equal(game.probe(1, center, 250, start).hit, true);
+  assert.equal(game.probe(1, center, 750, start), undefined);
+  assert.equal(game.probe(2, { lat: 0, lng: 0 }, 3000, start).hit, false);
+  assert.equal(game.circles.size, 2);
+  assert.equal(new Bullseye().circles.size, 0);
+});
+
+test("Five starts in three Loenen neighbourhoods respect both boundaries and separation", () => {
+  const pool = selection("BAG:2251");
+  const random = dailyRandom(new Date("2026-03-01"));
+  assert.equal(pool.length, 3);
+  const played = [], starts = [];
+  for (let i = 0; i < 5; i++) {
+    const area = listCandidates(pool, played.map(p => p.code), random, played)[0];
+    const point = listPoint(area, random, starts);
+    assert.ok(insideArea(area, point) && freshStart(point, starts));
+    starts.push(point);
+    played.unshift(area);
+  }
+  assert.equal(new Set(played).size, 3);
 });

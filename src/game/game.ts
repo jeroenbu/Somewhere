@@ -41,6 +41,28 @@ export function dailyIndex(count: number, now = new Date()) {
 export function withinRadius(guess: Point, actual: Point, radius: number) {
   return distance(guess, actual) <= radius;
 }
+export function countryGuess(run: number, best: number, guess: string, country: string) {
+  const correct = guess === country;
+  const length = run + Number(correct);
+  return { correct, length, best: Math.max(best, length) };
+}
+
+export const circleRadii = [250, 750, 1500, 3000];
+export type SearchCircle = { center: Point; radius: number; hit: boolean };
+export function validCircle(center: Point, radius: number) {
+  return validAnswer({ pin: center }) && circleRadii.includes(radius);
+}
+
+export class Bullseye {
+  readonly circles = new Map<number, SearchCircle>();
+  probe(player: number, center: Point, radius: number, start: Point) {
+    if (this.circles.has(player) || !validCircle(center, radius)) return;
+    const circle = { center: { lat: center.lat, lng: center.lng }, radius, hit: withinRadius(center, start, radius) };
+    this.circles.set(player, circle);
+    return circle;
+  }
+}
+
 export type Answer = { pin?: Point };
 export type Score = { km: number };
 
@@ -256,7 +278,23 @@ export function worldRoadPoint(area: WorldArea, pack: Record<string, Road[]>, ra
   return distance(area, point) <= 2.5 ? point : { lng: road[0] / 1e5, lat: road[1] / 1e5 };
 }
 
-export function listPoint(area: ListArea, random = Math.random): Point {
+export function listPoint(area: ListArea, random = Math.random, recent: Point[] = []): Point {
+  const first = samplePoint(area, random);
+  if (freshStart(first, recent)) return first;
+  // Try the full neighbourhood when its usual centre or road has already been used.
+  const box = area.foreign ? undefined : listBounds([{ ...area, constraint: undefined }]);
+  for (let i = 0; i < 32; i++) {
+    const point = box ? {
+      lat: box.south + random() * (box.north - box.south),
+      lng: box.west + random() * (box.east - box.west),
+    } : samplePoint(area, random);
+    if (insideArea(area, point) && freshStart(point, recent)) return point;
+  }
+  // An offset panorama may still qualify. Always check its actual position.
+  return first;
+}
+
+function samplePoint(area: ListArea, random: () => number): Point {
   const local = area.localRoads;
   const road = area.road ?? (local && local[Math.floor(random() * local.length)]);
   if (road) {
@@ -273,8 +311,7 @@ export function listPoint(area: ListArea, random = Math.random): Point {
   return { lat: area.lat, lng: area.lng };
 }
 
-// Exclude areas already played in this game. Relax history only
-// when a narrow selection runs out of fresh or sufficiently distant options.
+// Prefer unused areas before revisiting an area at a different location.
 export function listCandidates(pool: ListArea[], recent: string[], random = Math.random, played: Place[] = []) {
   const byCode = new Map(pool.map(area => [area.code, area]));
   const past = recent.map(id => byCode.get(id)).filter((area): area is ListArea => !!area);
@@ -288,14 +325,14 @@ export function listCandidates(pool: ListArea[], recent: string[], random = Math
     return matches.length ? matches : items;
   };
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
-  const unplayed = pool.filter(p => !played.includes(p));
-  const available = prefer(unplayed, p => p !== past[0]);
-  let remaining = available;
-  for (let attempt = 0; attempt < 3 && available.length; attempt++) {
-    if (!remaining.length) remaining = available;
-    let choices = prefer(remaining, p => !used.has(p.code));
+  let remaining = pool;
+  for (let attempt = 0; attempt < 3 && pool.length; attempt++) {
+    if (!remaining.length) remaining = pool;
+    const unplayed = prefer(remaining, p => !played.includes(p));
+    const available = prefer(unplayed, p => p !== past[0]);
+    let choices = prefer(available, p => !used.has(p.code));
     if (choices.every(p => used.has(p.code))) {
-      const oldest = past.findLast(p => remaining.includes(p));
+      const oldest = past.findLast(p => choices.includes(p));
       if (oldest) choices = [oldest];
     }
     choices = prefer(choices, p => past.slice(0, 10).every(q => distance(p, q) >= 3));

@@ -141,10 +141,30 @@ try {
     assert.match(await page.innerText("#g-result"), /Samen.*km/);
   }
   await host.click("#g-again");
+  await host.selectOption("#g-style", "bullseye");
+  await host.click("#g-practice");
+  await guest.click("#g-map svg");
+  await guest.click("#g-probe");
+  await host.waitForSelector("#g-circles div");
+  assert.match(await host.innerText("#g-circles"), /Buiten de cirkel/);
+  await guest.waitForSelector("#g-circles div");
+  assert.ok(await guest.isHidden("#g-probe"));
+  const box = await host.locator("#g-map svg").boundingBox();
+  await host.click("#g-map svg", { position: { x: box.width * 0.514, y: box.height * 0.205 } });
+  await host.click("#g-probe");
+  await guest.waitForSelector("#g-circles div:nth-child(2)");
+  assert.match(await guest.innerText("#g-circles"), /Binnen de cirkel/);
+  assert.equal(await guest.locator("#g-map path").count(), 3);
+  await host.click("#g-guess");
+  await host.click("#g-confirm");
+  await guest.click("#g-confirm");
+  await guest.waitForSelector("#g-result li");
+  await host.click("#g-again");
   await host.selectOption("#g-style", "versus");
   await host.click("#g-practice");
   for (const page of [host, guest]) {
     await page.click("#g-map svg");
+    assert.ok(await page.isHidden("#g-bullseye"));
     await page.click("#g-guess");
   }
   await guest.waitForSelector("#g-result li");
@@ -158,7 +178,7 @@ try {
   await first.waitForSelector("#g-difficulty");
   await first.selectOption("#g-difficulty select", "hard");
   const history = page => page.evaluate(() => JSON.parse(localStorage.getItem("somewhere.world.recent.v1") ?? "[]"));
-  await first.selectOption("#g-style", "coop");
+  await first.selectOption("#g-style", "bullseye");
   second.full = true;
   await first.click("#g-play");
   await second.click("#g-accept");
@@ -186,6 +206,9 @@ try {
   assert.match(await second.innerText("#g-hints span"), /wegmarkeringen/);
   assert.equal(await first.innerText("#g-hints span"), "");
   await second.click("#g-google");
+  await second.click("#g-probe");
+  await first.waitForSelector("#g-circles div");
+  assert.equal(await first.evaluate(() => window.calls.radius), 1500000);
   await second.selectOption("#language", "en");
   assert.match(await second.innerText("#g-hints span"), /road markings/);
   assert.match(await second.innerText("#g-status"), /Round/);
@@ -206,6 +229,8 @@ try {
   await second.click("#g-accept");
   await second.waitForSelector("#g-google");
   assert.equal(await second.innerText("#g-hints span"), "");
+  assert.equal(await second.innerText("#g-circles"), "");
+  assert.ok(await second.isDisabled("#g-probe"));
   assert.ok(await second.isDisabled("#g-guess"));
   assert.equal(await second.evaluate(() => window.calls.maps), 1);
   assert.deepEqual(errors, []);

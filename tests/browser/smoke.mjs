@@ -66,6 +66,68 @@ async function manageLists(server) {
   console.log("Standalone area management without a Google key OK");
 }
 
+async function streak(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 390, height: 844 }, route => {
+    reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
+  });
+  await page.click('a[href="#reeks"]');
+  await page.waitForSelector(".streak .action");
+  await page.evaluate(() => { window.useSearch = true; Math.random = () => 0; });
+  const country = () => page.evaluate(async () => {
+    const { worldAreas } = await import("/src/game/locations.ts");
+    return worldAreas[JSON.parse(localStorage.getItem("somewhere.world.recent.v1")).at(-1)].country;
+  });
+  await page.selectOption(".level select", "easy");
+  await page.click(".streak .action");
+  await page.waitForSelector("#country");
+  assert.ok(await page.isDisabled(".streak .action"));
+  const correct = await country();
+  await page.selectOption("#country", correct);
+  await page.selectOption("#language", "en");
+  assert.equal(await page.inputValue("#country"), correct);
+  await page.click(".streak .action");
+  assert.match(await page.innerText(".streak strong"), /Streak 1 · Best 1/);
+  await page.click(".streak .action");
+  await page.waitForSelector("#country");
+  await page.selectOption("#country", await country() === "NL" ? "FR" : "NL");
+  await page.click(".streak .action");
+  assert.match(await page.innerText(".feedback"), /Streak over/);
+  assert.equal(reservations, 2);
+  await page.reload();
+  await page.waitForSelector(".streak strong");
+  assert.match(await page.innerText(".streak strong"), /Streak 0 · Best 1/);
+  await page.close();
+  console.log("Country streak, language changes and local best OK");
+}
+
+async function loenen(server) {
+  const page = await newPage(server, { width: 1366, height: 768 }, route =>
+    route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } }));
+  await page.click('a[href="#waar"]');
+  await page.click(".start-actions a");
+  await page.click('a[href="#waar"]');
+  await page.selectOption("#region", "Mijn gebieden");
+  await page.fill(".search", "Loenen");
+  await page.click('.matches [data-key="BAG:2251"]');
+  assert.match(await page.innerText(".coverage"), /3 startgebieden.*500 m/);
+  await page.evaluate(async () => {
+    Math.random = (await import("/src/game/game.ts")).dailyRandom(new Date("2026-03-01"));
+  });
+  await page.click("#play");
+  for (let i = 1; i <= 5; i++) {
+    await page.waitForFunction(n => window.calls.fits === 2 * n - 1, i);
+    await page.click("#map");
+    await page.click("#guess");
+    await page.click("#guess");
+  }
+  await page.waitForSelector("#menu");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("somewhere.starts.v1")).length), 5);
+  await page.close();
+  console.log("Menu shortcut and five rounds in Loenen OK");
+}
+
 async function walking(server) {
   const page = await newPage(server, { width: 390, height: 844 }, route =>
     route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } }));
@@ -111,6 +173,11 @@ async function practice(server, width, height) {
     }
   });
   assert.match(missing, /geen lokale Street View-sleutel/);
+  await page.click('a[href="#reeks"]');
+  await page.waitForSelector(".streak .feedback");
+  assert.match(await page.innerText(".streak .feedback"), /Street View-sleutel/);
+  assert.ok(await page.isHidden(".streak .action"));
+  await page.click("#back");
   await page.click('a[href="#oefenen"]');
   await page.waitForSelector("#game:not([hidden])");
   // Simulate a foreground Street View layer over the practice scene.
@@ -492,6 +559,8 @@ try {
   try {
     assert.deepEqual(await dailyRound(newPage, mock, 390), await dailyRound(newPage, mock, 1366));
     await dailyRound(newPage, mock, 390, true);
+    await streak(mock);
+    await loenen(mock);
     await walking(mock);
     await worldGame(mock);
     await sharedStreet(mock);

@@ -1,5 +1,5 @@
 import { scoreLabel } from "../score.ts";
-import { Ballot, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "../game/game.ts";
+import { Bullseye, circleRadii, validCircle, type SearchCircle, Ballot, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "../game/game.ts";
 import { saveVisit } from "../atlas.ts";
 import { groupMap } from "./group-map.ts";
 import { remember, worldPicker, worldTitle } from "../game/world.ts";
@@ -13,7 +13,7 @@ import { locale, t, translatedText, translateMarkup } from "../i18n/i18n.ts";
 import "./group.css";
 
 type Mode = "practice" | "street";
-type Round = { mode: Mode; coop: boolean; index: number; count: number; scene: number; serial: number };
+type Round = { mode: Mode; coop: boolean; bullseye: boolean; index: number; count: number; scene: number; serial: number };
 type Entry = [number, Answer];
 type Packet =
   | { kind: "hello"; name: string; street: boolean }
@@ -26,6 +26,8 @@ type Packet =
   | { kind: "ready" | "decline" | "show" }
   | { kind: "watch"; target: number }
   | { kind: "view"; view: StreetView; author?: number }
+  | { kind: "probe"; center: Point; radius: number }
+  | { kind: "circle"; player: number; circle: SearchCircle }
   | { kind: "answer"; answer: Answer }
   | { kind: "select"; id: number }
   | { kind: "confirm"; revision: number }
@@ -51,6 +53,7 @@ export function openGroup(root: HTMLElement) {
       <div class="g-row">
         <label>Spelvorm<select id="g-style">
           <option value="versus">Tegen elkaar</option><option value="coop">Samen ontdekken</option>
+          <option value="bullseye">Bullseye · Samen zoeken</option>
         </select></label>
         <label id="g-difficulty" hidden></label>
         <label id="g-round-count">Rondes<select id="g-count"><option>1</option><option selected>3</option><option>5</option></select></label>
@@ -73,6 +76,14 @@ export function openGroup(root: HTMLElement) {
       <div id="g-street"></div>
       <div id="g-map"></div>
       <div id="g-google" hidden></div>
+      <div id="g-bullseye" hidden>
+        <p>Iedereen mag één cirkel testen. Kies daarna samen de definitieve plek.</p>
+        <div class="g-row" id="g-probe-controls">
+          <label>Zoekstraal<select id="g-radius"></select></label>
+          <button id="g-probe" disabled>Test mijn cirkel</button>
+        </div>
+        <div id="g-circles" aria-live="polite"></div>
+      </div>
       <div class="hints" id="g-hints"></div>
       <button id="g-guess" class="action" disabled>Bevestig mijn gok</button>
       <div id="g-proposals"></div>
@@ -101,6 +112,16 @@ export function openGroup(root: HTMLElement) {
   let round: Round;
   let serial = 0;
   let ballot = new Ballot();
+  let bullseye = new Bullseye();
+  const probe = el("probe") as HTMLButtonElement;
+  const radius = el("radius") as HTMLSelectElement;
+  for (const km of circleRadii) radius.add(new Option(km + " km", String(km)));
+  probe.onclick = () => {
+    if (!pin || phase !== "play" || !round.bullseye || bullseye.circles.has(me)) return;
+    probe.disabled = true;
+    request({ kind: "probe", center: pin, radius: Number(radius.value) });
+  };
+  radius.onchange = () => redraw();
   let proposals = new Map<number, Answer>();
   let revision = 0;
   let voted = new Set<number>();
@@ -211,8 +232,9 @@ export function openGroup(root: HTMLElement) {
   function launch(type: Mode) {
     link.cancel();
     const count = type === "practice" ? 1 : Number((el("count") as HTMLSelectElement).value);
+    const style = (el("style") as HTMLSelectElement).value;
     begin({ mode: type, count, index: 1, scene: 0, serial: ++serial,
-      coop: (el("style") as HTMLSelectElement).value === "coop" });
+      coop: style !== "versus", bullseye: style === "bullseye" });
   }
   function begin(next: Round) {
     broadcast({ kind: "start", round: next });
@@ -258,6 +280,11 @@ export function openGroup(root: HTMLElement) {
         broadcast({ kind: "view", view: p.view, author: id });
         return;
       }
+    }
+    if (p.kind === "probe" && round.bullseye) {
+      const circle = bullseye.probe(id, p.center, p.radius, prepared?.actual ?? texel);
+      if (circle) broadcast({ kind: "circle", player: id, circle });
+      return;
     }
     if (p.kind === "answer" && valid(p.answer)) {
       const { pin } = p.answer;
@@ -328,6 +355,21 @@ export function openGroup(root: HTMLElement) {
       case "view":
         if (street && round.coop && watching && watching === p.author && p.view) street.follow(p.view);
         break;
+      case "circle": {
+        const c = p.circle;
+        if (phase !== "play" || !round.bullseye || !players.has(p.player) || !c ||
+          !validCircle(c.center, c.radius) || typeof c.hit !== "boolean" ||
+          (!host() && bullseye.circles.has(p.player))) return;
+        bullseye.circles.set(p.player, c);
+        const row = document.createElement("div");
+        row.style.color = playerColor(p.player);
+        translatedText(row, () => label(p.player) + " · " + c.radius + " km · " +
+          t(c.hit ? "Binnen de cirkel" : "Buiten de cirkel"));
+        el("circles").append(row);
+        el("probe-controls").hidden = bullseye.circles.has(me);
+        redraw();
+        break;
+      }
       case "progress":
         if (phase !== "play" || !Array.isArray(p.done) || !Array.isArray(p.proposals)
           || !p.proposals.every(row => Array.isArray(row) && players.has(row[0]) && valid(row[1]))) return;
@@ -351,6 +393,12 @@ export function openGroup(root: HTMLElement) {
     round = next;
     if (round.index === 1) totals.clear();
     ballot = new Ballot();
+    bullseye = new Bullseye();
+    el("bullseye").hidden = !round.bullseye;
+    el("circles").replaceChildren();
+    el("probe-controls").hidden = false;
+    probe.disabled = true;
+    radius.selectedIndex = 2;
     voted.clear();
     proposals.clear();
     ready.clear();
@@ -422,9 +470,17 @@ export function openGroup(root: HTMLElement) {
   function marks(entries: Entry[]) {
     return entries.flatMap(([id, a]) => a.pin ? [{ ...a.pin, color: playerColor(id), number: id }] : []);
   }
+  function circles() {
+    return [...bullseye.circles].map(([id, c]) => ({ ...c, color: playerColor(id) }));
+  }
   function redraw() {
-    if (prepared) map!.draw(pin, marks([...proposals]));
-    else renderMap(el("map"), place, pin, undefined, 0, marks([...proposals]));
+    const rings = circles();
+    if (round.bullseye && pin && !bullseye.circles.has(me)) {
+      probe.disabled = false;
+      rings.push({ center: pin, radius: Number(radius.value), hit: false, color: playerColor(me) });
+    }
+    if (prepared) map!.draw(pin, marks([...proposals]), undefined, rings);
+    else renderMap(el("map"), place, pin, undefined, 0, marks([...proposals]), rings);
   }
   guess.onclick = () => {
     if (valid(draft())) {
@@ -487,8 +543,9 @@ export function openGroup(root: HTMLElement) {
     results.sort(([a], [b]) => a - b);
     const shared = round.coop ? mine.pin : undefined;
     const pins = round.coop ? [] : marks(results);
-    if (prepared) map!.draw(shared, pins, actual);
-    else renderMap(el("map"), () => {}, shared, actual, 0, pins);
+    el("probe-controls").hidden = true;
+    if (prepared) map!.draw(shared, pins, actual, circles());
+    else renderMap(el("map"), () => {}, shared, actual, 0, pins, circles());
     const list = document.createElement("ul");
     for (const [id, answer] of round.coop ? results.slice(0, 1) : results) {
       const row = document.createElement("li");

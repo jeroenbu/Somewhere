@@ -110,6 +110,7 @@ async function openPage() {
   }
   root.hidden = false;
   switch (route) {
+    case "reeks": return (await import("./streak.ts")).openStreak(root);
     case "atlas": return openAtlas(root);
     case "groep": return (await import("./group/group.ts")).openGroup(root);
     default:
@@ -250,8 +251,8 @@ play.onclick = async () => {
       askProvince = province;
       const pool = custom ? listPool : pools[region];
       const count = daily ? 1 : Number(select("rounds"));
-      if (custom && pool.length < count)
-        throw new StreetError(t("Kies minder rondes, een ander niveau of meer gebieden."));
+      if (custom && !pool.length)
+        throw new StreetError(t("Kies een ander niveau of voeg gebieden toe."));
       bounds = selection?.restricted() ? listBounds(listPool) : undefined;
       targets = new Array(count);
       if (region !== "Wereld") {

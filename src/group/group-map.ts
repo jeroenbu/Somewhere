@@ -1,12 +1,18 @@
 import { centreGuessMap, createGuessMap } from "../panorama.ts";
-import type { Point } from "../game/game.ts";
+import type { Point, SearchCircle } from "../game/game.ts";
 
 export function groupMap(root: HTMLElement, place: (point: Point) => void) {
   const map = createGuessMap(root, place);
+  let circles: google.maps.Circle[] = [];
   let markers: google.maps.Marker[] = [];
   return {
     reset() { centreGuessMap(map); },
-    draw(pin: Point | undefined, players: (Point & { color: string; number: number })[], actual?: Point) {
+    draw(pin: Point | undefined, players: (Point & { color: string; number: number })[], actual?: Point, probes: (SearchCircle & { color: string })[] = []) {
+      circles.forEach(circle => circle.setMap(null));
+      circles = probes.map(({ center, radius, color }) => new google.maps.Circle({
+        map, center, radius: radius * 1000, clickable: false, strokeColor: color,
+        fillColor: color, fillOpacity: 0.12, strokeWeight: 2,
+      }));
       markers.forEach(marker => marker.setMap(null));
       markers = [];
       const bounds = new google.maps.LatLngBounds();

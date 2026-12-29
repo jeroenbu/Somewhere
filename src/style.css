@@ -354,3 +354,6 @@ input {
   }
   header:has(#back:not([hidden])) #home { font-size: 18px; }
 }
+
+.start-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+.start-actions a { color: inherit; padding: 10px 6px; text-underline-offset: .25em; }
