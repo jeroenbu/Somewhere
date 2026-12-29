@@ -166,10 +166,11 @@ export const learningStrings: Record<string, [string, string, string]> = {
   "Niet gewist. Controleer je browseropslag.": ["Not deleted. Check your browser storage.", "Nicht gelöscht. Prüfe den Browserspeicher.", "Non supprimé. Vérifie le stockage de ton navigateur."],
 
   // Quiz
-  "Herken landen aan hun vorm en ligging. Landen die je vaker mist, komen vaker terug. Je resultaten blijven op dit apparaat.": [
-    "Recognise countries by their shape and location. Countries you miss more often come back more often. Your results stay on this device.",
-    "Erkenne Länder an Form und Lage. Länder, die du öfter verfehlst, kommen öfter wieder. Deine Ergebnisse bleiben auf diesem Gerät.",
-    "Reconnais les pays à leur forme et à leur position. Les pays que tu rates le plus souvent reviennent plus souvent. Tes résultats restent sur cet appareil."],
+  "Herken landen aan hun vorm, ligging of aanwijzingen op straat. Landen die je vaker mist, komen vaker terug. Je resultaten blijven op dit apparaat.": [
+    "Recognise countries by shape, location or clues on the street. Countries you miss more often come back more often. Your results stay on this device.",
+    "Erkenne Länder an Form, Lage oder Hinweisen auf der Straße. Länder, die du öfter verfehlst, kommen öfter wieder. Deine Ergebnisse bleiben auf diesem Gerät.",
+    "Reconnais les pays à leur forme, à leur position ou aux indices dans la rue. Les pays que tu rates le plus souvent reviennent plus souvent. Tes résultats restent sur cet appareil."],
+  "Bij welk land passen deze aanwijzingen?": ["Which country matches these clues?", "Zu welchem Land passen diese Hinweise?", "À quel pays correspondent ces indices ?"],
   "De quiz kan niet starten zonder landenkaart.": ["The quiz cannot start without the country map.", "Das Quiz kann ohne Länderkarte nicht starten.", "Le quiz ne peut pas démarrer sans la carte des pays."],
   "Welk land is dit?": ["Which country is this?", "Welches Land ist das?", "De quel pays s’agit-il ?"],
   "Welk land heeft deze omtrek?": ["Which country has this outline?", "Welches Land hat diesen Umriss?", "Quel pays a ce contour ?"],

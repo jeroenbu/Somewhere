@@ -44,9 +44,16 @@ recovery to refresh language and in-memory history. If recovery is blocked,
 the journal remains for another attempt and further transfers are blocked.
 Restore browser storage access and reopen the game to retry. Older versioned history keys are recognised during recovery. If a broken recovery record cannot be restored, Settings offers a last-resort option to discard it after confirmation. This leaves the current, potentially incomplete data in place.
 
-Import files are limited to 16 MiB before parsing. Local storage has no cross-tab transaction. Close other game tabs for a transfer.
-The snapshot check detects changes up to confirmation; concurrent writes during
-replacement and clearing browser storage are outside the recovery guarantee.
+Import files are limited to 16 MiB before parsing. Browsers with Web Locks
+serialise exports, previews, confirmed replacements, recovery and journal discard across
+tabs on the same origin. The lock is released while you review a preview.
+Confirmation checks the snapshot again under the lock, so a second tab must
+preview again if the first import changed its data. A tab opened mid-import
+waits for the writer before deciding whether recovery is necessary.
+
+Close other game tabs for a transfer. Ordinary gameplay writes and clearing
+browser storage do not use the backup lock. Browsers without Web Locks retain
+the snapshot and recovery checks but cannot serialise competing imports.
 
 Run `node --test tests/unit/settings.test.mjs` and
 `node tests/browser/settings.smoke.mjs` for focused checks.

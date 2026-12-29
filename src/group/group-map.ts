@@ -1,3 +1,4 @@
+import { markerLabel, type MapMarker } from "../practice.ts";
 import { centreGuessMap, createGuessMap } from "../panorama.ts";
 import type { Point, SearchCircle } from "../game/game.ts";
 
@@ -12,7 +13,7 @@ export function groupMap(root: HTMLElement, place: (point: Point) => void) {
       map.setZoom(5);
     },
     // The guide sees the answer during the round without the map refitting on every update.
-    draw(pin: Point | undefined, players: (Point & { color: string; number: number })[], actual?: Point,
+    draw(pin: Point | undefined, players: MapMarker[], actual?: Point,
       probes: (SearchCircle & { color: string })[] = [], fit = true) {
       circles.forEach(circle => circle.setMap(null));
       circles = probes.map(({ center, radius, color }) => new google.maps.Circle({
@@ -32,7 +33,7 @@ export function groupMap(root: HTMLElement, place: (point: Point) => void) {
         }));
       }
       if (pin) mark(pin, "?");
-      for (const player of players) mark(player, String(player.number), player.color);
+      players.forEach((player, index) => mark(player, markerLabel(player, index + 1), player.color));
       if (actual) {
         mark(actual, "!");
         if (fit) map.fitBounds(bounds, 40);

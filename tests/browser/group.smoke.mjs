@@ -295,6 +295,7 @@ try {
   await guest.click("#g-confirm");
   for (const page of [host, guest]) {
     await page.waitForSelector("#g-result li");
+    assert.deepEqual(await page.locator("#g-map svg text").allTextContents().then(labels => labels.filter(Boolean)), ["T1", "T2", "!"]);
     assert.match(await page.innerText("#g-result"), /Team 1.*km[\s\S]*Team 2.*km/);
   }
   assert.doesNotMatch(await host.innerText("#g-chat [role=log]"), /Alleen voor B/);

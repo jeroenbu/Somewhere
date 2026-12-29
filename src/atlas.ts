@@ -183,7 +183,8 @@ export function openAtlas(root: HTMLElement): void {
     if (view === "rounds") return;
     host.replaceChildren();
     try {
-      const { openLearning } = await import("./learning/panel.ts");
+      const { openLearning, prepareAtlas } = await import("./learning/panel.ts");
+      await prepareAtlas();
       if (current === view) openLearning(host, view as "map" | "journal" | "quiz", focus);
     } catch {
       if (current === view) status.textContent = lt("Dit onderdeel kon niet laden. Probeer het opnieuw.");

@@ -895,7 +895,7 @@ export function openGroup(root: HTMLElement) {
     // One row per team or for the whole group in cooperative styles.
     const sides = round.teams ? [...new Map(results.map(([id, answer]) => [lineup.get(id)!, answer]))].sort(([a], [b]) => a - b) : [];
     const shared = round.coop && !round.teams ? (mine ?? results[0][1]).pin : undefined;
-    const pins = round.teams ? sides.map(([team, answer]) => ({ ...answer.pin!, color: teamColor(team), number: team }))
+    const pins = round.teams ? sides.map(([team, answer]) => ({ ...answer.pin!, color: teamColor(team), number: team, team: true }))
       : round.coop ? [] : marks(results);
     el("probe-controls").hidden = true;
     if (prepared) map!.draw(shared, pins, actual, circles());

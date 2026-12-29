@@ -6,9 +6,16 @@ import atlas from "world-atlas/countries-110m.json" with { type: "json" };
 import { distance, type Point } from "../game/game.ts";
 import { worldAreas } from "../game/locations.ts";
 
-// The 110m world atlas identifies countries by ISO 3166-1 numeric code.
-// Three polygons without a code (Northern Cyprus, Somaliland, Kosovo) stay unresolved.
+// Both world-atlas scales use numeric ISO 3166-1 codes. Skip unnumbered features.
 export const isoByNumeric: Record<string, string> = {
+  "016": "AS", "020": "AD", "028": "AG", "048": "BH", "052": "BB", "060": "BM", "086": "IO", "092": "VG",
+  "132": "CV", "136": "KY", "174": "KM", "184": "CK", "212": "DM", "234": "FO", "239": "GS", "248": "AX",
+  "258": "PF", "296": "KI", "308": "GD", "316": "GU", "334": "HM", "336": "VA", "344": "HK", "438": "LI",
+  "446": "MO", "462": "MV", "470": "MT", "480": "MU", "492": "MC", "500": "MS", "520": "NR", "531": "CW",
+  "533": "AW", "534": "SX", "570": "NU", "574": "NF", "580": "MP", "583": "FM", "584": "MH", "585": "PW",
+  "612": "PN", "652": "BL", "654": "SH", "659": "KN", "660": "AI", "662": "LC", "663": "MF", "666": "PM",
+  "670": "VC", "674": "SM", "678": "ST", "690": "SC", "702": "SG", "776": "TO", "796": "TC", "831": "GG",
+  "832": "JE", "833": "IM", "850": "VI", "876": "WF", "882": "WS",
   "004": "AF", "008": "AL", "010": "AQ", "012": "DZ", "024": "AO", "031": "AZ", "032": "AR", "036": "AU",
   "040": "AT", "044": "BS", "050": "BD", "051": "AM", "056": "BE", "064": "BT", "068": "BO", "070": "BA",
   "072": "BW", "076": "BR", "084": "BZ", "090": "SB", "096": "BN", "100": "BG", "104": "MM", "108": "BI",
@@ -35,16 +42,37 @@ export const isoByNumeric: Record<string, string> = {
 
 export type Shape = { code: string; feature: Feature<Geometry>; bounds: [[number, number], [number, number]] };
 
-const topology = atlas as unknown as Topology<{ countries: GeometryCollection }>;
+type CountryData = Topology<{ countries: GeometryCollection }>;
+const topology = atlas as unknown as CountryData;
 let shapes: Shape[] | undefined;
 
-// Resolved on first use: the polygons are only needed once somebody asks where a point lies.
-export function countryShapes(): Shape[] {
-  shapes ??= feature(topology, topology.objects.countries).features.flatMap(item => {
+function readShapes(data: CountryData): Shape[] {
+  const countries = new Map<string, Feature<Geometry>>();
+  for (const item of feature(data, data.objects.countries).features) {
     const code = isoByNumeric[String(item.id).padStart(3, "0")];
-    return code ? [{ code, feature: item as Feature<Geometry>, bounds: geoBounds(item) as Shape["bounds"] }] : [];
-  });
-  return shapes;
+    if (!code) continue;
+    // Australia and its outlying islands have separate features with the same code.
+    const existing = countries.get(code);
+    if (existing) {
+      existing.geometry = { type: "GeometryCollection", geometries: [existing.geometry, item.geometry] };
+    } else countries.set(code, item);
+  }
+  return Array.from(countries, ([code, feature]) => ({ code, feature, bounds: geoBounds(feature) as Shape["bounds"] }));
+}
+
+export function countryShapes(): Shape[] {
+  return shapes ??= readShapes(topology);
+}
+
+let detailed = false;
+export function useDetailedAtlas(data: CountryData) {
+  const next = readShapes(data);
+  if (!next.some(shape => shape.code === "SG") || next.length <= topology.objects.countries.geometries.length)
+    throw new Error("Incomplete country atlas");
+  shapes = next;
+  detailed = true;
+  outlines.clear();
+  cache.clear();
 }
 
 // The coarse map folds the smallest states in the catalogue into a neighbour, so a box takes precedence.
@@ -66,9 +94,9 @@ export function validPoint(point: unknown): point is Point {
 // ISO 3166-1 alpha-2 code of the country containing the point, or undefined at sea.
 export function countryAt(point: Point): string | undefined {
   if (!validPoint(point)) return undefined;
-  const key = point.lat.toFixed(3) + "," + point.lng.toFixed(3);
+  const key = point.lat + "," + point.lng;
   if (cache.has(key)) return cache.get(key);
-  let found = microStates.find(box =>
+  let found = detailed ? undefined : microStates.find(box =>
     point.lat >= box.south && point.lat <= box.north && point.lng >= box.west && point.lng <= box.east)?.code;
   found ??= countryShapes().find(shape =>
     inside(shape.bounds, point.lng, point.lat) && geoContains(shape.feature, [point.lng, point.lat]))?.code;
@@ -79,6 +107,7 @@ export function countryAt(point: Point): string | undefined {
       if (km < nearest) { nearest = km; found = area.country; }
     }
   }
+  if (cache.size >= 10000) cache.clear();
   cache.set(key, found);
   return found;
 }

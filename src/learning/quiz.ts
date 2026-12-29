@@ -1,16 +1,21 @@
 import { geoCentroid } from "d3-geo";
 import { distance, draw } from "../game/game.ts";
 import { countryShapes } from "./countries.ts";
+import { facts } from "./clues.ts";
 import type { CountryStats } from "./analysis.ts";
 import type { QuizStats } from "./history.ts";
 
-export type Kind = "shape" | "place";
+export type Kind = "shape" | "place" | "clues";
 export type Question = { kind: Kind; country: string; options: string[] };
 
 const centroids = new Map<string, { lat: number; lng: number }>();
+let source: ReturnType<typeof countryShapes> | undefined;
 function centre(code: string) {
-  if (!centroids.size) {
-    for (const shape of countryShapes()) {
+  const shapes = countryShapes();
+  if (source !== shapes) {
+    source = shapes;
+    centroids.clear();
+    for (const shape of shapes) {
       const [lng, lat] = geoCentroid(shape.feature);
       centroids.set(shape.code, { lat, lng });
     }
@@ -49,20 +54,33 @@ function pickWeighted(pool: string[], weights: Map<string, number>, random: () =
   return pool.at(-1)!;
 }
 
+// Keep countries with the same language or a matching set of letters out of the alternatives.
+function distinctClues(answer: string, other: string) {
+  const a = facts[answer], b = facts[other];
+  if (!a?.letters || !b) return false;
+  if (a.side !== b.side || (a.sun && b.sun && a.sun !== b.sun)) return true;
+  const letters = b.letters;
+  return !!letters && !a.languages.some(language => b.languages.includes(language))
+    && a.letters.split(" ").some(letter => !letters.includes(letter));
+}
+
 // Wrong answers are neighbours on the map, since those are the ones worth telling apart.
 export function makeQuestion(pool: string[], options: {
   weights?: Map<string, number>; random?: () => number; previous?: string; kind?: Kind; choices?: number;
 } = {}): Question | undefined {
   const random = options.random ?? Math.random;
   if (pool.length < 2) return undefined;
-  const candidates = pool.filter(code => code !== options.previous);
+  const count = Math.min(pool.length, options.choices ?? 4);
+  const candidates = pool.filter(code => code !== options.previous && (options.kind !== "clues" || facts[code]?.letters));
+  if (!candidates.length) return undefined;
   const country = pickWeighted(candidates, options.weights ?? new Map(), random);
   const from = centre(country);
-  const near = pool.filter(code => code !== country)
+  const near = pool.filter(code => code !== country && (options.kind !== "clues" || distinctClues(country, code)))
     .map(code => ({ code, km: from && centre(code) ? distance(from, centre(code)!) : Infinity }))
     .sort((a, b) => a.km - b.km || a.code.localeCompare(b.code))
     .slice(0, 8).map(item => item.code);
-  const wrong = draw(near, Math.min(near.length, (options.choices ?? 4) - 1), random);
+  if (near.length < count - 1 && options.kind === "clues") return undefined;
+  const wrong = draw(near, Math.min(near.length, count - 1), random);
   return {
     kind: options.kind ?? (random() < 0.5 ? "shape" : "place"),
     country,

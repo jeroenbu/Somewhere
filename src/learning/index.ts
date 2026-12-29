@@ -1,3 +1,4 @@
+export { prepareAtlas } from "./detail.ts";
 import { practiceOrder } from "./analysis.ts";
 import { loadRounds, playableCountries } from "./history.ts";
 import "./learning.css";

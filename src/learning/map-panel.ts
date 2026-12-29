@@ -14,7 +14,12 @@ type Metric = "score" | "country";
 // Mean of the catalogue places, for countries too small to have a polygon on the coarse map.
 function anchor(code: string) {
   const own = worldAreas.filter(area => area.country === code);
-  if (!own.length) return undefined;
+  if (!own.length) {
+    const shape = countryShapes().find(item => item.code === code);
+    if (!shape) return undefined;
+    const [lng, lat] = geoCentroid(shape.feature);
+    return { lat, lng };
+  }
   return { lat: own.reduce((sum, a) => sum + a.lat, 0) / own.length, lng: own.reduce((sum, a) => sum + a.lng, 0) / own.length };
 }
 
@@ -60,7 +65,13 @@ export function mapPanel(host: HTMLElement, rounds: Round[], focus?: string) {
 
     const svg = s("svg", { viewBox: "0 0 720 360", role: "group", "aria-label": lt("Wereldkaart gekleurd naar je prestaties per land") });
     const land = s("g");
+    const small = new Set<string>();
     for (const shape of countryShapes()) {
+      const [[west, south], [east, north]] = shape.bounds;
+      if (playable.has(shape.code) && east >= west && Math.max(east - west, north - south) < 1) {
+        small.add(shape.code);
+        continue;
+      }
       const d = countryPath(shape.code);
       if (!d) continue;
       const path = s("path", { d, "data-country": shape.code, class: "learn-land" });
@@ -70,7 +81,7 @@ export function mapPanel(host: HTMLElement, rounds: Round[], focus?: string) {
     }
     const dots = s("g");
     for (const code of playable) {
-      if (countryPath(code)) continue;
+      if (!small.has(code) && countryPath(code)) continue;
       const at = anchor(code);
       if (!at) continue;
       const [x, y] = projection([at.lng, at.lat])!;

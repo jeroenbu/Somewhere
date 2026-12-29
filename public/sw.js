@@ -44,6 +44,7 @@ function extractShellAssets(html) {
 }
 
 function assetMimePattern(pathname) {
+  if (/^\/assets\/countries-50m-[A-Za-z0-9_-]+\.json$/.test(pathname)) return /^application\/json\b/i;
   const match = HASHED_ASSET_PATTERN.exec(pathname);
   return match ? EXTENSION_MIME[match[1]] : null;
 }
@@ -92,7 +93,7 @@ async function pruneAssetCache(cache) {
   const requests = await cache.keys();
   const assets = requests.filter((req) => {
     const path = new URL(req.url).pathname;
-    return HASHED_ASSET_PATTERN.test(path) && !keepPaths.has(path);
+    return assetMimePattern(path) && !keepPaths.has(path);
   });
   const excess = assets.length - MAX_ASSET_ENTRIES;
   if (excess > 0) {

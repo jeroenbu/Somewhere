@@ -25,7 +25,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   if (document.readyState === "complete") register();
   else window.addEventListener("load", register, { once: true });
 }
-initSettings();
+await initSettings();
 const [route, query] = location.hash.slice(1).split("?");
 const challenge = route === "waar" ? new URLSearchParams(query).get("challenge") : null;
 let shared: WorldArea[] | undefined;
@@ -33,7 +33,11 @@ const distances: number[] = [];
 let today = new Date();
 let focus = worldAreas;
 const formats = createFormats();
-const loadLearning = () => import("./learning/index.ts");
+async function loadLearning() {
+  const learning = await import("./learning/index.ts");
+  await learning.prepareAtlas();
+  return learning;
+}
 window.addEventListener("hashchange", () => location.reload());
 const manage = route === "gebieden";
 const daily = route === "vandaag";

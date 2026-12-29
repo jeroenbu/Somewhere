@@ -1,3 +1,4 @@
+export { prepareAtlas } from "./detail.ts";
 import { loadRounds } from "./history.ts";
 import { journalPanel } from "./journal-panel.ts";
 import { mapPanel } from "./map-panel.ts";

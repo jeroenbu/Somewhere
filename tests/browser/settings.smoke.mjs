@@ -12,10 +12,11 @@ try {
   const url = server.resolvedUrls.local[0];
   const errors = [];
   for (const width of [1366, 360]) {
-    const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: "light" });
+    const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: "light" });
+    const page = await context.newPage();
     page.setDefaultTimeout(6000);
     page.on("pageerror", e => errors.push(e.message));
-    await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     await page.goto(url);
     await page.click('#menu a[href="#instellingen"]');
     await page.waitForSelector("#pref-theme");
@@ -67,10 +68,59 @@ try {
     await upload(buffer);
     await page.waitForSelector(".preview");
     assert.ok(await page.isDisabled("#backup-apply"));
+    // Simulate another tab in the critical section of an import. A waiting
+    // confirmation must check its snapshot again after acquiring the lock.
+    const other = await context.newPage();
+    other.setDefaultTimeout(6000);
+    await other.goto(url);
+    const holdLock = () => other.evaluate(key => new Promise(ready => {
+      void navigator.locks.request(key, () => new Promise(release => {
+        window.releaseBackup = release;
+        ready();
+      }));
+    }), recoveryKey);
+    await holdLock();
+    const queuedDownload = page.waitForEvent("download");
+    await page.click("#backup-download");
+    await other.waitForFunction(async key => (await navigator.locks.query()).pending.some(lock => lock.name === key), recoveryKey);
+    await other.evaluate(() => window.releaseBackup());
+    await queuedDownload;
+    await holdLock();
     await page.check(".preview input");
     await page.click("#backup-apply");
+    await other.waitForFunction(async key => (await navigator.locks.query()).pending.some(lock => lock.name === key), recoveryKey);
+    await other.evaluate(key => {
+      const current = JSON.parse(localStorage.getItem(key));
+      localStorage.setItem(key, JSON.stringify({ ...current, rounds: 5 }));
+      window.releaseBackup();
+    }, settingsKey);
+    await page.waitForSelector('.preferences [role="status"]:not(:empty)');
+    assert.match(await page.innerText('.preferences [role="status"]'), /Data changed/);
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).rounds, settingsKey), 5);
+    await upload(buffer);
+    await page.waitForSelector(".preview");
+    await page.check(".preview input");
+    await page.click("#backup-apply");
+    await page.waitForSelector("#pref-large:checked");
     assert.ok(await page.isChecked("#pref-large"));
     assert.equal(await page.innerText('.preferences [role="status"]'), "Import complete.");
+    // A second tab starting mid-import cannot roll back a live journal.
+    await holdLock();
+    await other.evaluate(([journal, key]) => {
+      localStorage.setItem(journal, JSON.stringify([[key, null]]));
+    }, [recoveryKey, settingsKey]);
+    await page.reload();
+    await other.waitForFunction(async key => (await navigator.locks.query()).pending.some(lock => lock.name === key), recoveryKey);
+    assert.equal(await page.locator("#pref-large").count(), 0);
+    const refreshed = page.waitForEvent("framenavigated");
+    await other.evaluate(key => {
+      localStorage.removeItem(key);
+      window.releaseBackup();
+    }, recoveryKey);
+    await refreshed;
+    await page.waitForSelector("#pref-large:checked");
+    assert.ok(await other.evaluate(key => localStorage.getItem(key), settingsKey));
+    await other.close();
     await page.evaluate(([journal, key]) => {
       localStorage.setItem(journal, JSON.stringify([[key, localStorage.getItem(key)]]));
       localStorage.removeItem(key);
@@ -93,7 +143,7 @@ try {
     await page.click("#backup-download");
     const { data } = JSON.parse(await readFile(await (await second).path(), "utf8"));
     assert.ok(Object.values(data).some(row => row.note === "Dunes"));
-    await page.close();
+    await context.close();
   }
   assert.deepEqual(errors, []);
   console.log("Settings, onboarding and local backup passed on desktop and phone.");

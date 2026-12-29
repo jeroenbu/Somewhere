@@ -224,6 +224,14 @@ try {
   const installability = await cdp.send("Page.getInstallabilityErrors");
   assert.deepEqual(installability.installabilityErrors, []);
 
+  await page.click('a[href="#atlas"]');
+  await page.click('[data-view="map"]');
+  await page.waitForSelector('path[data-country="MT"]', { state: "attached" });
+  await page.waitForFunction(async () => (await (await caches.open("somewhere-shell-v1")).keys())
+    .some(request => request.url.includes("/assets/countries-50m-")));
+  await page.goto(prodUrl);
+  await page.waitForSelector("#menu");
+
   // Probe forbidden/sensitive targets while online to confirm SW ignores them.
   const probeResults = await page.evaluate(async () => {
     const q1 = await (await fetch("/api/quota", { headers: { "X-Somewhere": "1" } })).json();

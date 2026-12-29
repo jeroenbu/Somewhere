@@ -8,6 +8,13 @@ import "./settings.css";
 // Check the file size before allocating a large string or parsing JSON.
 const maxImportBytes = 16 * 1024 * 1024;
 
+// Keep the final snapshot check, journal and replacement in one critical
+// section. Never hold a lock while waiting for a file or user consent.
+async function withBackupLock<T>(task: () => T): Promise<T> {
+  if (!navigator.locks) return task();
+  return navigator.locks.request(recoveryKey, task);
+}
+
 function readPreferences(): Preferences {
   const raw = localStorage.getItem(settingsKey);
   if (raw === null) return defaults;
@@ -29,13 +36,15 @@ function applyPreferences() {
   }
 }
 
-export function initSettings(): void {
+async function resumeImport() {
   try {
-    if (recoverImport(localStorage)) {
-      // Refresh modules that read language and start history during evaluation.
-      location.reload();
-      return;
-    }
+    if (localStorage.getItem(recoveryKey) === null) return;
+    await withBackupLock(() => recoverImport(localStorage));
+    // Another tab may have committed or recovered while this one waited.
+    // Refresh modules that read language and history during evaluation.
+    location.reload();
+    // Do not initialise the old document while the replacement is loading.
+    await new Promise(resolve => window.addEventListener("pagehide", resolve, { once: true }));
   } catch {
     // Keep solo play available when browser storage is disabled.
     let pending = false;
@@ -48,6 +57,10 @@ export function initSettings(): void {
       document.body.append(warning);
     }
   }
+}
+
+export async function initSettings() {
+  await resumeImport();
   applyPreferences();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (preferences().theme === "system") applyTheme();
@@ -103,11 +116,13 @@ export function openSettings(root: HTMLElement): void {
       if (pending !== null) {
         const discard = document.createElement("button");
         discard.textContent = label("discard");
-        discard.onclick = () => {
+        discard.onclick = async () => {
           if (!window.confirm(label("discardWarning"))) return;
           try {
-            if (localStorage.getItem(recoveryKey) !== pending) throw new ConflictError();
-            localStorage.removeItem(recoveryKey);
+            await withBackupLock(() => {
+              if (!discard.isConnected || localStorage.getItem(recoveryKey) !== pending) throw new ConflictError();
+              localStorage.removeItem(recoveryKey);
+            });
             location.reload();
           } catch { warning.textContent = label("rollback"); }
         };
@@ -151,13 +166,14 @@ export function openSettings(root: HTMLElement): void {
     const consent = get<HTMLInputElement>(".preview input");
     const confirm = get<HTMLButtonElement>("#backup-apply");
     consent.onchange = () => { confirm.disabled = !consent.checked; };
-    get("#backup-download").onclick = () => {
+    get("#backup-download").onclick = async () => {
       try {
         let skipped = 0;
-        const json = exportData(localStorage, count => {
+        const json = await withBackupLock(() => exportData(localStorage, count => {
           skipped = count;
-          return window.confirm(label("partial").replace("{n}", String(count)));
-        });
+          return true;
+        }));
+        if (skipped && !window.confirm(label("partial").replace("{n}", String(skipped)))) return;
         const file = new Blob([json], { type: "application/json" });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(file);
@@ -186,7 +202,8 @@ export function openSettings(root: HTMLElement): void {
       try {
         const raw = await file.text();
         if (input.files?.[0] !== file || !input.isConnected) return;
-        const { atlasOnly, before, after, apply } = previewImport(localStorage, raw);
+        const { atlasOnly, before, after, apply } = await withBackupLock(() => previewImport(localStorage, raw));
+        if (input.files?.[0] !== file || !input.isConnected) return;
         const list = get(".preview ul");
         list.replaceChildren();
         function row(key: Parameters<typeof label>[0], from: string | number, to: string | number) {
@@ -204,15 +221,21 @@ export function openSettings(root: HTMLElement): void {
         }
         get(".preview span").textContent = label(atlasOnly ? "migrate" : "replace");
         preview.hidden = false;
-        confirm.onclick = () => {
+        confirm.onclick = async () => {
           if (!consent.checked) return;
           reset();
           input.value = "";
-          try { apply(); } catch (error) {
+          input.disabled = true;
+          try {
+            await withBackupLock(() => {
+              if (!input.isConnected) throw new ConflictError();
+              apply();
+            });
+          } catch (error) {
             status.textContent = label(error instanceof RollbackError ? "rollback" : error instanceof ConflictError ? "conflict"
               : error instanceof RecoverySpaceError ? "space" : "failed");
             return;
-          }
+          } finally { input.disabled = false; }
           if (!atlasOnly) {
             applyPreferences();
             const url = new URL(location.href);

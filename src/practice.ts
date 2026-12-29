@@ -13,13 +13,19 @@ const data = atlas as unknown as Topology<{ countries: GeometryCollection }>;
 const path = geoPath(projection);
 export const outline = path(feature(data, data.objects.countries));
 
+export type MapMarker = Point & { color?: string; number?: number; team?: boolean };
+
+export function markerLabel(marker: MapMarker, fallback: number) {
+  return (marker.team ? "T" : "") + (marker.number ?? fallback);
+}
+
 export function renderMap(
   root: HTMLElement,
   place: (p: Point) => void,
   pin?: Point,
   actual?: Point,
   radius = 0,
-  others: (Point & { color?: string; number?: number })[] = [],
+  others: MapMarker[] = [],
   probes: (SearchCircle & { color: string })[] = [],
 ) {
   function dot(p: Point, color: string, label = "") {
@@ -40,7 +46,7 @@ export function renderMap(
       return `<path d="${path(circle)}" fill="${color}" fill-opacity=".12" stroke="${color}" stroke-width="2"/>`;
     }).join("")}
     ${pin ? dot(pin, "#124a46", "?") : ""}
-    ${others.map((p, i) => dot(p, p.color ?? "#384f87", String(p.number ?? i + 1))).join("")}
+    ${others.map((p, i) => dot(p, p.color ?? "#384f87", markerLabel(p, i + 1))).join("")}
     ${actual ? dot(actual, "#b63819", "!") : ""}
   </svg>`;
   const svg = root.querySelector("svg")!;

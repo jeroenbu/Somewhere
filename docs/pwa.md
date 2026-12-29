@@ -16,6 +16,7 @@ The service worker operates with a strict same-origin `GET` allowlist:
 
 - **Root HTML shell** (`/` and `/index.html` navigations): Network-first with fallback to the cached `/` shell on disconnection, a server error or an eight-second timeout. Additional learning, area and group modules may require a connection the first time they are opened. Only clean production HTML responses (no query string, `200`, `basic`, `text/html`, no `no-store`/`private`, no `Vary: Authorization`/`Cookie`) are stored under `/`. Hash routes (`#oefenen`, `#atlas`, `#`) and query-string URLs such as `/?lang=en` fall back to `/` offline without persisting query parameters in Cache Storage.
 - **Static root files** (`/coast.svg`, `/manifest.webmanifest`, `/icon.svg`, `/icon-maskable.svg`): Network-first with cache fallback and MIME verification.
+- **Atlas detail** uses a versioned `/assets/countries-50m-<hash>.json` file, cached on demand within the same optional asset limit. Other JSON responses stay out of the cache.
 - **Hashed shell bundles** (`/assets/*.js`, `/assets/*.css`, `/assets/*.svg` without query strings): Discovered from the built root HTML during `install` so the very first visit is offline-ready, served cache-first afterward, validated by MIME type, and bounded to 32 optional cached asset entries in addition to the current shell.
 
 Everything outside this allowlist bypasses the service worker completely:
@@ -48,6 +49,10 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   else window.addEventListener("load", register, { once: true });
 }
 ```
+
+## Try the installable app locally
+
+Run `npm run build` and then `npx vite preview`. Open the printed local URL in Edge or Chrome and choose **Install Somewhere** from the address bar or browser menu. Visit the learning tabs while online to cache their optional assets. The practice app and the development server use different origins, so their saved data is separate. Use Settings to transfer a backup between them.
 
 ## Hosting and verification
 

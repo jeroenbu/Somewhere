@@ -65,6 +65,7 @@ try {
     await page.reload();
     await page.click('[data-view="map"]');
     await page.waitForSelector(".learn svg [data-country]");
+    assert.equal(await page.locator('.learn svg circle[data-country="SG"][role="button"]').count(), 1);
     const fills = await page.evaluate(() => Object.fromEntries(["DE", "FR", "IT"].map(code =>
       [code, document.querySelector(`.learn svg [data-country="${code}"]`).style.fill])));
     assert(fills.DE && fills.FR && fills.DE !== fills.FR, "played countries are coloured differently");
@@ -143,6 +144,16 @@ try {
     assert.match(await page.evaluate(() => localStorage.getItem("somewhere.learning.quiz.v1")), /"asked":1/);
     await page.click(".quiz-next");
     assert.equal(await page.locator(".quiz-options button:enabled").count(), 4);
+    const clues = page.locator(".quiz-clues");
+    assert.match(await page.innerText(".learn-quiz figcaption"), /aanwijzingen/);
+    assert(await clues.locator("dd").count() >= 2);
+    for (const name of await page.locator(".quiz-options button").allTextContents()) {
+      assert(!(await clues.innerText()).includes(name));
+    }
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator(".quiz-options button:disabled").count(), 4);
+    assert.match(await page.innerText(".quiz-feedback"), /Waar herken je/);
     // Keyboard navigation between tabs.
     await page.focus('[data-view="quiz"]');
     await page.keyboard.press("ArrowLeft");

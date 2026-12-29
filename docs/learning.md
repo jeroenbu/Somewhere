@@ -8,7 +8,7 @@ The learning features turn saved rounds into practice. They live in [src/learnin
 | --- | --- |
 | Atlas, **Landenkaart** | World map coloured by country result, a list of countries (weakest first), the countries that are often mixed up, and per country the clues to look for. A selector offers every country the game can draw, also before the first round. |
 | Atlas, **Dagboek** | Personal notes per place, a "come back here" mark, the visits and observations behind each place, and the clues of its country. |
-| Atlas, **Quiz** | Shape and location questions with four answers. Countries missed in rounds or in earlier quizzes come up more often. |
+| Atlas, **Quiz** | Shape, location and clue questions with four answers. Countries missed in rounds or in earlier quizzes come up more often. |
 | Atlas, **Rondes** | The existing list. An individual round has an "Open in dagboek" button. |
 | After a solo round | `explain(root, country)` writes a short note with the country's clues, the player's history there and a comparison with the country it is mixed up with most. |
 | Practice | `practiceCountries()` lists the weakest countries first, for the solo game to favour. |
@@ -30,13 +30,11 @@ Nothing here says why a round went wrong. The text says what happened ("2× pin 
 
 ## Finding the country of a coordinate
 
-[countries.ts](../src/learning/countries.ts) tests a point against the 1:110 million world atlas that the practice map already uses, after a bounding-box check:
+The learning tabs, explanations and personal practice load the 1:50 million world-atlas dataset on demand. The production app can cache this versioned static file for repeat visits. If it is unavailable, the 1:110 million practice map still works. Only the fallback needs an approximate bounding box for Singapore.
 
-1. A box for Singapore, which the coarse map merges into Malaysia.
-2. The country polygons. The atlas identifies them by ISO 3166-1 numeric code, translated by `isoByNumeric`. Kosovo, Northern Cyprus and Somaliland carry no code and stay unresolved.
-3. The nearest catalogue place within 25 km, for coasts the coarse polygons miss.
+[countries.ts](../src/learning/countries.ts) filters by bounding box and then checks country polygons. Numeric ISO codes are translated by `isoByNumeric`. Features without a code are skipped. When no polygon matches, the nearest catalogue place within 25 km can still identify a coastal pin.
 
-A test checks that 99% or more of all catalogue places resolve to their own country. The rest are border towns such as Passau or Bregenz, where the coarse border and the place disagree. Pins within a few tens of kilometres of a border can therefore be assigned to the neighbour. The 150 km rule above limits the effect on confusions, but the right-country share can be slightly low for border regions.
+On the 9,050 catalogue starts, 58 positions disagree with the fallback map and one (Nong Khai) with the detailed map. The tests require over 99.9% agreement with the detailed map. This measures catalogue coverage only. A pin close to a border can still count for the neighbouring country.
 
 ## Country clues
 
