@@ -1,5 +1,5 @@
-// Alleen voor smoke.mjs. Houd bij wanneer de app Google zou aanroepen.
-window.calls = { libraries: 0, panoramas: 0 };
+// Browser tests only. Record calls that would go to Google.
+window.calls = { libraries: 0, panoramas: 0, viewers: 0 };
 export function setOptions() {}
 export async function importLibrary() {
   window.calls.libraries++;
@@ -8,19 +8,34 @@ window.google = {
   maps: {
     StreetViewSource: { OUTDOOR: "outdoor" },
     StreetViewService: class {
-      async getPanorama({ location }) {
+      async getPanorama({ pano }) {
         window.calls.panoramas++;
-        return { data: { imageDate: "2018-05", location: { latLng: { toJSON: () => location }, pano: "test" } } };
+        window.calls.requestedPano = pano;
+        if (pano === "missing") throw Error("ZERO_RESULTS");
+        if (pano === "unauthorized") window.gm_authFailure();
+        return { data: { imageDate: "2018-05", location: {
+          latLng: { toJSON: () => ({ lat: 52, lng: 4 }) }, pano: "test",
+        } } };
       }
     },
     StreetViewPanorama: class {
       constructor(element, options) {
+        window.calls.viewers++;
         window.calls.movement = [options.clickToGo, options.linksControl];
+        this.setPano(options.pano);
+        this.setPov(options.pov);
+        this.setZoom(options.zoom);
+        this.setVisible(options.visible);
+        window.mockStreet = this;
       }
-      setPano() {}
-      setPov() {}
-      setZoom() {}
-      setVisible() {}
+      setPano(pano) { this.pano = pano; }
+      getPano() { return this.pano; }
+      setPov(pov) { this.pov = pov; }
+      getPov() { return this.pov; }
+      setZoom(zoom) { this.zoom = zoom; }
+      getZoom() { return this.zoom; }
+      setVisible(visible) { this.visible = visible; }
+      getVisible() { return this.visible; }
     },
     Map: class {
       constructor(element) {

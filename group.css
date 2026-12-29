@@ -79,3 +79,46 @@
   color: #384f87;
   font-weight: 700;
 }
+#g-profile label, #g-start label, #g-date {
+  flex: 1;
+  min-width: 115px;
+  margin-bottom: 12px;
+}
+#g-start select {
+  max-width: 100%;
+  width: 100%;
+  font-size: 15px;
+}
+#g-players, #g-proposals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+#g-players span, #g-proposals button {
+  font-size: 15px;
+  font-weight: 600;
+}
+#g-players button {
+  margin-left: 8px;
+  font-size: 14px;
+}
+#g-proposals button:disabled {
+  text-decoration: none;
+  background: #e0ede6;
+  padding-inline: 8px;
+  border-radius: 12px;
+}
+#g-result ul {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+#g-result li {
+  font-weight: 600;
+}
+#g-status { overflow-wrap: anywhere; }
+#g-chat:not([hidden]) { margin: 12px 0; }
+#g-street:not(:empty) { min-height: 240px; }
+#g-consent button { margin-right: 8px; }

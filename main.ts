@@ -1,12 +1,13 @@
-import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
+import { checkQuota, hasStreet, prepareStreet, StreetError, streetOptions } from "./panorama.ts";
 import { distance, draw, withinRadius, type Point } from "./game.ts";
 import { pools, type Place } from "./locations.ts";
 import { renderMap, texel } from "./practice.ts";
 import { openAtlas, saveVisit } from "./atlas.ts";
+import { locale, t } from "./i18n.ts";
 
 const route = location.hash.slice(1);
 window.addEventListener("hashchange", () => location.reload());
-const key = route === "waar" && import.meta.env.VITE_GOOGLE_MAPS_KEY;
+const useStreet = route === "waar" && hasStreet;
 const el = (id: string) => document.getElementById(id)!;
 const play = el("play") as HTMLButtonElement;
 const guess = el("guess") as HTMLButtonElement;
@@ -24,11 +25,10 @@ const year = el("year") as HTMLInputElement;
 year.max = String(new Date().getFullYear());
 let phase: "loading" | "guess" | "answer" = "loading";
 let street: google.maps.StreetViewPanorama;
-let service: google.maps.StreetViewService;
 let map: google.maps.Map;
 let markers: google.maps.Marker[] = [];
 const format = (km: number) =>
-  km.toLocaleString("nl-NL", { maximumFractionDigits: 1 }) + " km";
+  km.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km";
 function home() {
   location.hash = "";
 }
@@ -39,7 +39,7 @@ async function openPage() {
   if (route === "waar" || route === "oefenen") {
     el("start").hidden = false;
     const region = el("region") as HTMLSelectElement;
-    for (const name of Object.keys(pools)) region.add(new Option(name));
+    for (const name of Object.keys(pools)) region.add(new Option(t(name), name));
     if (route === "oefenen") play.click();
     return;
   }
@@ -56,40 +56,15 @@ async function openPage() {
   }
 }
 
-class QuotaError extends Error {}
-async function checkQuota(reserve: boolean) {
-  const unavailable = new QuotaError(
-    "De dagteller is niet bereikbaar. Street View blijft uit. Probeer het later opnieuw.",
-  );
-  try {
-    const response = await fetch("/api/quota", {
-      method: reserve ? "POST" : "GET",
-      headers: { "X-Somewhere": "1" },
-      cache: "no-store",
-    });
-    if (response.status === 429)
-      throw new QuotaError(
-        "De daglimiet is bereikt. Probeer het na middernacht in Californië opnieuw.",
-      );
-    if (!response.ok) throw unavailable;
-    const usage = await response.json();
-    if (usage.allowed !== true || !Number.isInteger(usage.remaining))
-      throw unavailable;
-    el("status").textContent =
-      "Vandaag nog " + usage.remaining + " van " + usage.limit + " rondes";
-  } catch (error) {
-    throw error instanceof QuotaError ? error : unavailable;
-  }
-}
-if (!key) {
+if (!useStreet) {
   el("settings").hidden = true;
   el("setup").hidden = false;
-  play.textContent = "Probeer een oefenronde";
+  play.textContent = t("Probeer een oefenronde");
 } else {
-  setOptions({ key, language: "nl" });
   play.disabled = true;
   checkQuota(false)
-    .then(() => {
+    .then((status) => {
+      el("status").textContent = status;
       play.disabled = false;
     })
     .catch(fail);
@@ -100,9 +75,9 @@ function fail(error?: unknown) {
   el("start").hidden = false;
   el("status").textContent = "";
   el("error").textContent =
-    error instanceof QuotaError
+    error instanceof StreetError
       ? error.message
-      : "Street View kon niet laden. Controleer je verbinding, Maps-sleutel en facturering en probeer opnieuw.";
+      : t("Street View kon niet laden. Controleer je verbinding, Maps-sleutel en facturering en probeer opnieuw.");
   play.disabled = false;
   round = total = 0;
 }
@@ -110,8 +85,8 @@ function place(p: Point) {
   if (phase !== "guess") return;
   pin = p;
   guess.disabled = false;
-  guess.textContent = "Bevestig mijn gok";
-  if (key) {
+  guess.textContent = t("Bevestig mijn gok");
+  if (useStreet) {
     circle?.setMap(null);
     if (radius()) {
       circle = new google.maps.Circle({
@@ -141,30 +116,44 @@ async function next() {
   el("clue").hidden = true;
   el("clue").removeAttribute("open");
   guess.disabled = true;
-  guess.textContent = "Kies een plek op de kaart";
+  guess.textContent = t("Kies een plek op de kaart");
   el("answer").textContent = "";
-  // De eerste ronde is al gereserveerd vóór het laden van de Google-bibliotheken.
-  if (key && round > 0) await checkQuota(true);
-  el("status").textContent = key
-    ? "Ronde " + (round + 1) + " / " + targets.length
-    : "Oefenronde";
-  if (!key) {
+  const start = useStreet ? await prepareStreet(targets[round], true) : undefined;
+  el("start").hidden = true;
+  el("game").hidden = false;
+  el("status").textContent = useStreet
+    ? t("Ronde {round} / {total}", { round: round + 1, total: targets.length })
+    : t("Oefenronde");
+  if (!start) {
     actual = texel;
     renderDemo();
   } else {
+    Object.assign(window, { gm_authFailure: fail });
+    if (round === 0) {
+      const movement = select("movement");
+      el("street").inert = movement === "still";
+      street = new google.maps.StreetViewPanorama(el("street"), {
+        clickToGo: movement === "walk",
+        linksControl: movement === "walk",
+        ...streetOptions,
+      });
+      map = new google.maps.Map(el("map"), {
+        disableDefaultUI: true,
+        zoomControl: true,
+        gestureHandling: "greedy",
+        clickableIcons: false,
+      });
+      map.addListener("click", (e: google.maps.MapMouseEvent) => {
+        if (e.latLng) place(e.latLng.toJSON());
+      });
+    }
     markers.forEach((m) => m.setMap(null));
     markers = [];
-    const { lat, lng } = targets[round];
-    const { data } = await service.getPanorama({
-      location: { lat, lng },
-      radius: 800,
-      sources: [google.maps.StreetViewSource.OUTDOOR],
-    });
-    captured = data.imageDate;
+    captured = start.captured;
     year.value = "";
     el("time").hidden = !captured;
-    actual = data.location!.latLng!.toJSON();
-    street.setPano(data.location!.pano);
+    actual = start.actual;
+    street.setPano(start.pano);
     street.setPov({ heading: 0, pitch: 0 });
     street.setZoom(1);
     street.setVisible(true);
@@ -185,51 +174,17 @@ play.onclick = async () => {
   el("settings").inert = true;
   el("error").textContent = "";
   try {
-    if (key) {
-      Object.assign(window, { gm_authFailure: fail });
+    if (useStreet) {
       const region = select("region");
       const pool = pools[region];
       targets = draw(pool, Number(select("rounds")));
       const province = region === "Nederland";
       el("area-label").hidden = false;
-      el("area-label").querySelector("span")!.textContent = province ? "Provincie" : "Land";
-      area.replaceChildren(new Option("Geen keuze", ""));
+      el("area-label").querySelector("span")!.textContent = province ? t("Provincie") : t("Land");
+      area.replaceChildren(new Option(t("Geen keuze"), ""));
       const names = new Set(pool.map((p) => province ? p.province! : p.country));
-      for (const name of [...names].sort()) area.add(new Option(name));
-      await checkQuota(true);
-      await Promise.all([
-        importLibrary("maps"),
-        importLibrary("streetView"),
-        importLibrary("marker"),
-      ]);
-    }
-    el("start").hidden = true;
-    el("game").hidden = false;
-    if (key) {
-      service = new google.maps.StreetViewService();
-      const movement = select("movement");
-      el("street").inert = movement === "still";
-      street = new google.maps.StreetViewPanorama(el("street"), {
-        clickToGo: movement === "walk",
-        linksControl: movement === "walk",
-        motionTracking: false,
-        motionTrackingControl: false,
-        disableDefaultUI: movement === "still",
-        imageDateControl: false,
-        addressControl: false,
-        showRoadLabels: false,
-        enableCloseButton: false,
-        fullscreenControl: false,
-      });
-      map = new google.maps.Map(el("map"), {
-        disableDefaultUI: true,
-        zoomControl: true,
-        gestureHandling: "greedy",
-        clickableIcons: false,
-      });
-      map.addListener("click", (e: google.maps.MapMouseEvent) => {
-        if (e.latLng) place(e.latLng.toJSON());
-      });
+      for (const name of [...names].sort((a, b) => t(a).localeCompare(t(b), locale)))
+        area.add(new Option(t(name), name));
     }
     await next();
   } catch (error) {
@@ -253,16 +208,16 @@ guess.onclick = () => {
   el("extras").hidden = true;
   el("clue").hidden = false;
   const clue = target
-    ? "Kenmerkend voor de omgeving, soms buiten beeld: " + target.clue + "."
-    : "De rood-witte vuurtoren met zijn donkere lantaarn staat tussen de duinen aan de noordkant van Texel.";
+    ? t("Kenmerkend voor de omgeving, soms buiten beeld: {clue}.", { clue: t(target.clue) })
+    : t("De rood-witte vuurtoren met zijn donkere lantaarn staat tussen de duinen aan de noordkant van Texel.");
   const observation = note.value.trim();
   el("clue").querySelector("p")!.textContent =
-    clue + (observation ? " Jij zag: " + observation : "");
+    clue + (observation ? " " + t("Jij zag: {observation}", { observation }) : "");
   saveVisit({
     title, actual: target ? { lat: target.lat, lng: target.lng } : texel,
     guess: pin, km, note: observation,
   });
-  if (key) {
+  if (useStreet) {
     markers.push(new google.maps.Marker({ map, position: actual, label: "!" }));
     map.fitBounds(
       new google.maps.LatLngBounds().extend(pin).extend(actual),
@@ -270,32 +225,32 @@ guess.onclick = () => {
     );
   } else renderDemo();
   el("answer").textContent =
-    title + " · " +
-    format(km) +
-    " ernaast" +
-    (round === targets.length && round > 1 ? " · Totaal " + format(total) : "");
+    t(title) + " · " + t("{distance} ernaast", { distance: format(km) }) +
+    (round === targets.length && round > 1 ? " · " + t("Totaal {distance}", { distance: format(total) }) : "");
   if (target && area.value) {
     const province = select("region") === "Nederland";
-    const correct = province ? target.province : target.country;
-    const label = province ? "Provincie" : "Land";
-    el("answer").append(area.value === correct
-      ? " · " + label + " goed! " + correct
-      : " · " + label + ": " + correct + " (jij koos " + area.value + ")");
+    const correct = province ? target.province! : target.country;
+    const label = province ? t("Provincie") : t("Land");
+    el("answer").append(" · " + (area.value === correct
+      ? t("{label} goed! {correct}", { label, correct: t(correct) })
+      : t("{label}: {correct} (jij koos {choice})", { label, correct: t(correct), choice: t(area.value) })));
   }
   if (radius()) {
-    const result = withinRadius(pin, actual, radius()) ? "Binnen" : "Buiten";
-    el("answer").append(" · " + result + " je cirkel van " + format(radius()));
+    const size = format(radius());
+    el("answer").append(" · " + (withinRadius(pin, actual, radius())
+      ? t("Binnen je cirkel van {size}", { size })
+      : t("Buiten je cirkel van {size}", { size })));
   }
   if (captured)
     el("answer").append(
-      " · Opname " +
-        captured +
-        (year.value ? " (jij koos " + year.value + ")" : ""),
+      " · " + (year.value
+        ? t("Opname {date} (jij koos {year})", { date: captured, year: year.value })
+        : t("Opname {date}", { date: captured })),
     );
   guess.textContent =
-    round >= targets.length ? "Terug naar start" : "Volgende ronde";
+    round >= targets.length ? t("Terug naar start") : t("Volgende ronde");
 };
 
 openPage().catch(() => {
-  el("module").textContent = "Dit onderdeel kon niet laden. Ga terug naar het menu en probeer opnieuw.";
+  el("module").textContent = t("Dit onderdeel kon niet laden. Ga terug naar het menu en probeer opnieuw.");
 });

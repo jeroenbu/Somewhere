@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { geoCircle, geoEquirectangular, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
@@ -18,7 +19,7 @@ export function renderMap(
   pin?: Point,
   actual?: Point,
   radius = 0,
-  others: Point[] = [],
+  others: (Point & { color?: string; number?: number })[] = [],
 ) {
   function dot(p: Point, color: string, label = "") {
     const [x, y] = projection([p.lng, p.lat])!;
@@ -30,11 +31,11 @@ export function renderMap(
   const area = pin && radius > 0
     ? geoCircle().center([pin.lng, pin.lat]).radius(radius / earthRadius * 180 / Math.PI)()
     : null;
-  root.innerHTML = `<svg class="atlas" viewBox="0 0 720 360" aria-label="Wereldkaart">
+  root.innerHTML = `<svg class="atlas" viewBox="0 0 720 360" aria-label="${t("Wereldkaart")}">
     <path fill="#fff5da" stroke="#90a99e" stroke-width=".6" d="${outline}"/>
     ${area ? `<path d="${path(area)}" fill="#124a4633" stroke="#124a46" stroke-width="2"/>` : ""}
     ${pin ? dot(pin, "#124a46") : ""}
-    ${others.map((p, i) => dot(p, "#384f87", String(i + 1))).join("")}
+    ${others.map((p, i) => dot(p, p.color ?? "#384f87", String(p.number ?? i + 1))).join("")}
     ${actual ? dot(actual, "#d5512f") : ""}
   </svg>`;
   const svg = root.querySelector("svg")!;

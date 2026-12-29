@@ -1,10 +1,10 @@
 # Somewhere
 
-Kijk rond in een straat of bekijk een historische foto. Waar ben je? Wanneer is dit beeld gemaakt? Somewhere draait lokaal in je browser. Je kunt alleen beginnen of op afstand met vrienden spelen.
+Look around a street or study a historical photograph. Where are you? When was the picture taken? Somewhere runs locally in your browser. Play on your own or with friends around the world.
 
-## Probeer het zonder Google-account
+## Try it without a Google account
 
-Installeer [Node.js](https://nodejs.org/) 24 of 26 en Git. Voer in een terminal uit:
+Install [Node.js](https://nodejs.org/) 24 or 26 and Git. Run these commands in a terminal.
 
 ```sh
 git clone https://github.com/jeroenbu/Somewhere.git
@@ -13,45 +13,47 @@ npm ci
 npm run dev
 ```
 
-Open [Somewhere op je computer](http://127.0.0.1:5173/). Kies **Oefenronde** om meteen een plek aan te wijzen. Voor het fotoarchief, de atlas en het groepsspel heb je ook geen Google-sleutel nodig.
+Open [Somewhere on your computer](http://127.0.0.1:5173/). The game starts in Dutch. Use the language selector on the main menu to switch to English, German or French. These instructions use the English labels.
 
-## Spelen
+Select **Practice round** to make your first guess. The illustrated round, photo archive, personal atlas and group photo games all work without a Google key.
 
-- **Waar ben ik?** Kies met Street View een gebied of themareis en speel één, drie of vijf rondes zonder herhaling. Loop vrij rond, draai en zoom vanaf de startplek of bekijk één vast beeld.
-- **Wanneer ben ik?** Raad het jaar van een historische foto, leg vijf foto's op volgorde of vergelijk twee beelden van dezelfde plek.
-- **Waar én wanneer?** Wijs een plek aan en vul een jaar in. Na bevestiging zie je afzonderlijk hoeveel kilometer en hoeveel jaar je ernaast zat.
-- **De plek van vandaag** geeft iedereen met dezelfde versie dezelfde foto. De keuze wisselt om middernacht UTC en herhaalt zich na één keer door het archief.
-- **Samen spelen** verbindt lokale installaties via WebRTC. Speel de oefenronde of wijs op de kaart aan waar een historische foto is gemaakt. Lees [hoe je elkaar uitnodigt](./docs/groep.md).
-- **Mijn atlas** bewaart je eigen rondes en notities in deze browser, per webadres en poort. Markeer favorieten en plekken die je wilt bezoeken, exporteer je gegevens als JSON of wis de atlas.
+## Ways to play
 
-## Een plek raden
+- **Where am I?** Choose a region or a themed journey in Street View. Play one, three or five rounds without repeating a starting area. Walk around freely, turn and zoom from one spot or study a single fixed view.
+- **When am I?** Guess the year a historical photograph was taken, arrange five photographs in chronological order or compare two images of the same place.
+- **Where and when?** Mark a location and enter a year. After you confirm, you see how far off you were in kilometres and in years.
+- **Place of the day** gives everyone running the same version the same photograph. The picture changes at midnight UTC. After the last photo in the archive, the cycle starts again.
+- **Play together** connects local installations via WebRTC. Cooperate or compete, discuss clues in the group chat and switch between photos, years and optional Street View rounds. Learn [how to invite players](./docs/groep.md) and [how short codes work](./docs/koppelen.md).
+- **My atlas** stores your rounds and notes in this browser, separately for each web address and port. Mark favourites and places you want to visit, export your data as JSON or clear your atlas.
 
-Klik op de kaart en kies **Bevestig mijn gok**. Onder **Hoe zeker ben je?** kun je in de oefenronde en Street View een straal kiezen en opschrijven wat je opviel. Bij Street View kun je ook het land raden, of op de kaart Nederland de provincie. Na afloop lees je welke kenmerken bij de omgeving horen. Die hoeven niet allemaal in het gekozen panorama te staan.
+## Guessing a location
 
-De afstand in vogelvlucht wordt gemeten vanaf het eerste panorama, ook als je verder loopt. Bij meerdere rondes zie je na afloop de som van de afstanden. Het optionele opnamejaar van het startbeeld telt niet mee. De atlas markeert voor Street View het gekozen startgebied. Dat kan iets afwijken van de plek van het panorama.
+Click the map and select **Confirm my guess**. In the practice round and Street View, open **How sure are you?** before confirming to choose a radius around your guess and note what caught your eye. In Street View you can also guess the country, or the province on the Netherlands map. After the round, you can read about features of the area. Some may be outside the chosen panorama.
 
-## Street View instellen
+The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After several rounds, you see the total distance. The optional guess for the year of the starting image does not affect this score. The atlas marks the selected starting area, which may differ slightly from the actual panorama location.
 
-Volg de [installatiehandleiding voor Google](./docs/google-setup.md). Street View vereist een beperkte browsersleutel en actieve facturering. De [lokale daglimiet](./docs/google-setup.md#daglimiet) geldt voor alle spelers op dezelfde server. Ook een mislukte start telt mee. De teller garandeert geen maximale factuur.
+## Setting up Street View
 
-## Technische opzet
+Follow the [Google setup guide](./docs/google-setup.md). Street View requires a restricted browser key and active billing. All players on the same server share a [local daily limit](./docs/google-setup.md#daily-limit). Failed starts count towards the limit. The counter cannot cap your Google bill.
 
-- [main.ts](./main.ts) verbindt de bediening met Street View en de oefenkaart.
-- [locations.ts](./locations.ts) bevat de startgebieden per kaart. [game.ts](./game.ts) trekt locaties en berekent afstanden.
-- [vite.config.mjs](./vite.config.mjs) biedt lokaal de dagteller van [quota.mjs](./quota.mjs) aan. De statische build bevat alle onderdelen behalve Street View.
+## How it works
 
-## Ontwikkelen en testen
+- [main.ts](./main.ts) connects the controls to Street View and the practice map.
+- [locations.ts](./locations.ts) defines the starting areas for each map. [game.ts](./game.ts) draws locations and calculates distances.
+- [vite.config.mjs](./vite.config.mjs) exposes the daily counter from [quota.mjs](./quota.mjs) on the local server. The static build includes every mode except Street View.
 
-- `npm run demo` start het spel zonder Street View, ook met een lokale sleutel. Vite probeert eerst poort 5174 en kiest bij bezetting de volgende vrije poort. Open het adres achter **Local** in de terminal. Elke poort heeft een eigen atlas.
-- `npm test` controleert afstanden, locaties, trekking, jaartallen, dagopgave en daglimiet.
-- `npm run build` controleert TypeScript en bouwt de site.
-- `node smoke.mjs` start zelf een tijdelijke server en test de bediening op desktop- en telefoonformaat in Microsoft Edge. De Google-interface en de antwoorden van de dagteller worden bij de starttests gesimuleerd.
-- `npm run smoke` draait alle browserproeven, inclusief tijdspel, atlas en drie lokale spelers via WebRTC.
+## Development and testing
 
-## Bronnen
+- `npm run demo` starts the game without Street View, even if a local key is configured. Vite tries port 5174 first and moves to the next available port if needed. Open the address shown next to **Local** in the terminal. Each port has its own atlas.
+- `npm test` checks distances, locations, random selection, years, the daily challenge, the daily limit and group play.
+- `npm run build` checks TypeScript and builds the site.
+- `node smoke.mjs` starts a temporary server and tests the controls at desktop and phone sizes in Microsoft Edge. The tests simulate Google services and the daily counter responses when starting rounds.
+- `npm run smoke` runs the full browser test suite, including the time game, atlas, chat, short codes and group rounds over WebRTC.
 
-Bij de onthulling van een historische foto zie je de maker, bron en gebruiksrechten. Lees meer over [het beeldarchief](./docs/tijd.md) of bekijk de [catalogus](./history/archive.ts) per beeld.
+## Sources
 
-De oefenkaart gebruikt de landsgrenzen van [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) (publiek domein, schaal 1:110 miljoen), geleverd via [world-atlas](https://github.com/topojson/world-atlas) onder de [ISC-licentie](https://github.com/topojson/world-atlas/blob/master/LICENSE).
+Each historical photo’s credits, source and usage rights appear when the game reveals the answer. Read about [the image archive](./docs/tijd.md) or look up individual images in the [catalogue](./history/archive.ts).
 
-De kustillustratie [coast.svg](./coast.svg) zit sinds de eerste spelversie in deze repository. Er is geen afzonderlijke bron of licentie voor de illustratie vastgelegd. Controleer de rechten vóór hergebruik buiten dit project.
+The practice map uses public domain country boundaries from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) at a scale of 1:110 million, distributed via [world-atlas](https://github.com/topojson/world-atlas) under the [ISC licence](https://github.com/topojson/world-atlas/blob/master/LICENSE).
+
+The coastal illustration [coast.svg](./coast.svg) has been in this repository since the first version of the game. No separate source or licence is recorded for it. Check the rights before reusing it outside this project.

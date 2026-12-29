@@ -13,7 +13,7 @@ $website = 'http://127.0.0.1:5173/*'
 $keyId = 'somewhere-local'
 Write-Output "Project $ProjectId | $service | $website | $keyId"
 if (-not $Apply) {
-    Write-Output 'Voorbeeld. Met -Apply worden de benodigde Google-services ingeschakeld en wordt een beperkte browsersleutel aangevraagd.'
+    Write-Output 'Dry run. Use -Apply to enable Google services and request a restricted browser key.'
     return
 }
 
@@ -23,24 +23,24 @@ try {
     $env:CLOUDSDK_CORE_DISABLE_FILE_LOGGING = 'true'
     $account = @(gcloud auth list --filter=status:ACTIVE '--format=value(account)' --quiet)
     if ($LASTEXITCODE -ne 0 -or $account.Count -ne 1 -or !$account[0]) {
-        throw 'Controleer de actieve gcloud-aanmelding.'
+        throw 'Check the active gcloud account.'
     }
     $common += "--account=$($account[0])"
     $billing = gcloud billing projects describe $ProjectId @common '--format=value(billingEnabled)'
     if ($LASTEXITCODE -ne 0 -or $billing -ne 'True') {
-        throw 'Facturering ontbreekt of kon niet worden gecontroleerd. Er is niets gewijzigd.'
+        throw 'Billing is missing or could not be checked. Nothing changed.'
     }
 
     gcloud services enable $service apikeys.googleapis.com @common --format=none
-    if ($LASTEXITCODE -ne 0) { throw 'Activeren van de Google-services is mislukt.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Could not enable Google services.' }
 
-    # Een vaste ID voorkomt dubbele sleutels. Haal de sleutelwaarde nooit op.
+    # Reuse a fixed ID to avoid duplicate keys. Never retrieve key material.
     gcloud services api-keys create @common "--key-id=$keyId" --display-name=Somewhere-local `
         "--allowed-referrers=$website" "--api-target=service=$service" --async --format=none *> $null
     if ($LASTEXITCODE -ne 0) {
-        throw 'Aanvraag mislukt. Controleer of somewhere-local al bestaat en of je voldoende rechten hebt.'
+        throw 'Request failed. Check permissions and whether somewhere-local already exists.'
     }
-    Write-Output "Aanvraag ingediend. Controleer de sleutel en beperkingen op https://console.cloud.google.com/apis/credentials?project=$ProjectId"
+    Write-Output "Request submitted. Check the key and its restrictions at https://console.cloud.google.com/apis/credentials?project=$ProjectId"
 } finally {
     $env:CLOUDSDK_CORE_DISABLE_FILE_LOGGING = $previousLogging
 }

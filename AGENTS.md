@@ -1,21 +1,26 @@
-# Werken aan Somewhere
+# Working on Somewhere
 
-Somewhere draait om het herkennen van plaats en tijd. De speler kijkt rond of bekijkt een historisch beeld en doet een gok. Houd die route kort en de interface rustig.
+Somewhere is a game about recognising places and moments in time. Keep the path from observing a scene to making a guess short and the interface calm.
 
-## Spelervaring
+## Player experience
 
-- Laat de speler een plek herkennen aan het landschap, de bebouwing en andere aanwijzingen in beeld. Geef de locatie pas na de gok prijs.
-- Schrijf de interface en documentatie in het Nederlands. Gebruik Engelse namen in de code.
-- Zorg dat een speler zelfstandig kan beginnen, zonder account, lobby of uitnodiging.
-- Houd de kaart en de bevestigingsknop bereikbaar boven Street View, ook op een klein scherm. Laat de bronvermeldingen zichtbaar.
-- Bereken de afstand vanaf de startplek, ook als de speler verder loopt. Het optionele opnamejaar hoort bij het startbeeld.
-- Houd de geïllustreerde oefenronde, het tijdspel en groepsspel speelbaar zonder Google-sleutel. Houd persoonlijke notities en de atlas op het eigen apparaat.
+- Let players use the landscape, buildings and other visual clues. Reveal the answer only after they submit their guess.
+- Use English for documentation, identifiers, comments, tests, commits and issue tracking. Keep Dutch as the default interface language and provide English, German and French. Keep player input and protocol identifiers independent of display language.
+- Keep solo play available without an account, lobby or invitation.
+- Keep the map and confirmation button accessible above Street View on small screens. Preserve attribution.
+- Measure distance from the starting panorama even after the player moves. Use the date of the starting image for the optional year question.
+- Keep the illustrated practice round, historical game and group photo games playable without a Google key. Keep personal notes and the atlas on the player's device.
 
-## Code en controles
+## Code and checks
 
-- Houd spelregels in `game.ts` onafhankelijk van Google Maps en de DOM. Bewaar de startgebieden in `locations.ts`. Test wijzigingen in `game.test.mjs`.
-- Laat geautomatiseerde tests zonder echte Google-verzoeken draaien, tenzij de opdrachtgever daar uitdrukkelijk om vraagt.
-- Reserveer vóór elke Street View-ronde een plek in de dagteller. Start geen panorama als de teller onbereikbaar of vol is. De limiet staat in `quota.mjs`, de tests in `quota.test.mjs`.
-- Draai na codewijzigingen `npm test` en `npm run build`. Test bij wijzigingen aan de bediening ook de oefenronde met `node smoke.mjs` op desktop- en telefoonformaat. Gebruik `npm run smoke` voor de volledige reeks browserproeven.
+- Keep game rules in `game.ts` independent of Google Maps and the DOM. Store starting areas in `locations.ts`. Cover changes in `game.test.mjs`.
+- Run automated tests without real Google requests unless the user explicitly requests them.
+- Reserve a slot before each Street View round on each machine. Never start a panorama when the counter is unavailable or full. See `quota.mjs` and `quota.test.mjs`.
+- After changing code, run `npm test` and `npm run build`. For control changes, also run `node smoke.mjs` for desktop and phone. Use `npm run smoke` for all browser checks.
 
-Zie de [README](./README.md) voor de lokale installatie, de Google-sleutel en het uitvoeren van de tests.
+See the [README](./README.md) for local setup, Google configuration and testing.
+
+## Issues and merges
+
+- Include a separate `Closes #number` for each resolved issue in the PR description or commit reaching `main`. Use `Refs #number` for partial work and explain what remains.
+- After pushing or merging to `main`, verify the remote commit and issue states on GitHub. Close any missed resolved issue with a reference to the commit. Keep issues open while their changes are only on a feature branch.

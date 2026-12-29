@@ -2,14 +2,14 @@ import { mkdirSync } from "node:fs";
 import { openQuota } from "./quota.mjs";
 
 export default ({ command, mode }) => ({
-  // Alleen de normale ontwikkelserver mag lokale sleutels laden.
+  // Only the regular dev server should load local keys.
   ...(command === "serve" && mode !== "demo"
     ? {}
     : { envDir: false, envPrefix: [] }),
   server: {
     host: "127.0.0.1",
     port: 5173,
-    // Alleen Street View is gebonden aan de poort van de browsersleutel.
+    // Only Street View requires the exact port in the browser key restriction.
     strictPort: mode !== "demo",
     cors: false,
     watch: { ignored: ["**/.somewhere/**"] },

@@ -1,3 +1,4 @@
+import { locale, t, translateMarkup } from "./i18n.ts";
 import { saveVisit } from "./atlas.ts";
 import { chronological, dailyIndex, distance, draw, yearDifference, type Point } from "./game.ts";
 import { archive, thenAndNow, type Photo } from "./history/archive.ts";
@@ -6,12 +7,12 @@ import "./time.css";
 
 export function image(photo: Photo) {
   const src = new URL(`./history/${photo.id}.jpg`, import.meta.url);
-  return `<img src="${src}" data-print="${photo.id}" alt="${photo.alt}">`;
+  return `<img src="${src}" data-print="${photo.id}" alt="${t(photo.alt)}">`;
 }
 
 export function source(photo: Photo) {
-  return `<small>${photo.credit} · <a href="${photo.source}" target="_blank"
-    rel="noreferrer">Wikimedia Commons</a> · ${photo.rights}</small>`;
+  return `<small>${t(photo.credit)} · <a href="${photo.source}" target="_blank"
+    rel="noreferrer">Wikimedia Commons</a> · ${t(photo.rights)}</small>`;
 }
 
 export function openDaily(root: HTMLElement) {
@@ -49,6 +50,7 @@ function showPhoto(
       </div>
     </div>
   </section>`;
+  translateMarkup(root);
   const form = root.querySelector("form")!;
   const year = form.querySelector("input")!;
   const button = form.querySelector("button")!;
@@ -81,12 +83,13 @@ function showPhoto(
     const years = yearDifference(photo.year, guessedYear);
     const km = guess && distance(guess, photo.actual);
     if (guess) renderMap(map, () => {}, guess, photo.actual);
-    answer.innerHTML = `<h2>${photo.title} · ${photo.year}</h2>
-      <strong>${years ? years + " jaar ernaast" : "Jaar precies goed!"}
-      ${km === undefined ? "" : " · " + km.toLocaleString("nl-NL", { maximumFractionDigits: 1 }) + " km ernaast"}</strong>
-      <p>Je koos ${guessedYear}.${guess ? " Groen is jouw gok, oranje de plek op de foto." : ""}</p>
-      <p>${photo.note}</p>${source(photo)}
+    answer.innerHTML = `<h2>${t(photo.title)} · ${photo.year}</h2>
+      <strong>${years ? years === 1 ? t("1 jaar ernaast") : t("{n} jaar ernaast", { n: years }) : t("Jaar precies goed!")}
+      ${km === undefined ? "" : " · " + t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) })}</strong>
+      <p>${t("Je koos {year}.", { year: guessedYear })}${guess ? " " + t("Groen is jouw gok, oranje de plek op de foto.") : ""}</p>
+      <p>${t(photo.note)}</p>${source(photo)}
       ${next ? '<button class="action">Volgende foto →</button>' : '<a class="action" href="#">Terug naar het menu</a>'}`;
+    translateMarkup(answer);
     if (next) answer.querySelector("button")!.onclick = () => {
       next();
       root.scrollIntoView();
@@ -112,6 +115,7 @@ function showTimeline(root: HTMLElement, pair = false) {
   </section>`;
   root.querySelector<HTMLButtonElement>(".album-switch")!.onclick = () => openTime(root, false);
   root.querySelector<HTMLButtonElement>(".album-pair")!.onclick = () => showTimeline(root, !pair);
+  translateMarkup(root);
   const line = root.querySelector<HTMLElement>(".album-line")!;
   const tiles = line.querySelectorAll("button");
   const submit = root.querySelector<HTMLButtonElement>(".action")!;
@@ -126,7 +130,7 @@ function showTimeline(root: HTMLElement, pair = false) {
         item.querySelector("span")!.textContent = rank ? String(rank) : "";
         item.setAttribute("aria-pressed", String(rank > 0));
       });
-      status.textContent = `${chosen.length} van de ${photos.length} gekozen`;
+      status.textContent = t("{n} van de {total} gekozen", { n: chosen.length, total: photos.length });
       submit.disabled = chosen.length !== photos.length;
     };
   });
@@ -134,14 +138,14 @@ function showTimeline(root: HTMLElement, pair = false) {
     const sorted = chronological(photos);
     root.querySelector(".album")!.classList.add("revealed");
     line.innerHTML = sorted.map((p, i) => `<div>${image(p)}
-      <b>${i + 1}. ${p.title} · ${p.year}</b>
-      <small>Jouw plek: ${chosen.indexOf(p) + 1}</small>${source(p)}</div>`).join("");
+      <b>${i + 1}. ${t(p.title)} · ${p.year}</b>
+      <small>${t("Jouw plek")}: ${chosen.indexOf(p) + 1}</small>${source(p)}</div>`).join("");
     root.querySelector("p")!.textContent = pair
-      ? chronological(photos).map(p => p.note).join(" ")
-      : "De foto’s van oud naar nieuw";
+      ? sorted.map(p => t(p.note)).join(" ")
+      : t("De foto’s van oud naar nieuw");
     status.textContent = sorted.every((p, i) => p === chosen[i])
-      ? "Alles staat op de juiste plek!" : "Vergelijk je eigen volgorde met de jaartallen.";
-    submit.textContent = "Nog een reeks →";
+      ? t("Alles staat op de juiste plek!") : t("Vergelijk je eigen volgorde met de jaartallen.");
+    submit.textContent = t("Nog een reeks →");
     submit.onclick = () => showTimeline(root);
     root.scrollIntoView();
   };

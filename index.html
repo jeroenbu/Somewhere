@@ -15,6 +15,12 @@
           <path d="M8 27L13 13 19 19Z" fill="currentColor" /></svg
         >Somewhere</button
       ><span id="status" role="status"></span>
+      <select id="language" aria-label="Taal">
+        <option value="nl" lang="nl">NL · Nederlands</option>
+        <option value="en" lang="en">EN · English</option>
+        <option value="de" lang="de">DE · Deutsch</option>
+        <option value="fr" lang="fr">FR · Français</option>
+      </select>
       <button id="back" hidden>← Menu</button>
     </header>
     <main>
@@ -95,6 +101,7 @@
         </div>
       </section>
     </main>
+    <script type="module" src="/language.ts"></script>
     <script type="module" src="/main.ts"></script>
   </body>
 </html>

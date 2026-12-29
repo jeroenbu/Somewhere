@@ -1,3 +1,4 @@
+import { locale, t, translateMarkup } from "./i18n.ts";
 import { geoPath } from "d3-geo";
 import type { Point } from "./game.ts";
 import { outline, projection } from "./practice.ts";
@@ -18,9 +19,9 @@ type Entry = Visit & {
   wishlist: boolean;
 };
 
-// Elke ronde krijgt een eigen sleutel, ook als twee vensters tegelijk spelen.
+// Each round gets its own key, even when two tabs are playing at once.
 const prefix = "somewhere.atlas.v1.";
-const formatter = new Intl.DateTimeFormat("nl-NL", {
+const formatter = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -35,11 +36,11 @@ export function saveVisit(visit: Visit): void {
   try {
     localStorage.setItem(prefix + crypto.randomUUID(), JSON.stringify(entry));
   } catch {
-    // Als de browser opslag weigert, blijft de ronde gewoon speelbaar.
+    // Storage failures must not interrupt play.
     const warning = document.createElement("p");
     warning.setAttribute("role", "status");
     warning.className = "log-warning";
-    warning.textContent = "Ronde niet bewaard. Controleer je browseropslag.";
+    warning.textContent = t("Ronde niet bewaard. Controleer je browseropslag.");
     document.querySelector(".log-warning")?.remove();
     document.body.append(warning);
     setTimeout(() => warning.remove(), 6000);
@@ -59,7 +60,7 @@ function readEntry(key: string): Entry {
     !validPoint(entry.actual) || !validPoint(entry.guess) ||
     (entry.note !== undefined && typeof entry.note !== "string") ||
     [entry.km, entry.year, entry.guessedYear].some((n) => n !== undefined && !Number.isFinite(n))
-  ) throw Error("Onleesbare ronde");
+  ) throw Error("Unreadable round");
   return entry;
 }
 
@@ -102,6 +103,7 @@ export function openAtlas(root: HTMLElement): void {
         </div>
       </div>
     </section>`;
+  translateMarkup(root);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     root.querySelector<T>(".travel-log " + selector)!;
   const status = find(".log-status");
@@ -119,11 +121,11 @@ export function openAtlas(root: HTMLElement): void {
         visits.set(key, readEntry(key));
       } catch {
         unreadable.push(key);
-        status.textContent = "Onleesbare rondes ontbreken in het overzicht en de export.";
+        status.textContent = t("Onleesbare rondes ontbreken in het overzicht en de export.");
       }
     }
   } catch {
-    status.textContent = "Deze browser blokkeert lokale opslag.";
+    status.textContent = t("Deze browser blokkeert lokale opslag.");
   }
   const path = geoPath(projection);
   const flags = ["favorite", "wishlist"] as const;
@@ -144,8 +146,8 @@ export function openAtlas(root: HTMLElement): void {
     download.disabled = !visits.size;
     clear.disabled = !visits.size && !unreadable.length;
     find(".log-empty").textContent = rows.length ? "" : visits.size
-      ? "Geen rondes in deze selectie."
-      : "Speel je eerste ronde om je atlas te vullen.";
+      ? t("Geen rondes in deze selectie.")
+      : t("Speel je eerste ronde om je atlas te vullen.");
     function dot(point: Point, style: string, radius: number) {
       const [x, y] = projection([point.lng, point.lat])!;
       const circle = document.createElementNS(marks.namespaceURI!, "circle");
@@ -162,7 +164,7 @@ export function openAtlas(root: HTMLElement): void {
       const date = document.createElement("small");
       date.textContent = formatter.format(new Date(entry.played));
       button.textContent = (entry.favorite ? "★ " : "") +
-        (mode === "year" ? entry.year + " · " : "") + entry.title;
+        (mode === "year" ? entry.year + " · " : "") + t(entry.title);
       button.append(date);
       button.setAttribute("aria-current", String(key === active[0]));
       button.onclick = () => {
@@ -191,13 +193,13 @@ export function openAtlas(root: HTMLElement): void {
     }
     if (guess) dot(guess, "guess", 10);
     if (actual) dot(actual, "start", 7);
-    find("h2").textContent = entry.title;
+    find("h2").textContent = t(entry.title);
     find(".log-result").textContent = [
-      km !== undefined && km.toLocaleString("nl-NL", { maximumFractionDigits: 1 }) + " km ernaast",
-      year !== undefined && "Opname " + year,
-      guessedYear !== undefined && "Jouw gok " + guessedYear,
+      km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
+      year !== undefined && t("Opname") + " " + year,
+      guessedYear !== undefined && t("Jouw gok") + " " + guessedYear,
     ].filter(Boolean).join(" · ");
-    find(".log-note").textContent = entry.note ?? "";
+    find(".log-note").textContent = entry.guessedYear !== undefined ? t(entry.note ?? "") : entry.note ?? "";
     for (const flag of flags) {
       const toggle = find(`[data-flag="${flag}"]`);
       toggle.setAttribute("aria-pressed", String(entry[flag]));
@@ -209,7 +211,7 @@ export function openAtlas(root: HTMLElement): void {
           visits.set(key, updated);
           render(key);
         } catch {
-          status.textContent = "Wijziging niet opgeslagen. Open je atlas opnieuw.";
+          status.textContent = t("Wijziging niet opgeslagen. Open je atlas opnieuw.");
         }
       };
     }
@@ -223,7 +225,7 @@ export function openAtlas(root: HTMLElement): void {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   clear.onclick = () => {
-    if (!confirm("Alle rondes, ook onleesbare, en favorieten uit deze atlas definitief wissen?")) return;
+    if (!confirm(t("Alle rondes, ook onleesbare, en favorieten uit deze atlas definitief wissen?"))) return;
     try {
       for (const key of unreadable) localStorage.removeItem(key);
       unreadable.length = 0;
@@ -231,9 +233,9 @@ export function openAtlas(root: HTMLElement): void {
         localStorage.removeItem(key);
         visits.delete(key);
       }
-      status.textContent = "Atlas gewist.";
+      status.textContent = t("Atlas gewist.");
     } catch {
-      status.textContent = "Niet alle rondes konden worden gewist.";
+      status.textContent = t("Niet alle rondes konden worden gewist.");
     }
     filter.value = "all";
     render();

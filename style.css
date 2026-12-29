@@ -111,7 +111,7 @@ summary {
 }
 #street {
   height: 100%;
-  /* Houd de interne lagen van Street View onder het kaartpaneel. */
+  /* Keep Street View layers below the map panel. */
   isolation: isolate;
 }
 #panel {
@@ -321,4 +321,22 @@ input {
   body:has(#menu:not([hidden]), #start:not([hidden])) {
     background-image: linear-gradient(90deg, #faf3e3ed, #faf3e3c9 38%, transparent 64%), url(/coast.svg);
   }
+}
+#language {
+  font-size: 15px;
+  padding: 8px;
+  max-width: 46vw;
+  border: 1px solid #153e3d40;
+  border-radius: 20px;
+  background: #fffcf2ed;
+}
+@media (max-width: 480px) {
+  #menu h1, #start h1 {
+    font-size: clamp(32px, 10.6vw, 48px);
+    overflow-wrap: anywhere;
+  }
+  #menu nav a {
+    flex-direction: column;
+  }
+  #status { overflow-wrap: anywhere; }
 }

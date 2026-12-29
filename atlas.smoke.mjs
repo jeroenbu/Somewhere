@@ -66,7 +66,7 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem("ander")), "bewaren");
     await page.evaluate(async () => {
       const { saveVisit } = await import("/atlas.ts");
-      Storage.prototype.setItem = () => { throw Error("Geen opslag"); };
+      Storage.prototype.setItem = () => { throw Error("Storage unavailable"); };
       saveVisit({ title: "Test" });
     });
     assert.match(await page.innerText(".log-warning"), /niet bewaard/);

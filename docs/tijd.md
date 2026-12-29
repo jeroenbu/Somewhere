@@ -1,13 +1,13 @@
-# Het beeldarchief
+# The image archive
 
-**Wanneer ben ik?** gebruikt lokaal opgeslagen archieffoto’s. Raad telkens één opnamejaar of kies **Foto’s op volgorde** om vijf beelden van oud naar nieuw te ordenen. Bij **Vergelijk één plek op twee momenten** zet je een foto en een historische prent van dezelfde plek op volgorde. Het jaartal van de prent hoort bij het afgebeelde moment. Daarom doet die prent alleen mee aan de vergelijking.
+**When am I?** uses archival photographs stored locally. Guess the year each photo was taken, or choose **Order the photos** to arrange five images from oldest to newest. In **Compare one place at two points in time**, put a photograph and a historical print of the same place in chronological order. The print’s year refers to the moment it depicts, so it appears only in this comparison.
 
-Bij **Waar én wanneer?** bevestig je plaats en jaar samen. De afstand is hemelsbreed tot de afgebeelde plek, bij stadsgezichten bij benadering. De tijdafwijking staat daar los van. De atlas bewaart de uitkomst van afzonderlijke jaargokken en gecombineerde rondes in de browser.
+In **Where and when?**, submit your place and year together. The game measures straight-line distance to the location shown, which is approximate for city views. It reports the difference in years separately. The atlas saves results for individual year guesses and combined rounds in your browser.
 
-**De plek van vandaag** gebruikt dezelfde combinatie. Elk etmaal vanaf 00.00 UTC selecteert het spel de volgende foto uit de collectie. Met dezelfde versie van het spel en een juiste systeemklok krijgt iedereen hetzelfde beeld. Na de laatste foto begint de cyclus opnieuw.
+**Place of the day** uses the same combination. At midnight UTC, the game selects the next photograph in the collection. Everyone with the same game version and an accurate system clock sees the same picture. After the last photo, the cycle starts again.
 
-## Herkomst en uitbreiding
+## Sources and adding images
 
-[Het bronregister](../history/archive.ts) bevat per beeld de maker of collectie, het jaartal, de afgebeelde plek, de vermelde rechten en een link naar de beschrijving op Wikimedia Commons. Daar staan ook de oorspronkelijke archiefverwijzingen en de grondslag voor publiek domein of CC0. De geografische reikwijdte van de rechten verschilt per bron. De lokale JPEG-bestanden zijn afkomstig van Wikimedia Commons. Waar mogelijk zijn kleinere versies gebruikt. Bijschriften op enkele afdrukken blijven tijdens het raden buiten beeld.
+The [catalogue](../history/archive.ts) lists the creator or collection, year, location, stated usage rights and a link to the Wikimedia Commons description for each image. These descriptions include the original archive references and explain the public domain status or CC0 dedication. The geographic scope of the rights varies by source. The local JPEG files come from Wikimedia Commons, using smaller versions where available. The game hides captions printed on some images until players submit their guesses.
 
-Gebruik voor de fotoreeks alleen beelden met een controleerbaar opnamejaar, een herkenbare locatie en passende gebruiksrechten. Kies een vrij nummer voor het JPEG-bestand en het bijbehorende record. Bewaar bestaande nummers. De volgordepuzzel vergt verschillende jaren binnen een reeks. Test ook of de afbeelding zelf de oplossing niet weggeeft.
+Only add photos with a verifiable year, a recognisable location and suitable usage rights. Pick an unused number for the JPEG file and its matching catalogue entry. Keep existing numbers unchanged. Each photo in a chronological puzzle needs a different year. Check that the image itself does not give away the answer.

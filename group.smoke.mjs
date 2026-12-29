@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -6,9 +7,15 @@ const browser = await chromium.launch({ channel: "msedge", headless: true });
 const servers = [];
 const errors = [];
 
-async function player(width, height) {
+async function player(width, height, mock = false) {
   const server = await createServer({
     mode: "demo",
+    ...(mock && {
+      define: { "import.meta.env.VITE_GOOGLE_MAPS_KEY": JSON.stringify("test") },
+      resolve: { alias: {
+        "@googlemaps/js-api-loader": fileURLToPath(new URL("./maps.mock.mjs", import.meta.url)),
+      } },
+    }),
     cacheDir: "node_modules/.vite-group-" + servers.length,
     server: { port: 0, strictPort: false, hmr: false },
   });
@@ -18,8 +25,8 @@ async function player(width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.setDefaultTimeout(15000);
   page.on("pageerror", e => errors.push(e.message));
-  // STUN gebruikt UDP en valt buiten page.route. Controleer de configuratie
-  // en geef alleen lokale kandidaten door aan de echte WebRTC-verbinding.
+  // STUN uses UDP outside page.route. Check the configuration, then
+  // pass only local candidates to the real WebRTC connection.
   await page.addInitScript(() => {
     window.serversUsed = [];
     window.RTCPeerConnection = class extends RTCPeerConnection {
@@ -30,8 +37,12 @@ async function player(width, height) {
     };
   });
   await page.route("**/*", route => {
+    if (route.request().url() === url + "api/quota") {
+      page.reserved = (page.reserved || 0) + 1;
+      return route.fulfill({ status: page.full ? 429 : 200, json: { allowed: true, remaining: 5, limit: 6 } });
+    }
     if (route.request().url().startsWith(url)) return route.continue();
-    errors.push("Onverwacht netwerkverzoek");
+    errors.push("Unexpected network request");
     return route.abort();
   });
   await page.goto(url + "#groep");
@@ -52,19 +63,22 @@ async function pair(host, guest) {
   await host.click("#g-connect");
   await host.waitForSelector("#g-start");
   await guest.waitForSelector("#g-leave");
+  await host.waitForSelector("#g-invite");
 }
 
 try {
   const host = await player(1366, 768);
   const guest = await player(390, 844);
   const third = await player(1366, 768);
+  await host.fill("#g-name", "Host");
+  await guest.fill("#g-name", "Gast");
   await third.click("#g-advanced summary");
   await third.fill("#g-stun", "");
   await guest.click("#g-join");
   await guest.fill("#g-input", "ongeldig");
   await guest.click("#g-connect");
   await guest.waitForSelector("#g-join");
-  assert.match(await guest.innerText("#g-status"), /Controleer/);
+  assert.match(await guest.innerText("#g-connect-status"), /Controleer/);
   await pair(host, guest);
   await pair(host, third);
   for (const page of [host, guest]) {
@@ -72,6 +86,13 @@ try {
       [{ urls: "stun:stun.cloudflare.com:3478" }]);
   }
   assert.deepEqual(await third.evaluate(() => window.serversUsed), [[]]);
+  await guest.click("#g-chat summary");
+  await guest.fill("#g-chat input", "<b>Samen?</b>");
+  await guest.click("#g-chat button");
+  await host.click("#g-chat summary");
+  await host.locator("#g-chat [role=log]").getByText("<b>Samen?</b>", {exact:false}).first().waitFor();
+  assert.equal(await host.locator("#g-chat b").count(), 0);
+  assert.match(await host.innerText("#g-chat [role=log]"), /Gast/);
   await host.click("#g-practice");
   for (const [index, page] of [host, guest, third].entries()) {
     await page.waitForSelector("#g-map svg");
@@ -89,7 +110,8 @@ try {
     assert.equal(await page.locator("#g-map circle").count(), 4);
     assert.match(await page.innerText("#g-result"), /Jij · .+ km/);
   }
-  await host.click("#g-next");
+  await host.click("#g-again");
+  await host.click("#g-photos");
   for (const page of [host, guest, third]) {
     await page.waitForSelector("#g-photo img");
     assert.equal(await page.getAttribute("#g-photo img", "data-print"),
@@ -106,8 +128,71 @@ try {
     assert.equal(await page.locator("#g-result li").count(), 2);
     assert.equal(await page.evaluate(() => localStorage.length), 2);
   }
+  await host.click("#g-again");
+  await host.selectOption("#g-mode", "both");
+  await host.selectOption("#g-style", "coop");
+  await host.click("#g-photos");
+  await host.click("#g-map svg");
+  await host.fill("#g-year", "1917");
+  await host.click("#g-guess");
+  await guest.click("#g-confirm");
+  await guest.click("#g-map svg");
+  await guest.fill("#g-year", "1966");
+  await guest.click("#g-guess");
+  await host.waitForFunction(() => document.querySelectorAll("#g-proposals button").length === 2);
+  await host.click("#g-confirm");
+  await guest.click("#g-confirm");
+  for (const page of [host, guest]) {
+    await page.waitForSelector("#g-result li");
+    assert.match(await page.innerText("#g-result"), /Samen.*1966.*km.*jaar.*Totaal/);
+  }
+  await host.click("#g-next");
+  await guest.waitForSelector("#g-year");
+  assert.equal(await guest.inputValue("#g-year"), "");
+  await host.click("#g-again");
+  await host.selectOption("#g-mode", "when");
+  await host.selectOption("#g-style", "versus");
+  await host.selectOption("#g-count", "1");
+  await host.click("#g-photos");
+  for (const page of [host, guest]) {
+    await page.fill("#g-year", "1945");
+    assert.equal(await page.isVisible("#g-map"), false);
+    await page.click("#g-guess");
+  }
+  await guest.waitForSelector("#g-result li");
+  assert.match(await guest.innerText("#g-status"), /Eindstand/);
+  assert.doesNotMatch(await guest.innerText("#g-result li:first-child"), /km/);
+  assert.match(await host.innerText("#g-chat [role=log]"), /Samen/);
+
+  const first = await player(1366, 768, true);
+  const second = await player(390, 844, true);
+  await pair(first, second);
+  await first.selectOption("#g-mode", "street");
+  await first.selectOption("#g-style", "coop");
+  second.full = true;
+  await first.click("#g-photos");
+  await second.click("#g-accept");
+  await first.waitForSelector("#g-start");
+  assert.equal(await first.evaluate(() => window.calls.viewers), 0);
+  assert.equal(await second.evaluate(() => window.calls.panoramas), 0);
+  second.full = false;
+  await first.click("#g-photos");
+  await second.click("#g-accept");
+  for (const page of [first, second]) {
+    await page.waitForSelector("#g-street > div");
+    assert.equal(page.reserved, 2);
+  }
+  assert.equal(await second.evaluate(() => window.calls.requestedPano), "test");
+  await second.evaluate(() => window.mockStreet.setPov({heading:75,pitch:1}));
+  await first.click("#g-players button");
+  await first.waitForFunction(() => window.mockStreet.getPov().heading === 75);
+  await second.click("#g-map svg");
+  await second.click("#g-guess");
+  await first.click("#g-confirm");
+  await second.click("#g-confirm");
+  await first.waitForSelector("#g-result li");
   assert.deepEqual(errors, []);
-  console.log("Drie lokale servers en drie spelers via WebRTC OK");
+  console.log("Group play and simulated Street View via WebRTC OK");
 } finally {
   await browser.close();
   for (const server of servers) await server.close();

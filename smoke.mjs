@@ -35,7 +35,7 @@ async function newPage(server, viewport, quota) {
         if (quota) return quota(route);
       } else return route.continue();
     }
-    errors.push("Onverwacht netwerkverzoek");
+    errors.push("Unexpected network request");
     return route.abort();
   });
   await page.goto(url);
@@ -44,8 +44,18 @@ async function newPage(server, viewport, quota) {
 
 async function practice(server, width, height) {
   const page = await newPage(server, { width, height });
+  const missing = await page.evaluate(async () => {
+    const { prepareStreet } = await import("/panorama.ts");
+    try {
+      await prepareStreet("test");
+    } catch (error) {
+      return error.message;
+    }
+  });
+  assert.match(missing, /geen lokale Street View-sleutel/);
   await page.click('a[href="#oefenen"]');
-  // Simuleer een voorgrondlaag van Street View in de oefenronde.
+  await page.waitForSelector("#game:not([hidden])");
+  // Simulate a foreground Street View layer over the practice scene.
   await page.addStyleTag({
     content: "#street::after { content: ''; position: absolute; inset: 0; z-index: 1000; }",
   });
@@ -99,7 +109,7 @@ async function checkStart(server, deniedRound, status) {
   assert.equal(calls.panoramas, deniedRound - 1);
   assert.equal(calls.libraries > 0, deniedRound > 1);
   await page.close();
-  console.log("Reservering", deniedRound, status, "OK");
+  console.log("Reservation", deniedRound, status, "OK");
 }
 
 async function playSeries(server) {
@@ -135,7 +145,52 @@ async function playSeries(server) {
   }
   await page.waitForSelector("#menu");
   await page.close();
-  console.log("Drie rondes op de plek OK");
+  console.log("Three stationary rounds OK");
+}
+
+async function sharedStreet(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 390, height: 844 }, (route) => {
+    assert.equal(route.request().method(), "POST");
+    reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5 - reservations, limit: 5 } });
+  });
+  const result = await page.evaluate(async () => {
+    const { prepareStreet, showStreet } = await import("/panorama.ts");
+    const start = await prepareStreet({ lat: 52.01, lng: 4.01 });
+    const joined = await prepareStreet(start.pano);
+    const requested = window.calls.requestedPano;
+    const viewers = window.calls.viewers;
+    const root = document.createElement("div");
+    document.body.append(root);
+    const street = showStreet(root, joined.pano);
+    street.follow({ pano: "next", heading: 120, pitch: -40, zoom: 2 });
+    street.follow({ pano: "invalid", heading: 120, pitch: 120, zoom: 3 });
+    const view = street.view();
+    street.close();
+    const failures = [];
+    for (const pano of ["missing", "different", "unauthorized"]) {
+      try {
+        await prepareStreet(pano);
+      } catch (error) {
+        failures.push(error.message);
+      }
+    }
+    return { start, joined, requested, viewers, view, failures,
+      closed: !root.childElementCount && !window.mockStreet.getVisible() };
+  });
+  assert.equal(reservations, 5);
+  assert.equal(result.viewers, 0);
+  assert.deepEqual(result.start, result.joined);
+  assert.deepEqual(result.start.actual, { lat: 52, lng: 4 });
+  assert.equal(result.requested, result.start.pano);
+  assert.deepEqual(result.view, { pano: "next", heading: 120, pitch: -40, zoom: 2 });
+  assert(result.closed);
+  assert.match(result.failures[0], /startbeeld/);
+  assert.match(result.failures[1], /startpanorama/);
+  assert.match(result.failures[2], /facturering/);
+  await page.close();
+  console.log("Shared panorama and following a player OK");
 }
 
 try {
@@ -148,6 +203,7 @@ try {
   }
   const mock = await serve(true);
   try {
+    await sharedStreet(mock);
     await playSeries(mock);
     for (const status of [429, 503]) {
       await checkStart(mock, 1, status);

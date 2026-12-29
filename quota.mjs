@@ -13,7 +13,7 @@ export function openQuota(path) {
     ) STRICT
   `);
   const read = db.prepare("SELECT used FROM usage WHERE day = ?");
-  // Eén atomaire reservering, ook als meerdere vensters tegelijk starten.
+  // Reserve atomically, even when multiple windows start simultaneously.
   const reserve = db.prepare(`
     INSERT INTO usage(day, used) VALUES (?, 1)
     ON CONFLICT(day) DO UPDATE SET used = used + 1 WHERE used < ?

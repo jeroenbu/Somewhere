@@ -1,50 +1,50 @@
-# Street View lokaal instellen
+# Setting up Street View locally
 
-Voor interactieve panorama’s heb je een eigen Google Cloud-project met actieve facturering nodig. Gebruik een apart project voor Somewhere. Controleer eerst de [tarieven](https://developers.google.com/maps/billing-and-pricing/pricing) en [beschikbare quota](https://developers.google.com/maps/billing-and-pricing/manage-costs). Een budgetmelding waarschuwt je, maar stopt het gebruik niet. Als je geen kostenrisico wilt lopen, gebruik dan de oefenronde.
+Interactive panoramas require a Google Cloud project with billing enabled. Use a separate project for Somewhere. Check [pricing](https://developers.google.com/maps/billing-and-pricing/pricing) and [available quotas](https://developers.google.com/maps/billing-and-pricing/manage-costs) first. Budget alerts warn you when spending reaches a threshold, but usage can continue. To avoid any risk of charges, use the practice round.
 
-Maak in de [Google Cloud Console](https://console.cloud.google.com/projectcreate) een project of kies een bestaand project en controleer de [facturering](https://console.cloud.google.com/billing). Kies daarna één van de twee routes hieronder. Heb je al een beperkte sleutel, ga dan direct naar **Sleutel lokaal opslaan**.
+Create a project in the [Google Cloud Console](https://console.cloud.google.com/projectcreate) or select an existing one and check its [billing settings](https://console.cloud.google.com/billing). Choose one of the two setup methods below. If you already have a restricted key, skip to [Save the key locally](#save-the-key-locally).
 
-### Via de Google Cloud Console
+### Using the Google Cloud Console
 
-1. Controleer bovenaan of het juiste project is geselecteerd. Open de [Maps JavaScript API](https://console.cloud.google.com/apis/library/maps-backend.googleapis.com) en kies **Enable**.
-2. Open [Credentials](https://console.cloud.google.com/apis/credentials) en kies **Create credentials → API key**. Als de introductiewizard al een sleutel heeft gemaakt, bewerk die dan.
-3. Kies bij **Application restrictions** voor **Websites**. Voeg uitsluitend `http://127.0.0.1:5173/*` toe.
-4. Kies bij **API restrictions** voor **Restrict key**, selecteer alleen **Maps JavaScript API** en klik op **Save**. Controleer de [beveiligingsrichtlijnen van Google](https://developers.google.com/maps/api-security-best-practices).
+1. Check the project selected at the top of the page. Open the [Maps JavaScript API](https://console.cloud.google.com/apis/library/maps-backend.googleapis.com) and select **Enable**.
+2. Open [Credentials](https://console.cloud.google.com/apis/credentials) and select **Create credentials → API key**. If the setup wizard already created a key, edit that key.
+3. Under **Application restrictions**, select **Websites**. Add only `http://127.0.0.1:5173/*`.
+4. Under **API restrictions**, select **Restrict key**, choose only **Maps JavaScript API** and click **Save**. Review [Google’s security guidelines](https://developers.google.com/maps/api-security-best-practices).
 
-### Via de Google Cloud CLI, ook voor een AI-assistent
+### Using the Google Cloud CLI with or without an AI assistant
 
-Gebruik PowerShell 7 en de [Google Cloud CLI](https://cloud.google.com/sdk/docs/install). Meld je zelf aan met `gcloud auth login`. Controleer met `gcloud auth list` welk account actief is. Vervang `somewhere-demo` door de **project-ID** van je eigen ontwikkelproject. De eerste opdracht toont het plan zonder Google aan te roepen.
+Use PowerShell 7 and the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install). Sign in yourself with `gcloud auth login`. Run `gcloud auth list` to check which account is active. Replace `somewhere-demo` with the **project ID** of your development project. The first command shows the plan without contacting Google.
 
 ```powershell
 pwsh -NoProfile -File ./setup-google.ps1 -ProjectId somewhere-demo
 ```
 
-Voer de volgende stap alleen uit als je in dat project services mag activeren en een sleutel mag aanmaken:
+Run the next command only if you have permission to enable services and create a key in that project.
 
 ```powershell
 pwsh -NoProfile -File ./setup-google.ps1 -ProjectId somewhere-demo -Apply
 ```
 
-[Het script](../setup-google.ps1) controleert de actieve aanmelding en bestaande facturering, activeert de Maps JavaScript API en de API Keys API en vraagt [een beperkte browsersleutel](https://docs.cloud.google.com/sdk/gcloud/reference/services/api-keys/create) aan met de vaste ID `somewhere-local`. Het koppelt geen factureringsaccount en haalt de sleutelwaarde niet op. De aanvraag loopt op de achtergrond. Controleer in **Credentials** of de sleutel is aangemaakt en beide beperkingen hierboven kloppen. Een bestaande sleutel blijft intact.
+[The script](../setup-google.ps1) checks the active account and existing billing configuration, enables the Maps JavaScript API and the API Keys API, and requests a [restricted browser key](https://docs.cloud.google.com/sdk/gcloud/reference/services/api-keys/create) with the fixed ID `somewhere-local`. It leaves existing keys intact and never links a billing account or retrieves the key value. The request runs in the background. In **Credentials**, verify that the key was created and both restrictions match the settings above.
 
-### Sleutel lokaal opslaan
+### Save the key locally
 
-1. Maak naast `package.json` het bestand `.env.local` als het nog ontbreekt. Gebruik [.env.example](../.env.example) als voorbeeld.
-2. Vul in je editor de sleutel direct achter het gelijkteken in:
+1. If needed, create `.env.local` next to `package.json`. Use [.env.example](../.env.example) as a template.
+2. In your editor, enter the key immediately after the equals sign.
 
    ```dotenv
    VITE_GOOGLE_MAPS_KEY=
    ```
 
-3. Sla op en herstart zo nodig met `npm run dev`. Open exact [http://127.0.0.1:5173/](http://127.0.0.1:5173/). De websitebeperking geldt niet voor `localhost` of een andere poort.
-4. Kies **Waar ben ik?** Je ziet nu de kaartkeuze en het resterende aantal rondes. Zie je nog de oefenronde, controleer dan de bestandsnaam en de naam van de variabele. Bij een Google-fout controleer je de projectkeuze, facturering en beide beperkingen.
+3. Save the file and restart the server with `npm run dev` if needed. Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) exactly as shown. The website restriction excludes `localhost` and other ports.
+4. Select **Where am I?** You should see the map selection and the number of rounds remaining. If you still see the practice round, check the file name and variable name. For Google errors, check the selected project, billing and both key restrictions.
 
-Git negeert `.env.local`. Deel de sleutel niet via chat, logs of commits. De browser ontvangt de sleutel bij gebruik. Houd de ontwikkelserver daarom lokaal en laat de beperkingen actief.
+Git ignores `.env.local`. Keep the key out of chat, logs and commits. The browser receives the key during use, so keep the development server local and leave the restrictions in place.
 
-De [Street View Service](https://developers.google.com/maps/documentation/javascript/reference/street-view-service) zoekt op locatie of panorama-ID. De optionele `imageDate` hoort bij het startbeeld. Er is geen zoekfilter voor een historische maand.
+The [Street View Service](https://developers.google.com/maps/documentation/javascript/reference/street-view-service) searches by location or panorama ID. The optional `imageDate` refers to the starting image. The service has no search filter for a specific historical month.
 
-## Daglimiet
+## Daily limit
 
-De lokale Vite-server telt per startpanorama één ronde, vóór het eerste Google-verzoek van die ronde. Ook een mislukte of afgebroken start telt mee. Rondkijken en door de straat bewegen tellen niet apart. De grens staat in `dailyLimit` in [quota.mjs](../quota.mjs). Alle browsers op dezelfde server delen de teller in `.somewhere/usage.sqlite`. De dag wisselt om middernacht in Los Angeles.
+The local Vite server counts one round per starting panorama before the first Google request of that round. Failed and cancelled starts count too. Looking around and moving down the street do not count as additional rounds. The limit is set by `dailyLimit` in [quota.mjs](../quota.mjs). All browsers using the same server share the counter in `.somewhere/usage.sqlite`. A new day starts at midnight in Los Angeles.
 
-Bij een volle of onbereikbare teller start geen nieuwe Street View-ronde. Een potje kan daardoor tussentijds stoppen. De teller begrenst alleen dit spel. Gebruik buiten de app en andere installaties vallen erbuiten. De teller garandeert geen maximale Google-factuur. De statische build laat Street View weg en gebruikt de lokale sleutel niet.
+If the counter is unavailable or the daily limit has been reached, no new Street View round can start. This can interrupt a game. The counter covers only this installation of Somewhere. Other installations and activity outside the app fall outside its scope. It cannot cap your Google bill. The static build excludes Street View and never uses your local key.

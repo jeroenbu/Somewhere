@@ -55,7 +55,7 @@
   max-height: 58vh;
   margin: auto;
 }
-/* Houd gedrukte plaatsnamen en jaartallen verborgen tot de onthulling. */
+/* Hide printed place names and dates until the reveal. */
 :is(.album, #g-round):not(.revealed) img[data-print="1"] {
   clip-path: inset(0 0 7% 0);
 }

@@ -19,7 +19,7 @@ async function play(url, route, width, height) {
   await page.route("**/*", request => {
     const target = request.request().url();
     if (target.startsWith(url) && !target.startsWith(url + "api/")) return request.continue();
-    errors.push("Onverwacht netwerkverzoek");
+    errors.push("Unexpected network request");
     return request.abort();
   });
   await page.goto(url + "#" + route);

@@ -32,3 +32,67 @@ export function yearDifference(a: number, b: number) {
 export function chronological<T extends { year: number }>(items: T[]) {
   return items.toSorted((a, b) => a.year - b.year);
 }
+
+export type Answer = { pin?: Point; year?: number };
+export type Score = { km?: number; years?: number };
+
+export function validAnswer(answer: Answer, where: boolean, when: boolean) {
+  const pin = answer?.pin;
+  return !!answer && (where
+    ? !!pin && Number.isFinite(pin.lat) && Number.isFinite(pin.lng)
+      && Math.abs(pin.lat) <= 90 && Math.abs(pin.lng) <= 180
+    : pin === undefined)
+    && (when
+      ? Number.isInteger(answer.year) && answer.year! >= 1800 && answer.year! <= new Date().getFullYear()
+      : answer.year === undefined);
+}
+
+export function scoreAnswer(answer: Answer, actual: Point, year?: number): Score {
+  return {
+    km: answer.pin && distance(answer.pin, actual),
+    years: year !== undefined && answer.year !== undefined
+      ? yearDifference(year, answer.year) : undefined,
+  };
+}
+
+export function addScore(total: Score, round: Score): Score {
+  return {
+    km: round.km === undefined ? total.km : (total.km ?? 0) + round.km,
+    years: round.years === undefined ? total.years : (total.years ?? 0) + round.years,
+  };
+}
+
+// The host keeps individual answers private until the last player submits.
+export class Ballot {
+  proposals = new Map<number, Answer>();
+  votes = new Map<number, Answer>();
+  selected?: number;
+  revision = 0;
+
+  propose(id: number, answer: Answer) {
+    this.proposals.set(id, answer);
+    this.select(id);
+  }
+
+  select(id: number) {
+    if (!this.proposals.has(id)) return;
+    this.selected = id;
+    this.votes.clear();
+    this.revision++;
+  }
+
+  confirm(id: number, revision: number) {
+    const chosen = this.proposals.get(this.selected!);
+    if (chosen && revision === this.revision) this.votes.set(id, chosen);
+  }
+
+  leave(id: number) {
+    this.proposals.delete(id);
+    this.votes.delete(id);
+    if (this.selected === id) {
+      this.selected = undefined;
+      this.votes.clear();
+      this.revision++;
+    }
+  }
+}

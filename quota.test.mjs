@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openQuota, dailyLimit } from "./quota.mjs";
 
-test("De laatste reservering slaagt, de volgende wordt geweigerd", () => {
+test("The last reservation succeeds and the next one is denied", () => {
   const quota = openQuota(":memory:");
   const now = new Date("2026-07-12T06:59:59Z");
   for (let i = 1; i <= dailyLimit; i++) {
@@ -22,7 +22,7 @@ test("De laatste reservering slaagt, de volgende wordt geweigerd", () => {
   assert.equal(quota.check(true, now).allowed, false);
   quota.close();
 });
-test("Pacific middernacht in de winter", () => {
+test("Pacific midnight in winter", () => {
   const quota = openQuota(":memory:");
   quota.check(true, new Date("2026-12-29T07:59:59Z"));
   assert.equal(

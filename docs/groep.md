@@ -1,25 +1,41 @@
-# Samen spelen
+# Playing together
 
-Iedereen draait dezelfde versie van Somewhere op de eigen computer. Gebruik bijvoorbeeld `npm run demo`, open het adres achter **Local** in de terminal en kies **Samen spelen**. De poorten mogen per computer verschillen. Je hoeft geen webserver via internet bereikbaar te maken.
+Everyone runs the same version of Somewhere on their own computer. For example, run `npm run demo`, open the address shown next to **Local** in the terminal and select **Play together**. Players can use different port numbers. Each player’s game server stays local.
 
-## Verbinding maken
+## Connecting
 
-1. Kies een organisator. Open op elke computer **Samen spelen**. De standaardinstellingen zijn bedoeld voor spelen via internet.
-2. De organisator kiest **Een spel organiseren** en deelt de volledige code privé met één gast.
-3. De gast kiest **Meedoen met een spel**, plakt de code en kiest **Verbinden**. Stuur de antwoordcode privé terug.
-4. De organisator plakt het antwoord in het openstaande veld en kiest **Verbinden**. Wacht tot de verbinding is bevestigd. Herhaal voor elke extra gast met een nieuwe uitnodiging.
-5. Kies **Eerst oefenen** voor de illustratie of **Start de fotoreis** om direct met historische foto's te beginnen. Iedereen wijst zelf een plek aan en bevestigt de gok. Zodra alle spelers hebben geantwoord, toont de kaart de genummerde gokken en de werkelijke plek in oranje. De organisator kiest de volgende foto.
+Choose a screen name if you like. By default, you exchange two codes. With a [self-hosted pairing service](./koppelen.md), you share just six characters and the browser sends the answer automatically.
 
-Houd het tabblad open. Gaat een verbinding verloren, dan kan de organisator met de overige spelers verder. Na vertrek van de organisator of de laatste gast eindigt het spel. Maak voor een nieuwe groep nieuwe codes. Tussentijds opnieuw aansluiten kan nog niet.
+1. Choose a host. Open **Play together** on each computer. The default settings are intended for playing over the internet.
+2. The host selects **Host a game** and privately shares the full invitation code with one guest.
+3. The guest selects **Join a game**, pastes the code and selects **Connect**. The guest then sends the answer code back to the host privately.
+4. The host pastes the answer into the open field and selects **Connect**. Wait for confirmation and repeat with a fresh invitation for each additional guest.
+5. Choose **Explore together** or **Versus**, the challenge and the number of rounds. Select **Practise first** for a single illustrated practice round or **Start game** to begin the chosen challenge.
 
-## Gegevens en bereikbaarheid
+## Playing a round
 
-De codes bevatten tijdelijke verbindingsgegevens en kunnen IP-adressen bevatten. Deel ze uitsluitend met vertrouwde medespelers via een privékanaal. De organisator maakt met elke gast een eigen WebRTC-datakanaal. Deelnemers laden foto's lokaal en sturen hun gok naar de organisator. Die stuurt de fotokeuze en na de laatste gok alle antwoorden door. Alleen je eigen resultaat komt in je lokale atlas. Deze spelvorm gebruikt geen Street View, Google-sleutel of dagteller.
+The host can ask players to guess the place, the year or both from a photograph. In **Versus**, a check mark shows who has finished. The game reveals all guesses once the last player confirms. Marker numbers and colours match the players listed at the top. The game keeps separate totals for distance in kilometres and time in years. Smaller differences are better.
 
-Bij het maken van een uitnodiging of antwoord gebruikt Somewhere standaard de [STUN-server van Cloudflare](https://developers.cloudflare.com/realtime/turn/faq/). Die ziet je IP-adres en helpt een direct bereikbaar adres te vinden. Het spelverkeer gaat rechtstreeks tussen de spelers. Onder **Geavanceerd** kun je vóór het verbinden een andere vertrouwde server invullen of het veld leegmaken. Wil je volledig lokaal spelen, maak het veld dan op elke computer leeg. Bij herladen geldt weer de standaardinstelling.
+In **Explore together**, anyone can suggest a place, a year or both. The newest suggestion is selected automatically. Select an earlier suggestion to bring it back. Everyone confirms the same choice. Changing the selection clears all previous confirmations. If the player who made the selected suggestion leaves, choose again.
 
-Sommige routers en firewalls laten geen rechtstreekse verbinding toe. Er is geen terugval op een TURN-server die het spelverkeer doorstuurt. Lukt het niet, kies dan **Annuleren**, controleer de netwerkinstellingen en wissel nieuwe codes uit.
+Expand **Group chat** to discuss the round. The host forwards messages to the group. Each browser keeps up to 150 lines in memory. New guests receive no previous messages. The atlas excludes screen names and chat messages. Select **New game** to reset the scores and keep the group connected.
 
-## Controle
+## Street View
 
-`node group.smoke.mjs` start drie afzonderlijke lokale demoservers en drie browsercontexten in Edge. De test controleert een ongeldige code, WebRTC-koppeling, rondes, onthulling, vertrek van een gast en lokale opslag op desktop- en telefoonformaat. Voor een controle over internet zijn twee computers op verschillende netwerken nodig. Controleer daarop ook de fotokeuze en de gezamenlijke onthulling.
+On each computer, use `npm run dev` with a [separate restricted key](./google-setup.md). The host can select Street View once all players have configured a key. At the start of each round, the host reserves a slot in their local daily quota. Guests confirm that they want to join each round and reserve a slot on their own computer. If someone declines, a reservation fails or a panorama fails to load, everyone returns to the game selection screen. Existing reservations still count.
+
+The host shares the panorama ID. Each player loads the view locally and can move around independently. In **Explore together**, select **Follow** to follow another player’s position and viewing direction. The game always measures distance from the starting panorama. Each key stays on its own machine.
+
+Keep the tab open. If a guest disconnects, the host can continue with the remaining players. The game ends when the host or the last guest leaves. Exchange new codes to form a new group. Players cannot yet rejoin a game in progress.
+
+## Privacy and connectivity
+
+Manual codes contain temporary connection details that may include IP addresses. Share them only with trusted players over a private channel. The host opens a separate WebRTC data channel with each guest. Players load photos locally and send their guesses to the host. The host shares the photo selection and reveals all answers after the final guess. Your local atlas saves only your own result. The illustration and photos require no Google key.
+
+When creating an invitation or answer, Somewhere uses [Cloudflare’s STUN server](https://developers.cloudflare.com/realtime/turn/faq/) by default. It sees your IP address and helps find an address that other players can reach directly. Game traffic travels directly between players. Before connecting, open **Advanced** to enter a different trusted server or clear the field. For fully local play, clear the field on every computer. Reloading the page restores the default.
+
+Some routers and firewalls block direct connections. There is no TURN relay to forward traffic if a direct connection fails. If you cannot connect, select **Cancel**, check your network settings and exchange new codes.
+
+## Testing
+
+`node group.smoke.mjs` runs three players with local photos and two with simulated panoramas on separate local servers in Edge. It checks invalid codes, WebRTC connections, rounds, shared results, guest departure and local storage at desktop and phone sizes. To test over the internet, use two computers on different networks. Check that everyone sees the same photo and receives the results together.

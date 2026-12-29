@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { archive, thenAndNow } from "./history/archive.ts";
 
-test("Archiefbeelden hebben een lokaal JPEG-bestand, een bron en een plaats", () => {
+test("Archive records have a local JPEG, attribution and coordinates", () => {
   for (const p of [...archive, ...thenAndNow]) {
     const data = readFileSync(new URL(`./history/${p.id}.jpg`, import.meta.url));
     assert.equal(data.readUInt16BE(), 0xffd8);
@@ -15,7 +15,7 @@ test("Archiefbeelden hebben een lokaal JPEG-bestand, een bron en een plaats", ()
   }
 });
 
-test("De volgordepuzzel heeft een eenduidige oplossing", () => {
+test("The timeline has an unambiguous solution", () => {
   assert.ok(archive.length >= 5);
   for (const items of [archive, thenAndNow]) {
     assert.equal(new Set(items.map(p => p.year)).size, items.length);
