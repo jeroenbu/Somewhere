@@ -643,7 +643,7 @@ async function discovery(server) {
   await page.clock.fastForward(31000);
   assert.ok(await page.isHidden("header .countdown"));
   const span = await page.evaluate(() => window.calls.bounds.map(p => p.lat));
-  assert.ok(Math.max(...span) - Math.min(...span) >= 3, "timeout must show the surroundings");
+  assert.ok(Math.max(...span) - Math.min(...span) >= 3, "timeout must show the surroundings: " + JSON.stringify(span));
   assert.match(await page.innerText("#answer"), /0 punten/);
   assert.ok(await page.isEnabled("#guess"));
   assert.equal(reservations, 3);
