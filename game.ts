@@ -1,4 +1,4 @@
-import type { DutchArea, Place, WorldArea } from "./locations.ts";
+import type { Catalogue, Region, ListArea, Place, WorldArea } from "./locations.ts";
 
 export const earthRadius = 6371.0088;
 export type Point = { lat: number; lng: number };
@@ -199,20 +199,26 @@ export function progress(newestFirst: Performance[]) {
   return { size, recent: average(0), previous: newestFirst.length > 1 ? average(size) : undefined };
 }
 
+export const descriptions = { unknown: "Nederlandse buurt", rural: "landelijke omgeving", urban: "dichte bebouwing", mixed: "gemengde bebouwing" };
+
 export function settlement(density: number) {
   if (density < 0) return "unknown";
   if (density < 500) return "rural";
   return density >= 1500 ? "urban" : "mixed";
 }
 
-export function selectDutch(pool: DutchArea[], keys: Set<string>, level: Difficulty) {
-  return pool.filter(p => (!keys.size || keys.has(p.code) || keys.has("P:" + p.province)
-    || keys.has("M:" + p.municipality)) && (level === "mixed"
-    || settlement(p.density) === (level === "easy" ? "urban" : "rural")));
+function matchesDensity(density: number, level: Difficulty) {
+  return level === "mixed" || settlement(density) === (level === "easy" ? "urban" : "rural");
 }
 
-// Even-odd membership handles islands and holes in the local CBS boundaries.
-export function insideArea(area: DutchArea, point: Point) {
+export function selectDutch(pool: ListArea[], keys: Set<string>, level: Difficulty) {
+  return pool.filter(p => (!keys.size || keys.has("C:NL") || keys.has(p.code) || keys.has("P:" + p.province)
+    || keys.has("M:" + p.municipality)) && matchesDensity(p.density, level));
+}
+
+// Even-odd membership handles islands and holes in the simplified boundaries.
+export function insideArea(area: Pick<ListArea, "boundary" | "constraint">, point: Point) {
+  if (area.constraint && !insideArea({ boundary: area.constraint }, point)) return false;
   const x = point.lng * 1e5, y = point.lat * 1e5;
   let inside = false;
   for (const ring of area.boundary) {
@@ -224,8 +230,8 @@ export function insideArea(area: DutchArea, point: Point) {
   return inside;
 }
 
-export function dutchPoint(area: DutchArea, random = Math.random): Point {
-  const radius = settlement(area.density) === "rural" ? 0.012 : 0.003;
+export function listPoint(area: ListArea, random = Math.random): Point {
+  const radius = area.foreign ? 0.008 : settlement(area.density) === "rural" ? 0.012 : 0.003;
   for (let i = 0; i < 12; i++) {
     const point = { lat: area.lat + (2 * random() - 1) * radius,
       lng: area.lng + (2 * random() - 1) * radius * 1.6 };
@@ -236,13 +242,14 @@ export function dutchPoint(area: DutchArea, random = Math.random): Point {
 
 // Exclude areas already played in this game. Relax history only
 // when a narrow selection runs out of fresh or sufficiently distant options.
-export function dutchCandidates(pool: DutchArea[], recent: string[], random = Math.random, played: Place[] = []) {
+export function listCandidates(pool: ListArea[], recent: string[], random = Math.random, played: Place[] = []) {
   const byCode = new Map(pool.map(area => [area.code, area]));
-  const past = recent.map(id => byCode.get(id)).filter((area): area is DutchArea => !!area);
+  const past = recent.map(id => byCode.get(id)).filter((area): area is ListArea => !!area);
   const used = new Set(recent);
-  const provinces = new Set(past.slice(0, 4).map(p => p.province));
+  const group = (p: ListArea) => p.group ?? p.province;
+  const provinces = new Set(past.slice(0, 4).map(group));
   const towns = new Set([...past.slice(0, 12).map(p => p.municipality), ...recent.slice(0, 5)]);
-  const candidates: DutchArea[] = [];
+  const candidates: ListArea[] = [];
   const prefer = <T>(items: T[], test: (item: T) => boolean) => {
     const matches = items.filter(test);
     return matches.length ? matches : items;
@@ -259,8 +266,8 @@ export function dutchCandidates(pool: DutchArea[], recent: string[], random = Ma
       if (oldest) choices = [oldest];
     }
     choices = prefer(choices, p => past.slice(0, 10).every(q => distance(p, q) >= 3));
-    const province = pick(prefer([...new Set(choices.map(p => p.province))], p => !provinces.has(p)));
-    const region = choices.filter(p => p.province === province);
+    const province = pick(prefer([...new Set(choices.map(group))], p => !provinces.has(p)));
+    const region = choices.filter(p => group(p) === province);
     const town = pick(prefer([...new Set(region.map(p => p.municipality))], name => !towns.has(name)));
     const candidate = pick(region.filter(p => p.municipality === town));
     candidates.push(candidate);
@@ -271,10 +278,11 @@ export function dutchCandidates(pool: DutchArea[], recent: string[], random = Ma
   return candidates;
 }
 
-export function dutchBounds(areas: DutchArea[]) {
+export function listBounds(areas: ListArea[]) {
   let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
-  for (const p of areas) {
-    for (const ring of p.boundary) {
+  const shapes = new Set(areas.map(p => p.constraint ?? p.boundary));
+  for (const shape of shapes) {
+    for (const ring of shape) {
       for (let i = 0; i < ring.length; i += 2) {
         west = Math.min(west, ring[i]);
         east = Math.max(east, ring[i]);
@@ -284,4 +292,69 @@ export function dutchBounds(areas: DutchArea[]) {
     }
   }
   return { west: west / 1e5, east: east / 1e5, south: south / 1e5, north: north / 1e5 };
+}
+
+export const regionKey = (region: Region) => "R:" + region.country + ":" + region.parent;
+export const cityKey = (p: WorldArea) => "CITY:" + [p.country, p.lat, p.lng].join(":");
+
+// A city search represents a labelled 3 km zone, clipped to its administrative area.
+// Use a centre and up to four further anchors for multi-round city games.
+function cityZone(p: WorldArea) {
+  function offset(angle: number, km: number) {
+    const degrees = km / earthRadius * 180 / Math.PI;
+    return {
+      lat: p.lat + degrees * Math.cos(angle),
+      lng: p.lng + degrees * Math.sin(angle) / Math.cos(p.lat * Math.PI / 180),
+    };
+  }
+  const boundary = [Array.from({ length: 64 }, (_, i) => {
+    const point = offset(i * Math.PI / 32, 3);
+    return [Math.round(point.lng * 1e5), Math.round(point.lat * 1e5)];
+  }).flat()];
+  return { boundary, anchors: [p, ...Array.from({ length: 4 }, (_, i) => offset(i * Math.PI / 2, 1.8))] };
+}
+
+export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficulty) {
+  const domestic = selectDutch(data.neighbourhoods, keys, level);
+  if (!keys.size) return domestic;
+  const result = new Map(domestic.map(p => [p.code, keys.has("C:NL") ? { ...p, group: "NL" } : p]));
+  const byCode = new Map(data.neighbourhoods.map(p => [p.code, p]));
+  for (const town of data.localities) {
+    if (keys.has("C:NL") || !keys.has(town.id) || keys.has("P:" + town.province) || keys.has("M:" + town.municipality)) continue;
+    const density = town.density ?? -1;
+    const anchors = town.codes.length ? town.codes.map(code => byCode.get(code)!) : [{
+      code: town.id, title: town.name, municipality: town.municipality, neighbourhood: town.name,
+      province: town.province, country: "Nederland", density, lat: town.lat, lng: town.lng,
+      boundary: town.boundary, clue: descriptions[settlement(density)],
+    }];
+    for (const area of anchors) {
+      if (!result.has(area.code) && matchesDensity(area.density, level)) {
+        result.set(area.code, { ...area, constraint: town.boundary, group: town.id,
+          title: town.name === area.neighbourhood ? area.title : area.neighbourhood + " · " + town.name });
+      }
+    }
+  }
+  for (const region of data.regions) {
+    const parent = region.parent && keys.has(regionKey(region));
+    const whole = parent || keys.has(region.id) || keys.has("C:" + region.country);
+    for (const id of region.ids) {
+      const area = data.worldAreas[id];
+      if (!whole && !keys.has(cityKey(area))) continue;
+      if (level !== "mixed" && area.kind !== (level === "easy" ? "city" : "road")) continue;
+      const zone = whole ? undefined : cityZone(area);
+      const group = keys.has("C:" + region.country) ? region.country
+          : parent ? regionKey(region) : whole ? region.id : cityKey(area);
+      for (const [i, point] of (zone?.anchors ?? [area]).entries()) {
+        const code = "W:" + id + ":" + i;
+        const candidate: ListArea = {
+          code, country: area.country, province: region.names[0], group,
+          title: area.title, municipality: area.title, neighbourhood: area.title,
+          lat: point.lat, lng: point.lng, clue: area.clue, density: -1, foreign: area,
+          boundary: region.boundary, constraint: zone?.boundary,
+        };
+        if (insideArea(candidate, point)) result.set(code, candidate);
+      }
+    }
+  }
+  return [...result.values()];
 }

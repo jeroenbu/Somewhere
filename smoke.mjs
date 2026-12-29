@@ -113,6 +113,44 @@ async function checkStart(server, deniedRound, status) {
   console.log("Reservation", deniedRound, status, "OK");
 }
 
+async function mixedSelection(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 360, height: 800 }, route => {
+    if (route.request().method() === "POST") reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
+  });
+  await page.click('a[href="#waar"]');
+  await page.selectOption("#region", "Mijn gebieden");
+  await page.click("#play");
+  await page.waitForSelector("#error:not(:empty)");
+  assert.equal(reservations, 0);
+  for (const [term, key] of [["Friesland", "P:Friesland"], ["Antwerpen", "NE:BEL-3480"],
+    ["Toscane", "R:IT:Toscana"], ["Bretagne", "R:FR:Bretagne"], ["Hoogerheide", "BAG:1000"]]) {
+    await page.fill("#areas .search", term);
+    await page.click('#areas .matches [data-key="' + key + '"]');
+  }
+  await page.fill(".list-name", "Reis");
+  await page.click("#areas .save");
+  await page.reload();
+  await page.selectOption("#region", "Mijn gebieden");
+  await page.selectOption(".saved", { label: "Reis" });
+  assert.equal(await page.locator("#areas .chosen button").count(), 5);
+  await page.selectOption("#language", "en");
+  assert.match(await page.innerText(".chosen"), /Tuscany/);
+  assert.match(await page.innerText(".chosen"), /Hoogerheide · Locality/);
+  await page.selectOption("#rounds", "5");
+  await page.click("#play");
+  for (let i = 1; i <= 5; i++) {
+    await page.waitForFunction(n => window.calls.fits === 2 * n - 1, i);
+    await page.click("#map");
+    await page.click("#guess");
+    await page.click("#guess");
+  }
+  assert.equal(reservations, 5);
+  await page.close();
+  console.log("International search, saved lists and mixed rounds OK");
+}
+
 async function areaSelection(server) {
   let reservations = 0;
   const page = await newPage(server, { width: 360, height: 800 }, route => {
@@ -364,6 +402,7 @@ try {
     await dailyRound(newPage, mock, 390, true);
     await worldGame(mock);
     await sharedStreet(mock);
+    await mixedSelection(mock);
     await areaSelection(mock);
     await regionalHistory(mock);
     await playSeries(mock);

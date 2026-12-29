@@ -6,6 +6,12 @@ export default ({ command, mode }) => ({
   ...(command === "serve" && mode !== "demo"
     ? {}
     : { envDir: false, envPrefix: [] }),
+  // Cache the shared world catalogue independently of application changes.
+  build: {
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: "world-data", test: /world\.json$/ }] } },
+    },
+  },
   server: {
     host: "127.0.0.1",
     port: 5173,

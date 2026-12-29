@@ -1,30 +1,62 @@
-import { selectDutch, type Difficulty } from "./game.ts";
-import { loadNetherlands } from "./locations.ts";
-import { localize, t, translateMarkup } from "./i18n.ts";
+import { cityKey, regionKey, selectAreas, type Difficulty } from "./game.ts";
+import { areaName } from "./world.ts";
+import { listCatalogue } from "./locations.ts";
+import { language, localize, t, translateMarkup } from "./i18n.ts";
 import "./areas.css";
 
 type List = { id: string; name: string; keys: string[] };
 const storage = "somewhere.areas.v1";
 const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
-  .replace(/[^a-z0-9]+/g, " ").trim();
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement, rounds: HTMLSelectElement) {
-  const catalogue = await loadNetherlands();
-  const options = new Map<string, { type: string; title: string; context: string; index: string }>();
+  const catalogue = await listCatalogue();
+  const map = document.querySelector<HTMLSelectElement>("#region")!;
+  const options = new Map<string, { type: string; title: string; context: string; index: string; country: string; names?: string[] }>();
   const aliases = new Map([["Friesland", "Fryslân"], ["'s-Gravenhage", "Den Haag"], ["'s-Hertogenbosch", "Den Bosch"]]);
-  function add(key: string, type: string, title: string, context = "") {
-    if (!options.has(key)) options.set(key, { type, title, context,
-      index: normalize(title + " " + context + " " + (aliases.get(title) ?? "")) });
+  const countries = ["nl", "en", "de", "fr"].map(locale => new Intl.DisplayNames([locale], { type: "region" }));
+  function add(key: string, type: string, title: string, context = "", country = "NL", names?: string[]) {
+    if (!options.has(key)) options.set(key, { type, title, context, country, names,
+      index: normalize([title, context, aliases.get(title), ...(names ?? []), country].join(" ")) });
   }
-  for (const p of catalogue) {
+  function addCountry(country: string) {
+    const names = countries.map(c => c.of(country)!);
+    add("C:" + country, "Land", names[0], "", country, [names[0], ...names]);
+  }
+  addCountry("NL");
+  for (const p of catalogue.neighbourhoods) {
     add("P:" + p.province, "Provincie", p.province);
     add("M:" + p.municipality, "Gemeente", p.municipality, p.province);
     add(p.code, "Buurt", p.neighbourhood, p.municipality + " · " + p.province);
   }
 
+  for (const p of catalogue.localities) {
+    add(p.id, "Woonplaats", p.name, p.municipality + " · " + p.province);
+  }
+  const parents: Record<string, string[]> = {
+    Toscana: ["Toscana", "Toscane", "Tuscany", "Toskana", "Toscane"],
+    Bretagne: ["Bretagne", "Bretagne", "Brittany", "Bretagne", "Bretagne"],
+    Flemish: ["Flemish", "Vlaanderen", "Flanders", "Flandern", "Flandre"],
+    Walloon: ["Walloon", "Wallonië", "Wallonia", "Wallonien", "Wallonie"],
+  };
+  const antwerp = ["Antwerp", "Antwerpen", "Antwerp", "Antwerpen", "Anvers"];
+  aliases.set("Paris", "Parijs");
+  aliases.set("London", "Londen Londres");
+  aliases.set("Florence", "Firenze");
+  for (const r of catalogue.regions) {
+    addCountry(r.country);
+    if (r.parent) add(regionKey(r), "Regio", r.parent, "", r.country, parents[r.parent]);
+    add(r.id, r.country === "BE" ? "Provincie" : "Deelgebied", r.names[0], r.parent ?? "", r.country, r.names);
+    for (const id of r.ids) {
+      const area = catalogue.worldAreas[id];
+      if (area.kind === "city" || area.kind === "town")
+        add(cityKey(area), "Plaats · 3 km", area.title, r.names[0], r.country, area.title === "Antwerp" ? antwerp : undefined);
+    }
+  }
+
   root.innerHTML = `<label>Mijn gebieden<select class="saved"></select></label>
     <details><summary>Gebieden kiezen</summary>
-      <input class="search" type="search" placeholder="Zoek provincie, gemeente of buurt" aria-label="Zoek provincie, gemeente of buurt">
+      <input class="search" type="search" placeholder="Zoek land, regio, gemeente, plaats of buurt" aria-label="Zoek land, regio, gemeente, plaats of buurt">
       <div class="matches"></div><div class="chosen"></div>
       <input class="list-name" maxlength="60" placeholder="Naam van de lijst" aria-label="Naam van de lijst">
       <div class="list-actions">
@@ -53,11 +85,14 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     lists = data;
   } catch { message = "Lijsten niet beschikbaar. Je kunt wel spelen."; }
 
-  function pool() { return selectDutch(catalogue, chosen, difficulty.value as Difficulty); }
+  function pool() {
+    if (!chosen.size && map.value === "Mijn gebieden") return [];
+    return selectAreas(catalogue, chosen, difficulty.value as Difficulty);
+  }
   function coverage() {
     const count = pool().length;
     const label = find(".coverage");
-    label.textContent = count === 1 ? t("1 buurt op dit niveau") : t("{n} buurten op dit niveau", { n: count });
+    label.textContent = count === 1 ? t("1 startgebied op dit niveau") : t("{n} startgebieden op dit niveau", { n: count });
     if (count < Number(rounds.value)) label.textContent += " · " + t("Kies minder rondes, een ander niveau of meer gebieden.");
     label.classList.toggle("short", count < Number(rounds.value));
   }
@@ -65,11 +100,16 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     const record = options.get(key)!;
     const button = document.createElement("button");
     button.dataset.key = key;
-    button.textContent = (selected ? "− " : "+ ") + record.title + " · " + t(record.type)
-      + (record.context ? " · " + record.context : "");
+    const index = ["nl", "en", "de", "fr"].indexOf(language) + 1;
+    const title = record.names?.[index] || record.title;
+    const context = parents[record.context]?.[index] || record.context;
+    button.textContent = (selected ? "− " : "+ ") + title + " · " + t(record.type)
+      + (context ? " · " + context : "")
+      + (record.type === "Land" ? "" : " · " + areaName(record.country));
     button.onclick = () => {
       if (selected) chosen.delete(key);
       else chosen.add(key);
+      map.value = "Mijn gebieden";
       dirty = true;
       message = "";
       search.value = "";
@@ -83,13 +123,15 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     result.replaceChildren();
     const query = normalize(search.value);
     if (!query) return;
+    const exact = (row: { title: string; names?: string[] }) =>
+      Number([row.title, ...(row.names ?? [])].some(name => name && normalize(name) === query));
     const hits = [...options].filter(([key, row]) => !chosen.has(key) && row.index.includes(query))
-      .sort(([, a], [, b]) => Number(normalize(b.title) === query) - Number(normalize(a.title) === query) || a.index.indexOf(query) - b.index.indexOf(query));
+      .sort(([, a], [, b]) => exact(b) - exact(a) || a.index.indexOf(query) - b.index.indexOf(query));
     for (const [key] of hits.slice(0, 12)) result.append(item(key, false));
     if (!hits.length) result.textContent = t("Geen gebieden gevonden.");
   }
   function render() {
-    saved.replaceChildren(new Option(t("Heel Nederland"), ""));
+    saved.replaceChildren(new Option(t(map.value === "Mijn gebieden" ? "Nieuwe lijst" : "Heel Nederland"), ""));
     for (const list of lists) saved.add(new Option(list.name, list.id));
     if (dirty) saved.add(new Option(t("Niet opgeslagen"), "draft"));
     saved.value = dirty ? "draft" : active;
@@ -102,6 +144,7 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
   }
   function choose(id: string) {
     const list = lists.find(row => row.id === id);
+    if (list) map.value = "Mijn gebieden";
     active = list?.id ?? "";
     chosen.clear();
     list?.keys.forEach(key => chosen.add(key));
@@ -134,12 +177,18 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     const list = { id: active || crypto.randomUUID(), name: title, keys: [...chosen] };
     store([...lists.filter(row => row.id !== active), list], list.id);
   };
-  find(".clear").onclick = () => choose("");
+  find(".clear").onclick = () => { map.value = "Nederland"; choose(""); };
   find(".remove").onclick = () => {
     if (active && confirm(t("Deze lijst verwijderen?"))) store(lists.filter(row => row.id !== active), "");
   };
   difficulty.addEventListener("change", coverage);
   rounds.addEventListener("change", coverage);
+  function show() {
+    if (map.value === "Nederland") choose("");
+    if (map.value === "Mijn gebieden") { find<HTMLDetailsElement>("details").open = true; render(); }
+  }
+  map.addEventListener("change", show);
+  show();
   localize(root, render);
   return { pool, restricted: () => chosen.size > 0 };
 }

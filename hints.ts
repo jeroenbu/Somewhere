@@ -2,7 +2,7 @@ import { hintCount } from "./score.ts";
 import { t, localize, translateMarkup } from "./i18n.ts";
 import { areaName } from "./world.ts";
 import { nearbyCity } from "./game.ts";
-import { worldAreas, type Place, type WorldArea } from "./locations.ts";
+import { worldAreas, type ListArea, type Place, type WorldArea } from "./locations.ts";
 import "./hints.css";
 
 const continents: Record<string, string> = {
@@ -29,6 +29,8 @@ function hints(place?: Place, region?: string) {
     t("Je staat op een eiland in de Noordzee."),
     t("Nederland"), t("Noord-Holland"),
   ];
+  const foreign = (place as ListArea).foreign;
+  if (foreign) place = foreign;
   const result = [t("Let op de wegmarkeringen, de rijrichting en de taal op borden.")];
   if (region !== "Nederland") {
     if (region !== "Europa") {

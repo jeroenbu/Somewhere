@@ -1,9 +1,9 @@
 import { scoreLabel } from "./score.ts";
 import { centreGuessMap, checkQuota, createGuessMap, hasStreet, prepareStreet, StreetError, streetOptions } from "./panorama.ts";
 import { startHints } from "./hints.ts";
-import { dailyRandom, pickWorld, distance, curatedOrder, dutchBounds, historyLimit, dutchCandidates, withinRadius, type Point } from "./game.ts";
+import { dailyRandom, pickWorld, distance, curatedOrder, listBounds, historyLimit, listCandidates, withinRadius, type Point } from "./game.ts";
 import { areaName, remember, worldPicker, worldTitle } from "./world.ts";
-import { mapNames, type DutchArea, pools, worldAreas, type Place, type WorldArea } from "./locations.ts";
+import { mapNames, type ListArea, pools, worldAreas, type Place, type WorldArea } from "./locations.ts";
 import { renderMap, texel } from "./practice.ts";
 import { openAtlas, previousVisits, saveVisit } from "./atlas.ts";
 import { locale, t, localize, translatedText, translateMarkup } from "./i18n.ts";
@@ -23,7 +23,9 @@ const radius = () => Number(select("radius"));
 let circle: google.maps.Circle | undefined;
 const curatedKey = "somewhere.curated.recent.v1";
 let curated: Place[] = [];
-let national: DutchArea[] = [];
+const usesLists = (region: string) => region === "Nederland" || region === "Mijn gebieden";
+let askProvince = false;
+let listPool: ListArea[] = [];
 let bounds: google.maps.LatLngBoundsLiteral | undefined;
 let lists: ReturnType<typeof import("./areas.ts").areaLists> | undefined;
 function loadLists() {
@@ -34,7 +36,7 @@ function loadLists() {
       el("difficulty").querySelector("select")!, el("rounds") as HTMLSelectElement))
       .catch(() => {
         lists = undefined;
-        root.textContent = t("De Nederlandse gebieden konden niet laden.");
+        root.textContent = t("De gebieden konden niet laden.");
         throw new StreetError(root.textContent);
       });
   }
@@ -50,7 +52,7 @@ function recentTitles() {
 }
 
 function rememberPlace(place: Place) {
-  const id = "code" in place ? (place as DutchArea).code : place.title;
+  const id = "code" in place ? (place as ListArea).code : place.title;
   recent = [...new Set([id, ...recent])].slice(0, historyLimit);
   try { localStorage.setItem(curatedKey, JSON.stringify(recent)); } catch { /* Session only. */ }
 }
@@ -86,10 +88,10 @@ async function openPage() {
     for (const name of mapNames) region.add(new Option(name, name));
     translateMarkup(region);
     region.onchange = () => {
-      el("difficulty").hidden = !["Wereld", "Nederland"].includes(region.value);
-      el("areas").hidden = region.value !== "Nederland";
+      el("difficulty").hidden = region.value !== "Wereld" && !usesLists(region.value);
+      el("areas").hidden = !usesLists(region.value);
       el("error").textContent = "";
-      if (region.value === "Nederland") void loadLists().catch(() => {});
+      if (usesLists(region.value)) void loadLists().catch(() => {});
     };
     if (route === "oefenen") play.click();
     return;
@@ -168,8 +170,8 @@ async function next() {
   translatedText(el("answer"), () => "");
   el("hints").hidden = true;
   const random = daily ? dailyRandom() : Math.random;
-  if (useStreet && select("region") === "Nederland") {
-    curated = dutchCandidates(national, recent, random, targets.slice(0, round));
+  if (useStreet && usesLists(select("region"))) {
+    curated = listCandidates(listPool, recent, random, targets.slice(0, round));
   }
   const target = daily ? (tried: WorldArea[]) => pickWorld(worldAreas, [], "mixed", tried, random)
     : select("region") === "Wereld" ? pick : curated;
@@ -215,7 +217,7 @@ async function next() {
     if (bounds) map.fitBounds(bounds, 28);
     else centreGuessMap(map, select("region"));
   }
-  usage = startHints(el("hints"), targets[round], select("region"));
+  usage = startHints(el("hints"), targets[round], askProvince ? "Nederland" : select("region"));
   phase = "guess";
 }
 play.onclick = async () => {
@@ -225,20 +227,22 @@ play.onclick = async () => {
   try {
     if (useStreet) {
       const region = select("region");
-      const province = region === "Nederland";
-      const selection = province ? await loadLists() : undefined;
-      if (selection) national = selection.pool();
-      const pool = province ? national : pools[region];
+      const custom = usesLists(region);
+      const selection = custom ? await loadLists() : undefined;
+      if (selection) listPool = selection.pool();
+      const province = custom && listPool.every(p => !p.foreign);
+      askProvince = province;
+      const pool = custom ? listPool : pools[region];
       const count = daily ? 1 : Number(select("rounds"));
-      if (province && pool.length < count)
+      if (custom && pool.length < count)
         throw new StreetError(t("Kies minder rondes, een ander niveau of meer gebieden."));
-      bounds = selection?.restricted() ? dutchBounds(national) : undefined;
+      bounds = selection?.restricted() ? listBounds(listPool) : undefined;
       targets = new Array(count);
       if (region !== "Wereld") {
         recent = recentTitles();
-        if (!province) curated = curatedOrder(pool, recent);
+        if (!custom) curated = curatedOrder(pool, recent);
       }
-      el("area-label").hidden = province && new Set(national.map(p => p.province)).size === 1;
+      el("area-label").hidden = custom && new Set(listPool.map(p => province ? p.province : p.country)).size === 1;
       translatedText(el("area-label").querySelector("span")!, () => province ? t("Provincie") : t("Land"));
       area.value = "";
       const names = new Set(pool.map((p) => province ? p.province! : p.country));
@@ -268,7 +272,8 @@ guess.onclick = () => {
   const km = distance(pin, actual);
   total += km;
   const target = targets[round - 1];
-  const title = () => target && select("region") === "Wereld" ? worldTitle(target as WorldArea)
+  const world = select("region") === "Wereld" ? target as WorldArea : (target as ListArea)?.foreign;
+  const title = () => world ? worldTitle(world)
     : target?.title ?? "Vuurtoren van Texel";
   el("extras").hidden = true;
   el("clue").hidden = false;
@@ -296,7 +301,7 @@ guess.onclick = () => {
       (round === targets.length && round > 1 ? " · " + t("Totaal {distance}", { distance: format(total) }) : "");
     el("answer").append(" · " + scoreLabel(km, help.hints, help.meta));
     if (target && area.value) {
-      const province = select("region") === "Nederland";
+      const province = askProvince;
       const correct = province ? target.province! : target.country;
       const label = province ? t("Provincie") : t("Land");
       el("answer").append(" · " + (area.value === correct

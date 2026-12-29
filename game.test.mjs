@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { interiorPoint, outline } from "./neighbourhood.mjs";
-import { dutchBounds, insideArea, dutchPoint, selectDutch, dutchCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "./game.ts";
-import { dutchAreas, pools } from "./locations.ts";
+import { selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "./game.ts";
+import { worldAreas, dutchAreas, pools } from "./locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
   test(`${region} has unique and valid starting points for a full game`, () => {
@@ -189,7 +189,7 @@ test("The Dutch catalogue covers every province and municipality with unique int
   assert.ok(national.length > 14000);
   for (const p of national) {
     assert.ok(insideArea(p, p), p.code);
-    assert.ok(insideArea(p, dutchPoint(p, () => 0.9)), p.code);
+    assert.ok(insideArea(p, listPoint(p, () => 0.9)), p.code);
   }
   for (const level of ["easy", "mixed", "hard"]) {
     const pool = selectDutch(national, new Set(), level);
@@ -199,7 +199,7 @@ test("The Dutch catalogue covers every province and municipality with unique int
     if (level === "mixed") assert.equal(pool.length, national.length);
     const recent = [];
     for (let i = 0; i < 5; i++) {
-      const area = dutchCandidates(pool, recent.map(p => p.code), () => 0)[0];
+      const area = listCandidates(pool, recent.map(p => p.code), () => 0)[0];
       assert.ok(recent.every(p => p.province !== area.province && distance(p, area) >= 3));
       recent.unshift(area);
     }
@@ -213,8 +213,8 @@ test("Dutch lists combine overlapping levels once and keep retries within the ch
   const small = selectDutch(national, new Set(["BU03440121", "BU03440123"]), "easy");
   assert.equal(small.length, 2);
   assert.equal(selectDutch(small, new Set(), "hard").length, 0);
-  assert.ok(dutchCandidates(small, small.map(p => p.code), () => 0, [small[0]]).every(p => p === small[1]));
-  assert.equal(dutchCandidates(small, [], () => 0, small).length, 0);
+  assert.ok(listCandidates(small, small.map(p => p.code), () => 0, [small[0]]).every(p => p === small[1]));
+  assert.equal(listCandidates(small, [], () => 0, small).length, 0);
 });
 
 test("Boundary sampling excludes holes and handles separate islands", () => {
@@ -223,7 +223,64 @@ test("Boundary sampling excludes holes and handles separate islands", () => {
   const area = { boundary: polygons.flat().map(outline) };
   const [lng, lat] = interiorPoint(polygons);
   assert.ok(insideArea(area, { lat, lng }));
-  assert.deepEqual(dutchBounds([area]), { south: 0, north: 12, west: 0, east: 12 });
+  assert.deepEqual(listBounds([area]), { south: 0, north: 12, west: 0, east: 12 });
   assert.ok(!insideArea(area, { lat: 4, lng: 4 }));
   assert.ok(insideArea(area, { lat: 11.5, lng: 11.5 }));
+});
+
+const shapes = name => JSON.parse(gunzipSync(readFileSync(new URL(name, import.meta.url))));
+const catalogue = { neighbourhoods: national, worldAreas,
+  localities: shapes("./localities.bin"), regions: shapes("./regions.bin") };
+const selection = (...keys) => selectAreas(catalogue, new Set(keys), "mixed");
+
+test("Every BAG locality has an interior anchor and namesakes can be selected independently", () => {
+  const { localities } = catalogue;
+  const byCode = new Map(national.map(p => [p.code, p]));
+  assert.ok(localities.length > 2400);
+  for (const town of localities) {
+    assert.ok(insideArea(town, town));
+    for (const code of town.codes) assert.ok(insideArea(town, byCode.get(code)));
+  }
+  const small = localities.find(p => !p.codes.length);
+  assert.equal(selection(small.id)[0].code, small.id);
+  const namesakes = localities.filter(p => p.name === "Broekhuizen");
+  assert.ok(new Set(namesakes.map(p => p.municipality)).size > 1);
+  for (const town of namesakes) {
+    const pool = selection(town.id);
+    assert.ok(pool.length && pool.every(p => p.group === town.id && insideArea(town, listPoint(p))));
+  }
+});
+
+test("Mixed lists rotate through the four requested areas and deduplicate overlapping regions", () => {
+  const keys = ["P:Friesland", "NE:BEL-3480", "R:IT:Toscana", "R:FR:Bretagne"];
+  const pool = selection(...keys);
+  const played = [];
+  for (let i = 0; i < keys.length; i++) {
+    played.unshift(listCandidates(pool, played.map(p => p.code), () => 0, played)[0]);
+  }
+  assert.deepEqual(new Set(played.map(p => p.country)), new Set(["Nederland", "BE", "IT", "FR"]));
+  assert.equal(selection("C:BE", keys[1]).length, selection("C:BE").length);
+  assert.equal(selection("P:Noord-Brabant", "BAG:1000").length, selection("P:Noord-Brabant").length);
+  assert.equal(selection("C:NL", "BAG:1000").length, national.length);
+  assert.equal(selection("NE:missing").length, 0);
+});
+
+test("International anchors match their country and region, city zones stay local", () => {
+  for (const region of catalogue.regions) {
+    for (const id of region.ids) {
+      assert.equal(worldAreas[id].country, region.country);
+      assert.ok(insideArea(region, worldAreas[id]));
+    }
+  }
+  const city = worldAreas.find(p => p.title === "Antwerp" && p.country === "BE" && p.kind === "city");
+  const key = cityKey(city);
+  const pool = selection(key);
+  assert.equal(pool.length, 5);
+  for (const area of pool) {
+    const point = listPoint(area, () => 0.99);
+    assert.ok(insideArea(area, point) && distance(city, point) <= 3);
+    assert.ok(!insideArea(area, { ...city, lat: city.lat + 0.03 }));
+  }
+  assert.equal(selectAreas(catalogue, new Set([key]), "hard").length, 0);
+  assert.equal(selection("NE:BEL-3480", key).length, selection("NE:BEL-3480").length);
 });

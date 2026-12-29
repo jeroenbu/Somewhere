@@ -1,5 +1,5 @@
 import catalogue from "./world.json" with { type: "json" };
-import { settlement, type Point } from "./game.ts";
+import { descriptions, settlement, type Point } from "./game.ts";
 
 export type Place = Point & { title: string; country: string; province?: string; clue: string };
 function place(title: string, country: string, lat: number, lng: number, clue: string): Place {
@@ -98,9 +98,13 @@ export const pools: Record<string, Place[]> = {
   "Langs het water": journey("Amsterdam", "Utrecht", "Rotterdam", "Stockholm", "Urk", "Dordrecht", "Lissabon"),
 };
 
-export type DutchArea = Place & {
+export type ListArea = Place & {
   code: string;
   neighbourhood: string;
+  // A selected locality or city zone can further restrict a starting area.
+  constraint?: number[][];
+  group?: string;
+  foreign?: WorldArea;
   boundary: number[][];
   municipality: string;
   province: string;
@@ -112,9 +116,7 @@ type Municipality = {
   areas: [string, string, number, number, number][];
 };
 
-const descriptions = { unknown: "Nederlandse buurt", rural: "landelijke omgeving", urban: "dichte bebouwing", mixed: "gemengde bebouwing" };
-
-export function dutchAreas(groups: Municipality[], boundaries: Record<string, number[][]>): DutchArea[] {
+export function dutchAreas(groups: Municipality[], boundaries: Record<string, number[][]>): ListArea[] {
   return groups.flatMap(group => group.areas.map(([code, name, lat, lng, density]) => ({
     code, neighbourhood: name, boundary: boundaries[code], lat, lng, density, municipality: group.name, country: "Nederland",
     province: group.province === "Fryslân" ? "Friesland" : group.province,
@@ -123,7 +125,7 @@ export function dutchAreas(groups: Municipality[], boundaries: Record<string, nu
   })));
 }
 
-let national: DutchArea[] | undefined;
+let national: ListArea[] | undefined;
 export async function loadNetherlands() {
   if (!national) {
     const [response, shapes] = await Promise.all([
@@ -137,4 +139,29 @@ export async function loadNetherlands() {
   return national;
 }
 
-export const mapNames = ["Wereld", "Europa", "Nederland", ...Object.keys(pools).slice(2)];
+export const mapNames = ["Wereld", "Europa", "Nederland", "Mijn gebieden", ...Object.keys(pools).slice(2)];
+
+export type Locality = Point & {
+  id: string; name: string; municipality: string; province: string;
+  codes: string[]; density?: number; boundary: number[][];
+};
+export type Region = {
+  id: string; country: string; parent: string | null; names: string[];
+  ids: number[]; boundary: number[][];
+};
+
+async function readShapes<T>(url: URL): Promise<T[]> {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw Error("Area catalogue unavailable");
+  return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+}
+
+export async function listCatalogue() {
+  const [neighbourhoods, localities, regions] = await Promise.all([
+    loadNetherlands(),
+    readShapes<Locality>(new URL("./localities.bin", import.meta.url)),
+    readShapes<Region>(new URL("./regions.bin", import.meta.url)),
+  ]);
+  return { neighbourhoods, localities, regions, worldAreas };
+}
+export type Catalogue = Awaited<ReturnType<typeof listCatalogue>>;

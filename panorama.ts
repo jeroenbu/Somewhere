@@ -1,6 +1,6 @@
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
-import type { DutchArea, Place, WorldArea } from "./locations.ts";
-import { dutchPoint, insideArea, distance, searchPoint, type Point } from "./game.ts";
+import type { ListArea, Place, WorldArea } from "./locations.ts";
+import { listPoint, insideArea, distance, searchPoint, type Point } from "./game.ts";
 import { locale, t } from "./i18n.ts";
 
 const key = import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim();
@@ -85,8 +85,8 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
     signal.throwIfAborted();
     const area = typeof source === "function" ? source(tried) : undefined;
     const place = Array.isArray(source) ? source[attempt] : undefined;
-    const dutch = place && "code" in place ? place as DutchArea : undefined;
-    const target = dutch ? dutchPoint(dutch, random) : Array.isArray(source) ? source[attempt]
+    const listed = place && "code" in place ? place as ListArea : undefined;
+    const target = listed ? listPoint(listed, random) : Array.isArray(source) ? source[attempt]
       : typeof source === "function" ? searchPoint(area!, random) : source;
     const radius = area ? 1500 : 800;
     if (area) tried.push(area);
@@ -105,7 +105,7 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
         throw new StreetError(t("Het startpanorama is niet beschikbaar."));
       // Only accept connected imagery. Guests must load the exact host panorama.
       if (typeof target !== "string" && !data.links?.some(link => link.pano && link.pano !== pano)) continue;
-      if (dutch && !insideArea(dutch, actual)) continue;
+      if (listed && !insideArea(listed, actual)) continue;
       if (place && typeof target !== "string" && distance(target, actual) * 1000 > radius) continue;
       return { pano, actual, area, place };
     } catch (error) {
