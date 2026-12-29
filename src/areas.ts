@@ -1,3 +1,4 @@
+import { explainChoice } from "./choice-help.ts";
 import { separationMetres, cityKey, regionKey, selectAreas, type Difficulty } from "./game/game.ts";
 import { areaName } from "./game/world.ts";
 import { loadSelection, listCatalogue } from "./game/locations.ts";
@@ -68,6 +69,7 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
   translateMarkup(root);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const saved = find<HTMLSelectElement>(".saved");
+  explainChoice(saved, "areas");
   const search = find<HTMLInputElement>(".search");
   const name = find<HTMLInputElement>(".list-name");
   const save = find<HTMLButtonElement>(".save");

@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open [Somewhere on your computer](http://127.0.0.1:5173/). The game starts in Dutch. Use the language selector in the header to switch to English, German or French, even mid-round. Your pin, hints, notes and group connection stay in place. Google’s map controls and labels keep the language used when Maps first loaded until you reload or leave the game. These instructions use the English labels.
+Open [Somewhere on your computer](http://127.0.0.1:5173/). The game starts in Dutch. Use the language selector in the header to switch to English, German or French, even mid-round. Use the monitor, sun or moon in the header to follow your device theme or choose light or dark. Your pin, hints, notes and group connection stay in place. Google’s map controls and labels keep the language used when Maps first loaded until you reload or leave the game. These instructions use the English labels.
 
 Select **Practice round** to make your first guess. You can practise alone or with friends using the coastal illustration and save your guesses in **My atlas**. For live panoramas, follow the [Street View setup instructions](#setting-up-street-view).
 
@@ -24,8 +24,8 @@ Select **Practice round** to make your first guess. You can practise alone or wi
 - **Where am I?** Choose a region or a themed journey in Street View. Choose one, three or five rounds. Small areas can recur when the actual panorama is far enough from recent starts. Walk around freely, turn and zoom from one spot or study a single fixed view.
 - **Game mode** adds [warmer or colder, the zoom challenge, a timer and a distance budget](./docs/formats.md). The defaults keep the original untimed, single-guess game. The last result includes a round-by-round summary.
 - **Challenges** lets you select one to five World areas and share a code. [Compare results](./docs/challenges.md) at different times, including results for the same UTC daily challenge.
-- **Settings** includes an interactive introduction, language, light and dark themes, preferred rounds, movement and map size. [Back up or restore personal data](./docs/settings.md) in this browser.
-- **Country Streak** asks for the starting country in consecutive World rounds. Choose a difficulty and confirm one country per round. A miss ends the streak. Your best streak stays in this browser. Each start uses one Street View reservation. The game checks the returned panorama against local boundaries before showing it. Walking is free in this mode and there are no hints or distance scores.
+- **Settings** includes preferred rounds, movement and map size. [Back up or restore personal data](./docs/settings.md) in this browser.
+- **Country Streak** asks for the starting country in consecutive World rounds. Choose a difficulty, then click a country on the zoomable map or use the list. Check the selected name before confirming. A miss ends the streak. Your best streak stays in this browser. Each start uses one Street View reservation. The game checks the returned panorama against local boundaries before showing it. Walking and jumping are free in this mode and there are no hints or distance scores.
 - **Place of the day** uses the same World search coordinates for everyone on the same game version. They change at midnight UTC. The search ignores local history and uses the same fallback sequence if imagery is missing. Google may return different panoramas. Starting consumes one Street View reservation.
 - **Play together** connects local installations via WebRTC. Cooperate, test shared search circles in **Bullseye**, play in teams or compete individually. Try a guided round, take turns exploring or watch as a spectator. Discuss clues in the group chat and explore the same Street View panorama. Learn [how to invite players](./docs/groep.md) and [how short codes work](./docs/koppelen.md).
 - **My atlas** stores your rounds and notes in this browser, separately for each web address and port. Mark favourites and places you want to visit, export your data as JSON or clear your atlas. Clearing the atlas retains recent starts. Use **Clear start history** separately to reset location selection without deleting notes or visits.
@@ -34,15 +34,17 @@ Select **Practice round** to make your first guess. You can practise alone or wi
 
 **Help me look** offers one optional hint at a time. Start with visual clues. World rounds can then reveal the hemisphere, continent, country and a rough search radius around another nearby city when available. Regional maps skip known information. Each player controls their own hints. Hints use local starting area data, require no additional API requests and leave distance scores unchanged.
 
-Click the map and select **Confirm my guess**. In the practice round and Street View, open **How sure are you?** before confirming to choose a radius around your guess and note what caught your eye. In Street View you can also guess the country, or the province on the Netherlands map. After the round, you can read about features of the area. Some may be outside the chosen panorama.
+Click the map and select **Confirm my guess**. In the practice round and Street View, open **How sure are you?** before confirming to choose a radius around your guess and note what caught your eye. In Street View you can also guess the country, or the province on the Netherlands map.
 
 **Walk freely** deducts one point from your accuracy score each time you move to another panorama. Walking back counts too. Turning, zooming and following another player are free. **Back to start location** restores the original panorama, view and zoom for free. It keeps previous deductions. The score stops at zero. The same personal scoring applies in daily and group Street View rounds. Group standings still use distance.
+
+**Jump ahead** looks for a panorama in the direction you are facing. Choose 100 m (2 points), 500 m (4 points) or 1 km (6 points). Each attempt makes a Street View lookup. The distance is approximate and the destination can be on another road. Only a successful jump costs points. It replaces the usual one-point step charge.
 
 The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After several rounds, you see the total distance. The atlas marks the selected starting area, which may differ slightly from the actual panorama location.
 
 ## Hints and progress
 
-Open **Meta guide** for a short checklist of road markings, roadside posts, utility poles and camera-car clues. The first opening counts as one hint per round. Reopening the guide or switching language adds nothing. The links to [Plonk It](https://www.plonkit.net/beginners-guide) and [GeoTips](https://geotips.net/) open external reference sites. The game does not send them the starting location.
+Open **Meta guide** from the main menu to explore country clues and a short checklist of road markings, roadside posts, utility poles and camera-car clues. It works without a Google key and never affects hints or scores. The links to [Plonk It](https://www.plonkit.net/beginners-guide) and [GeoTips](https://geotips.net/) open external reference sites. The game does not send them the starting location.
 
 The result and **My atlas** show your hint count and accuracy score separately. A perfect guess earns 1,000 points, a 250 km miss earns 500 and a 750 km miss earns 250. See [the scoring formula](./src/game/game.ts). Group play keeps the distance totals and each player's hint count stays local.
 
@@ -52,7 +54,7 @@ The result and **My atlas** show your hint count and accuracy score separately. 
 
 In **Where am I?**, choose **Personal practice** to focus on up to five countries where you scored lowest. Without suitable history the game draws from the full World catalogue. **Recognise the place** selects distinct saved Street View locations and starts facing south. This mode deliberately allows revisits within 500 metres, and limits the round count to the number of saved places. Older visits can point to the original search area. Google may return a different scene.
 
-Try the volcanic regions, wine regions, architecture or world ports journeys. **Travel blind** starts on a world map and hides the country or province dropdown, even when your saved list contains only one area. It still respects your selection. Open the clue panel after a round for country clues where available. In **My atlas**, explore the country map, recurring mix-ups, journal and visual quiz. Country borders and clues are approximate.
+Try the volcanic regions, wine regions, architecture or world ports journeys. In **My atlas**, explore the country map, recurring mix-ups, journal and visual quiz. Country borders and clues are approximate.
 
 Hide the map to inspect the whole scene and open it again when ready to guess. During solo play press **M** to resize the map, **Escape** to shrink it, **H** for a hint and **R** to return after walking. Focus the map and use the arrow keys to move the pin in two-degree steps, or hold **Shift** for tenths of a degree. Press **Enter** to confirm. The optional guess details include the remaining local allowance at the start of the round.
 

@@ -1,6 +1,6 @@
 # Learning from your rounds
 
-The learning features turn saved rounds into practice. They live in [src/learning](../src/learning) and reach the player through the atlas tabs and the explanation after a solo round. Everything stays on the player's device and works without a Google key, an account or any saved round.
+The learning features turn saved rounds into practice. They live in [src/learning](../src/learning) and reach the player through the atlas tabs and the main menu’s Meta guide. Everything stays on the player's device and works without a Google key, an account or any saved round.
 
 ## What the player sees
 
@@ -10,7 +10,7 @@ The learning features turn saved rounds into practice. They live in [src/learnin
 | Atlas, **Dagboek** | Personal notes per place, a "come back here" mark, the visits and observations behind each place, and the clues of its country. |
 | Atlas, **Quiz** | Shape, location and clue questions with four answers. Countries missed in rounds or in earlier quizzes come up more often. |
 | Atlas, **Rondes** | The existing list. An individual round has an "Open in dagboek" button. |
-| After a solo round | `explain(root, country)` writes a short note with the country's clues, the player's history there and a comparison with the country it is mixed up with most. |
+| Main menu, **Meta guide** | Choose a country to study. `explain(root, country)` writes a short note with the country's clues, the player's history there and a comparison with the country it is mixed up with most. |
 | Practice | `practiceCountries()` lists the weakest countries first, for the solo game to favour. |
 
 The learning views load on first use. Without opening a tab, the atlas builds none of them.
@@ -30,7 +30,7 @@ Nothing here says why a round went wrong. The text says what happened ("2× pin 
 
 ## Finding the country of a coordinate
 
-The learning tabs, explanations and personal practice load the 1:50 million world-atlas dataset on demand. The production app can cache this versioned static file for repeat visits. If it is unavailable, the 1:110 million practice map still works. Only the fallback needs an approximate bounding box for Singapore.
+The learning tabs and personal practice load the 1:50 million world-atlas dataset on demand. The production app can cache this versioned static file for repeat visits. If it is unavailable, the 1:110 million practice map still works. Only the fallback needs an approximate bounding box for Singapore.
 
 [countries.ts](../src/learning/countries.ts) filters by bounding box and then checks country polygons. Numeric ISO codes are translated by `isoByNumeric`. Features without a code are skipped. When no polygon matches, the nearest catalogue place within 25 km can still identify a coastal pin.
 

@@ -1,11 +1,10 @@
 # Settings and personal backups
 
-Open **Instellingen** from the menu. Preferences apply immediately and are local
+Use the header for language and theme. The monitor follows the system, the sun selects light mode and the moon selects dark mode. Open **Instellingen** from the menu for game preferences and backups. Preferences apply immediately and are local
 to this browser and origin. The system theme follows changes to the operating
 system. Round count and movement initialise the solo setup controls; each game
-can override them. The larger map can still be collapsed during play. The short
-interactive introduction leads to the illustrated practice round without using
-Street View. Language uses the existing header picker and its URL fallback.
+can override them. The larger map can still be collapsed during play. Language
+uses the existing header picker and its URL fallback.
 
 ## Transfer
 

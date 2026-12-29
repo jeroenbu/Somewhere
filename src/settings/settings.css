@@ -21,8 +21,6 @@
 .preferences input[type=file] { padding: 6px 0; font-size: 15px; }
 .preferences .tick { display: flex; align-items: center; gap: 10px; font-size: 16px; margin: 10px 0; }
 .preferences .tick input { margin: 0; flex: none; width: 20px; height: 20px; accent-color: #127064; }
-.preferences details { width: 100%; max-width: none; background: #e2eee8; }
-.preferences summary { font-weight: 600; padding: 4px 0; }
 .preferences a { color: inherit; }
 .preferences button { padding: 10px 16px; font-size: 15px; margin: 0 4px 10px 0; border-radius: 22px; }
 .preferences button:not(.action) { border: 1px solid currentColor; }
@@ -43,18 +41,18 @@ html[data-theme=dark] body {
   background: linear-gradient(110deg, #082523fa, #0b2f2cdb 52%, #09252294), url(/coast.svg) center bottom/cover fixed;
 }
 [data-theme=dark] :is(#panel, #language, #areas, #error:not(:empty), .preferences, .travel-log,
-  .group-panel, .streak, .menu-guide, body:has(#map svg.atlas) header) {
+  .group-panel, .menu-guide, body:has(#map svg.atlas) header) {
   background: var(--paper);
   color: var(--ink);
 }
-[data-theme=dark] :is(label, details, .preferences details, .travel-log select, .log-progress,
+[data-theme=dark] :is(label, details, .travel-log select, .log-progress,
   .challenge-maker :is(ol, .challenge-matches:not(:empty)), #g-proposals button:disabled,
   .travel-log li [aria-current=true], #areas .chosen button, .group-panel .chat-box) {
   background: var(--surface);
   border-color: #fff8e947;
 }
 [data-theme=dark] :is(.preferences [role=alert], #menu nav a:hover, #menu .practice:hover,
-  #menu .active a:not(.action), .menu-guide p:nth-of-type(3), .hints a, .travel-log .log-status,
+  #menu .active a:not(.action), .menu-guide p:nth-of-type(3), .travel-log .log-status,
   .travel-log .log-clear, #areas .remove, #areas .short, #areas .storage-warning, #areas .unavailable) {
   color: var(--accent);
 }
@@ -70,4 +68,56 @@ html[data-theme=dark] body {
 }
 @media (max-width: 900px), (hover: none) {
   [data-theme=dark] .menu-option:not(.active) button { color: #153e3d; }
+}
+
+.display-controls, #themes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#themes {
+  gap: 0;
+  padding: 2px;
+  border: 1px solid #153e3d40;
+  border-radius: 24px;
+  background: #fffcf2ed;
+  color: #153e3d;
+}
+#themes button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+#themes button:hover { background: #daeae3; }
+#themes button[aria-pressed=true] { color: white; background: #124a46; }
+#themes button:focus-visible { outline: 2px solid #ce522d; outline-offset: 1px; }
+#themes button:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 20;
+  white-space: nowrap;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: white;
+  background: #123b39;
+  padding: 5px 10px;
+  border-radius: 8px;
+  pointer-events: none;
+}
+#theme-warning { background: #fffcf2; color: #983b25; text-align: center; }
+[data-theme=dark] #themes { color: var(--ink); background: var(--paper); border-color: #fff8e947; }
+[data-theme=dark] #themes button:hover { background: var(--surface); }
+[data-theme=dark] #themes button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+@media (max-width: 760px) {
+  .display-controls { gap: 5px; }
+  #themes button { width: 32px; height: 32px; }
+}
+@media (max-width: 430px) {
+  header:has(#back:not([hidden])) #home span { display: none; }
+}
+@media (max-width: 360px) {
+  #home span { display: none; }
 }

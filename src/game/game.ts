@@ -10,6 +10,24 @@ export function distance(a: Point, b: Point) {
     Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * hav(a.lng - b.lng);
   return 2 * earthRadius * Math.asin(Math.sqrt(Math.min(1, h)));
 }
+export const jumps = [
+  { metres: 100, cost: 2 },
+  { metres: 500, cost: 4 },
+  { metres: 1000, cost: 6 },
+] as const;
+
+// Follow a great-circle bearing from the current panorama, not the round start.
+export function ahead(origin: Point, heading: number, metres: number): Point {
+  const rad = Math.PI / 180;
+  const lat = origin.lat * rad;
+  const bearing = heading * rad;
+  const arc = metres / (1000 * earthRadius);
+  const next = Math.asin(Math.sin(lat) * Math.cos(arc) + Math.cos(lat) * Math.sin(arc) * Math.cos(bearing));
+  const delta = Math.atan2(Math.sin(bearing) * Math.sin(arc) * Math.cos(lat),
+    Math.cos(arc) - Math.sin(lat) * Math.sin(next));
+  return { lat: next / rad, lng: (origin.lng + delta / rad + 540) % 360 - 180 };
+}
+
 export function draw<T>(pool: T[], count: number, random = Math.random) {
   const remaining = pool.slice();
   if (count > pool.length) throw Error("Onvoldoende locaties");
@@ -231,11 +249,11 @@ export function nearbyCity(area: WorldArea, pool: WorldArea[]) {
 }
 
 // A 250 km miss earns half the maximum. Keep assistance separate from accuracy.
-export function points(km: number, steps = 0) {
-  return Math.max(0, Math.round(1000 / (1 + km / 250)) - steps);
+export function points(km: number, steps = 0, jumpCost = 0) {
+  return Math.max(0, Math.round(1000 / (1 + km / 250)) - steps - jumpCost);
 }
 
-export type Performance = { km: number; hints: number; steps?: number };
+export type Performance = { km: number; hints: number; steps?: number; jumpCost?: number };
 
 export function progress(newestFirst: Performance[]) {
   if (!newestFirst.length) return;
@@ -243,7 +261,7 @@ export function progress(newestFirst: Performance[]) {
   function average(start: number) {
     const rows = newestFirst.slice(start, start + size);
     return {
-      score: Math.round(rows.reduce((total, row) => total + points(row.km, row.steps), 0) / size),
+      score: Math.round(rows.reduce((total, row) => total + points(row.km, row.steps, row.jumpCost), 0) / size),
       hints: rows.reduce((total, row) => total + row.hints, 0) / size,
     };
   }

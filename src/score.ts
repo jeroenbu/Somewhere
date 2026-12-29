@@ -5,12 +5,13 @@ export function hintCount(count: number) {
   return count === 1 ? t("1 hint") : t("{n} hints", { n: count });
 }
 
-export function stepLabel(steps: number) {
-  return steps === 1 ? t("1 stap · −1 punt") : t("{n} stappen · −{n} punten", { n: steps });
+export function stepLabel(steps: number, jumpCost = 0) {
+  const walking = steps === 1 ? t("1 stap · −1 punt") : t("{n} stappen · −{n} punten", { n: steps });
+  return [steps && walking, jumpCost && t("Sprongen · −{n} punten", { n: jumpCost })].filter(Boolean).join(" · ");
 }
 
-export function scoreLabel(km: number, hints: number, meta: boolean, steps = 0) {
-  return points(km, steps).toLocaleString(locale) + " / " + points(0).toLocaleString(locale)
+export function scoreLabel(km: number, hints: number, meta: boolean, steps = 0, jumpCost = 0) {
+  return points(km, steps, jumpCost).toLocaleString(locale) + " / " + points(0).toLocaleString(locale)
     + " · " + hintCount(hints) + (meta ? " (" + t("inclusief meta") + ")" : "")
-    + (steps ? " · " + stepLabel(steps) : "");
+    + (steps || jumpCost ? " · " + stepLabel(steps, jumpCost) : "");
 }

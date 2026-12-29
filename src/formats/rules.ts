@@ -9,7 +9,7 @@ export const continents = {
 };
 type Level = "continent" | "country" | "region";
 type Question = { level: Level; answer: string };
-export type Result = { title: string; km: number; hints: number; steps: number; last: boolean; missed?: boolean };
+export type Result = { title: string; km: number; hints: number; steps: number; jumpCost?: number; last: boolean; missed?: boolean };
 
 export function countryCode(place: Place, countries: Map<string, string>) {
   const names = new Intl.DisplayNames("nl", { type: "region" });
@@ -73,7 +73,7 @@ export function totals(results: Result[], budget: number) {
   const km = answered.reduce((sum, row) => sum + row.km, 0);
   return {
     km, remaining: answered.length < results.length ? null : budget - km,
-    score: answered.reduce((sum, row) => sum + points(row.km, row.steps), 0),
+    score: answered.reduce((sum, row) => sum + points(row.km, row.steps, row.jumpCost), 0),
     hints: results.reduce((sum, row) => sum + row.hints, 0),
   };
 }

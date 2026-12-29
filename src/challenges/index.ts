@@ -1,3 +1,4 @@
+import { explainChoice } from "../choice-help.ts";
 import { worldAreas } from "../game/locations.ts";
 import { areaName } from "../game/world.ts";
 import { locale, localize, translatedText } from "../i18n/i18n.ts";
@@ -59,6 +60,7 @@ export function openChallenges(root: HTMLElement): void {
   add(box, "p", "intro");
   const search = field(box, "search");
   search.type = "search";
+  explainChoice(search, "challenge");
   const matches = add(box, "div");
   matches.className = "challenge-matches";
   const selection = add(box, "ol");
@@ -126,6 +128,7 @@ export function openChallenges(root: HTMLElement): void {
   add(join, "summary", "start");
   const form = add(join, "form");
   const input = field(form, "enter");
+  explainChoice(input, "code");
   const error = add(form, "div", "invalid");
   error.setAttribute("role", "alert");
   error.hidden = true;

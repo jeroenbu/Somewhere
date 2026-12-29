@@ -20,6 +20,10 @@ window.google = {
         }
         if (pano === "missing") throw Error("ZERO_RESULTS");
         if (pano === "unauthorized") window.gm_authFailure();
+        if (window.delayJump) {
+          window.delayJump = false;
+          await new Promise(resolve => { window.completeJump = resolve; });
+        }
         const regional = preference === "nearest";
         const outside = window.outside > 0;
         if (outside) window.outside--;
@@ -47,6 +51,7 @@ window.google = {
       }
       setPano(pano) { this.pano = pano; this.onPano?.(); }
       getPano() { return this.pano; }
+      getPosition() { return { toJSON: () => this.pano.startsWith("{") ? JSON.parse(this.pano) : { lat: 52, lng: 4 } }; }
       setPov(pov) { this.pov = pov; }
       getPov() { return this.pov; }
       setZoom(zoom) { this.zoom = zoom; }
@@ -62,12 +67,12 @@ window.google = {
       }
       addListener(event, listener) {
         this.element.addEventListener(event, () =>
-          listener({ latLng: { toJSON: () => ({ lat: 0, lng: 0 }) } }),
+          listener({ latLng: { toJSON: () => window.testMapClick ?? { lat: 0, lng: 0 } } }),
         );
       }
       setCenter() {}
       setZoom() {}
-      fitBounds() { window.calls.fits++; }
+      fitBounds(bounds) { window.calls.fits++; window.calls.bounds = bounds.points; }
     },
     Marker: class {
       constructor({ label }) { window.calls.labels.push(label); }
@@ -77,6 +82,6 @@ window.google = {
       constructor({ radius }) { window.calls.radius = radius; }
       setMap() { window.calls.radius = 0; }
     },
-    LatLngBounds: class { extend() { return this; } },
+    LatLngBounds: class { points = []; extend(point) { this.points.push(point); return this; } },
   },
 };

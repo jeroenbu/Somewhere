@@ -23,7 +23,7 @@ In the lobby, the host can switch each guest between playing and watching and mo
 
 ## Playing a round
 
-Players explore the same starting panorama. Each player can request hints privately. Hints and steps affect your personal score, while the group compares distances. In **Versus**, a check mark shows who has finished. The game reveals all guesses once the last player confirms. Your browser uses your own confirmed pin for your result and atlas entry, even if the host returns different coordinates. Marker numbers and colours match the players listed at the top. The game keeps total distances in kilometres. Smaller differences are better.
+Players explore the same starting panorama. Each player can request hints privately. Hints are recorded separately. Steps and jumps reduce your personal score, while the group compares distances. In **Versus**, a check mark shows who has finished. The game reveals all guesses once the last player confirms. Your browser uses your own confirmed pin for your result and atlas entry, even if the host returns different coordinates. Marker numbers and colours match the players listed at the top. The game keeps total distances in kilometres. Smaller differences are better.
 
 In **Explore together**, anyone can suggest a place. The newest suggestion is selected automatically. Select an earlier suggestion to bring it back. Everyone confirms the same choice. Changing the selection clears all previous confirmations. If the player who made the selected suggestion leaves, choose again.
 
@@ -41,7 +41,7 @@ The host selects the World difficulty and shares the selected area ID and panora
 
 ### Exploration relay
 
-Under **Take turns exploring**, the host can give each player 20, 40 or 60 seconds. Players explore one at a time in order of their number, and everyone else follows the current explorer’s view and cannot move. The next explorer starts from where the previous one stopped. Once every player has had a turn, the panorama stays where it is and everyone can only look at the map and guess. The host’s clock decides when a turn ends. If the explorer leaves, the next turn starts at once. Guesses are possible at any time.
+Under **Take turns exploring**, the host can give each player 20, 40 or 60 seconds. Players explore one at a time in order of their number, and everyone else follows the current explorer’s view and cannot move. The next explorer starts from where the previous one stopped. Once every player has had a turn, the panorama stays where it is and everyone can only look at the map and guess. Everyone sees the countdown. Only the active explorer hears the clock and the end-of-turn alarm, and can mute them. The host’s clock decides when a turn ends. If the explorer leaves, the next turn starts at once. Guesses are possible at any time.
 
 ## Leaving and returning
 

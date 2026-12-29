@@ -407,6 +407,9 @@ try {
   await first.click("#g-play");
   await second.click("#g-accept");
   for (const page of [first, second]) await page.waitForSelector("#g-relay-status:not([hidden])");
+  assert.ok(await first.isVisible("#g-round .countdown button"));
+  assert.ok(await second.isVisible("#g-round .countdown"));
+  assert.ok(await second.isHidden("#g-round .countdown button"));
   assert.equal(await inert(first), false);
   assert.equal(await inert(second), true);
   assert.equal(await second.locator("#g-players button").count(), 0);
@@ -419,6 +422,7 @@ try {
   await first.waitForFunction(() => window.mockStreet.getPov().heading === 200);
   await later(first);
   await second.waitForFunction(() => document.querySelector("#g-street").inert);
+  assert.ok(await first.isHidden("#g-round .countdown"));
   assert.match(await first.innerText("#g-relay-status"), /verkenning is voorbij/);
   assert(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await second.click("#g-google");

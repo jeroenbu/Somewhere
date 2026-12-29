@@ -24,5 +24,9 @@
 .hints details { margin: 0; padding: 6px 8px; background: #f0ede3; }
 .hints details[open] { max-height: 23svh; overflow-y: auto; text-align: left; }
 .hints details p { margin: 8px 0; max-width: 62ch; }
-.hints a { color: #124a46; margin-right: 12px; }
-.hints small { white-space: nowrap; }
+.hints .jump { color: #153e3d; }
+[data-theme=dark] .hints .jump { color: var(--ink); }
+.hints .jump [aria-disabled] { opacity: .65; cursor: wait; }
+
+.hints .jump[open] { max-width: 100%; }
+.hints .jump button { margin: 3px; font-variant-numeric: tabular-nums; }

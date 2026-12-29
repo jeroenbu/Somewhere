@@ -1,5 +1,5 @@
 import { focusPool, revisits } from "../../src/game/journeys.ts";
-import { seededRandom } from "../../src/game/game.ts";
+import { ahead, jumps, seededRandom } from "../../src/game/game.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -468,4 +468,20 @@ test("A shared anchor draws the same sequence on retry", () => {
   const sequence = seed => Array.from({ length: 5 }, seededRandom(seed));
   assert.deepEqual(sequence(0), sequence(0));
   assert.notDeepEqual(sequence(0), sequence(1));
+});
+
+test("Jumps use the current bearing and cost less than repeated walking", () => {
+  const origin = { lat: 52, lng: 4 };
+  for (const { metres, cost } of jumps) {
+    for (const heading of [0, 90, 180, 270, 345]) {
+      const target = ahead(origin, heading, metres);
+      assert.ok(Math.abs(distance(origin, target) * 1000 - metres) < 0.001);
+    }
+    assert.ok(cost > 1 && cost < metres / 10);
+    assert.equal(points(0, 3, cost), 997 - cost);
+  }
+  assert.ok(ahead(origin, 180, 500).lat < origin.lat);
+  assert.ok(ahead({ lat: 0, lng: 179.999 }, 90, 1000).lng < -179);
+  assert.equal(progress([{ km: 0, hints: 1, steps: 3, jumpCost: 6 }]).recent.score, 991);
+  assert.equal(points(0, 999, 6), 0);
 });

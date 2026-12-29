@@ -1,31 +1,41 @@
-import { countryGuess, insideArea } from "./game/game.ts";
+import { countryGuess, insideArea, type Point } from "./game/game.ts";
 import { loadNetherlands, loadRegions, worldAreas, type WorldArea } from "./game/locations.ts";
-import { areaName, remember, worldPicker, worldTitle } from "./game/world.ts";
-import { localize, locale, t, translateMarkup } from "./i18n/i18n.ts";
+import { areaName, remember, worldTitle } from "./game/world.ts";
+import { localize, locale, t, translatedText, translateMarkup } from "./i18n/i18n.ts";
 import { hasStreet, prepareStreet, rememberStart, showStreet, StreetError } from "./panorama.ts";
-import "./streak.css";
-
+import { googleGuessMap, mapControls, type GuessMap } from "./guess-map.ts";
+import { explainChoice, movementHelp } from "./choice-help.ts";
 import { recordKey } from "./settings/keys.ts";
 
-export function openStreak(root: HTMLElement) {
-  root.className = "streak";
-  root.innerHTML = `
-    <h1>Landenreeks</h1>
-    <p>Raad het land van de startplek. Eén fout beëindigt je reeks. Elke nieuwe plek gebruikt één Street View-ronde.</p>
-    <strong role="status"></strong>
-    <label class="level"></label>
-    <div class="scene"></div>
-    <div class="controls"></div>
-    <label class="choice" hidden>Land<select id="country"></select></label>
-    <p class="feedback" aria-live="polite"></p>
-    <button class="action"></button>`;
-  translateMarkup(root);
-  const find = <T extends HTMLElement = HTMLElement>(q: string) => root.querySelector<T>(q)!;
-  const level = find(".level");
-  const pick = worldPicker(level);
-  const country = find<HTMLSelectElement>("#country");
-  const action = find<HTMLButtonElement>(".action");
-  const feedback = find(".feedback");
+export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boolean) {
+  const el = (id: string) => document.getElementById(id)!;
+  const play = el("play") as HTMLButtonElement;
+  const guess = el("guess") as HTMLButtonElement;
+  const movement = el("movement") as HTMLSelectElement;
+  const settings = el("settings");
+  const start = el("start");
+  translatedText(start.querySelector("h1")!, () => t("Landenreeks"));
+  translatedText(start.querySelector("p")!, () => t("Raad het land van de startplek. Eén fout beëindigt je reeks. Elke nieuwe plek gebruikt één Street View-ronde."));
+  settings.replaceChildren(el("difficulty"), movement.closest("label")!);
+  // Replace the points label, including its original translation binding.
+  const walk = new Option("", "walk");
+  walk.selected = movement.value === "walk";
+  movement.options[0].replaceWith(walk);
+  translatedText(walk, () => t("Vrij rondlopen"));
+  explainChoice(movement, value => value === "walk" ? "explore" : movementHelp(value));
+  start.hidden = false;
+  settings.hidden = play.hidden = !hasStreet;
+  el("setup").hidden = hasStreet;
+  if (!hasStreet) {
+    translatedText(el("error"), () => t("Voor de landenreeks heb je een Street View-sleutel nodig."));
+    return;
+  }
+  translatedText(play, () => t("Start een potje"));
+  const choice = document.createElement("label");
+  choice.innerHTML = 'Land<select id="country"></select>';
+  translateMarkup(choice);
+  el("shortcuts").before(choice);
+  const country = choice.querySelector("select")!;
   const options = [...new Set(worldAreas.map(area => area.country))];
   localize(country, () => {
     const current = country.value;
@@ -39,69 +49,104 @@ export function openStreak(root: HTMLElement) {
     const saved = Number(localStorage.getItem(recordKey));
     if (Number.isSafeInteger(saved) && saved > 0) best = saved;
   } catch { /* Keep the record in memory. */ }
-  let phase: "start" | "loading" | "guess" | "correct" | "lost" = "start";
+
   let target: WorldArea;
+  let actual: Point;
+  let pin: Point | undefined;
+  let map: GuessMap;
   let viewer: ReturnType<typeof showStreet> | undefined;
-  let boundaries: Awaited<ReturnType<typeof loadRegions>> | undefined;
-  let error = "";
+  let boundaries: Awaited<ReturnType<typeof loadRegions>>;
+  let dutch: Awaited<ReturnType<typeof loadNetherlands>>;
+  let phase: "start" | "loading" | "guess" | "correct" | "lost" = "start";
+  const unfold = mapControls(large, place, () => pin);
+  el("extras").hidden = true;
   function render() {
-    find("strong").textContent = t("Reeks {run} · Record {best}", { run, best });
-    level.hidden = !hasStreet || phase !== "start" && phase !== "lost";
-    find(".choice").hidden = phase !== "guess";
-    action.hidden = !hasStreet;
-    action.disabled = phase === "loading" || (phase === "guess" && !country.value);
-    action.textContent = t(phase === "guess" ? "Bevestig mijn gok" : phase === "correct" ? "Volgende ronde"
-      : phase === "lost" ? "Nieuwe reeks" : phase === "loading" ? "Laden…" : "Start een potje");
-    feedback.textContent = !hasStreet ? t("Voor de landenreeks heb je een Street View-sleutel nodig.")
-      : error || (phase === "lost" || phase === "correct"
-        ? t(phase === "lost" ? "Reeks voorbij" : "Goed geraden") + " · " + worldTitle(target) : "");
+    el("status").textContent = t("Reeks {run} · Record {best}", { run, best });
+    choice.hidden = el("hints").hidden = phase !== "guess";
+    guess.disabled = phase === "loading" || (phase === "guess" && !country.value);
+    guess.textContent = t(phase === "guess" ? "Bevestig mijn gok" : phase === "correct" ? "Volgende ronde"
+      : phase === "lost" ? "Nieuwe reeks" : "Laden…");
+    el("answer").textContent = phase === "lost" || phase === "correct"
+      ? t(phase === "lost" ? "Reeks voorbij" : "Goed geraden") + " · " + worldTitle(target)
+      : phase === "guess" && !country.value
+        ? t(pin ? "Kies een speelbaar land. Zoom in of gebruik de lijst." : "Kies een land op de kaart of uit de lijst.") : "";
   }
-  country.onchange = render;
-  action.onclick = async () => {
+  function place(point: Point) {
+    if (phase !== "guess") return;
+    pin = point;
+    // Use the panorama boundaries. An ocean click clears any previous choice.
+    country.value = boundaries.find(area => insideArea(area, point))?.country
+      ?? (dutch.some(area => insideArea(area, point)) ? "NL" : "");
+    map.mark(country.value ? point : undefined, 0);
+    render();
+  }
+  country.onchange = () => {
+    pin = undefined;
+    map.mark(undefined, 0);
+    render();
+  };
+  function setup(message = "") {
+    viewer?.close();
+    viewer = undefined;
+    phase = "start";
+    el("game").hidden = true;
+    start.hidden = false;
+    settings.inert = play.disabled = false;
+    el("error").textContent = message;
+    render();
+  }
+  async function next() {
     if (phase === "loading") return;
-    if (phase === "guess") {
-      if (!country.value) return;
-      const result = countryGuess(run, best, country.value, target.country);
-      run = result.length;
-      best = result.best;
-      try {
-        const other = Number(localStorage.getItem(recordKey));
-        if (Number.isSafeInteger(other)) best = Math.max(best, other);
-        localStorage.setItem(recordKey, String(best));
-      } catch { /* Session only. */ }
-      phase = result.correct ? "correct" : "lost";
-      return render();
-    }
-    const previous = phase;
     phase = "loading";
-    error = "";
+    settings.inert = play.disabled = true;
+    el("error").textContent = "";
     render();
     try {
       boundaries ??= await loadRegions();
-      const dutch = await loadNetherlands();
-      const start = await prepareStreet(pick, false, Math.random, false, (code, actual) =>
-        code === "NL" ? dutch.some(area => insideArea(area, actual))
-          : boundaries!.some(area => area.country === code && insideArea(area, actual)));
-      viewer?.close();
-      viewer = showStreet(find(".scene"), start.pano, () => {}, find(".controls"), reason => {
-        viewer?.close();
-        viewer = undefined;
-        if (phase === "loading") return;
-        if (phase === "guess") phase = run ? "correct" : "start";
-        error = reason.message;
-        render();
-      });
-      target = start.area!;
-      remember(target);
-      rememberStart(start.actual);
+      dutch ??= await loadNetherlands();
+      const scene = await prepareStreet(pick, true, Math.random, false, (code, point) =>
+        code === "NL" ? dutch.some(area => insideArea(area, point))
+          : boundaries.some(area => area.country === code && insideArea(area, point)));
+      start.hidden = true;
+      el("game").hidden = false;
       country.value = "";
-      if (previous === "lost") run = 0;
+      pin = undefined;
+      map ??= googleGuessMap(el("map"), place);
+      map.start("Wereld");
+      unfold();
+      if (viewer) viewer.restart(scene.pano);
+      else viewer = showStreet(el("street"), scene.pano, undefined, el("hints"), reason => setup(reason.message), movement.value);
+      target = scene.area!;
+      actual = scene.actual;
+      remember(target);
+      rememberStart(actual);
       phase = "guess";
+      render();
     } catch (reason) {
-      phase = previous;
-      error = reason instanceof StreetError ? reason.message : t("De gebieden konden niet laden.");
+      setup(reason instanceof StreetError ? reason.message : t("De gebieden konden niet laden."));
     }
+  }
+  play.onclick = next;
+  guess.onclick = () => {
+    if (phase === "correct") return void next();
+    if (phase === "lost") {
+      run = 0;
+      return setup();
+    }
+    if (phase !== "guess" || !country.value) return;
+    const result = countryGuess(run, best, country.value, target.country);
+    run = result.length;
+    best = result.best;
+    try {
+      const other = Number(localStorage.getItem(recordKey));
+      if (Number.isSafeInteger(other)) best = Math.max(best, other);
+      localStorage.setItem(recordKey, String(best));
+    } catch { /* Session only. */ }
+    phase = result.correct ? "correct" : "lost";
+    viewer?.stopTracking();
+    map.reveal(actual, pin);
+    unfold();
     render();
   };
-  localize(root, render);
+  localize(el("status"), render);
 }

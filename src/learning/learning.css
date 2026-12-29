@@ -167,8 +167,25 @@
 .quiz-feedback details, .learn-detail details { margin-top: 8px; }
 .quiz-feedback summary, .learn-detail summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 
-/* After-round explanation */
+.meta-guide {
+  width: min(94vw, 680px);
+  margin: 3vh auto;
+  padding: clamp(16px, 4vw, 36px);
+  border-radius: 20px;
+  color: #153e3d;
+  background: #fffcf2;
+  overflow-wrap: anywhere;
+}
+.meta-guide h1 { font-size: clamp(36px, 7vw, 62px); margin: 0 0 16px; }
+.meta-guide h2 { font-size: 24px; margin: 24px 0 8px; }
+.meta-guide p { font-size: 16px; margin: 10px 0; }
+.meta-guide a { display: inline-block; color: #124a46; margin: 10px 16px 0 0; text-decoration: underline; }
+.meta-guide select { width: 100%; }
+[data-theme=dark] .meta-guide :is(label, details) { color: var(--ink); background: var(--surface); }
+.meta-guide .learn-compare-list li { color: #153e3d; background: #fffcf2; }
+
 .learning-explain {
+  color: #153e3d;
   margin-top: 12px;
   padding: 10px 14px;
   background: #fffcf2;
@@ -178,7 +195,7 @@
 }
 .learning-explain h4 { margin: 0 0 8px; font-size: 15px; }
 .learning-explain p { margin: 6px 0; max-width: none; font-size: 14px; }
-.learning-explain .learn-clues dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0 0 6px; }
+.learning-explain .learn-clues dl { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 3px 12px; margin: 0 0 6px; }
 .learning-explain dt { font-weight: 600; }
 .learning-explain dd { margin: 0; }
 .learning-explain ul { padding-left: 18px; margin: 6px 0; }

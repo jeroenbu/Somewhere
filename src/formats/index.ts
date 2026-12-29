@@ -1,14 +1,15 @@
+import { countdown } from "../countdown.ts";
+import { explainChoice } from "../choice-help.ts";
 import { worldAreas, type Place } from "../game/locations.ts";
 import type { Point } from "../game/game.ts";
 import { areaName } from "../game/world.ts";
 import { locale, localize, t, translatedText } from "../i18n/i18n.ts";
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
-import { attempts, continents, countryCode, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
+import { attempts, continents, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
 import "./style.css";
 
 const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
-export const learningCountry = (place: Place) => countryCode(place, countries);
 const km = (distance: number) => distance.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km";
 function name(key: string) {
   return Object.hasOwn(continents, key) ? t(continents[key as keyof typeof continents]) : areaName(key);
@@ -38,6 +39,13 @@ export function createFormats() {
   const mode = setting(settings, "mode", ["classic", "temperature", "zoom"], value => label(value as Mode));
   const timer = setting(settings, "timer", ["0", "30", "60", "120", "300"], value => +value ? value + " s" : label("off"));
   const budget = setting(settings, "budget", ["0", "100", "500", "1000", "5000", "20000"], value => +value ? km(+value) : label("off"));
+  explainChoice(mode, value => value as Mode, () => ({ attempts }));
+  explainChoice(timer, "timer");
+  explainChoice(budget, "budget", () => {
+    const example = Number(budget.value) || 500;
+    const miss = 80;
+    return { budget: km(example), miss: km(miss), left: km(example - miss) };
+  });
   function describe() {
     summary.textContent = [label("mode"), label(mode.value as Mode), +timer.value && timer.value + " s",
       +budget.value && km(+budget.value)].filter(Boolean).join(" · ");
@@ -48,8 +56,10 @@ export function createFormats() {
   panel.className = "format-round";
   const results = document.createElement("div");
   results.className = "format-results";
-  const clock = document.createElement("span");
-  clock.setAttribute("role", "timer");
+  const clock = countdown();
+  function prepareClock() {
+    if (+timer.value) clock.prepare();
+  }
   const status = document.createElement("span");
   status.setAttribute("role", "status");
   const zoom = document.createElement("div");
@@ -63,6 +73,7 @@ export function createFormats() {
 
   function dispose() {
     window.clearInterval(interval);
+    clock.hide();
     deadline = 0;
     round = undefined;
     panel.replaceChildren();
@@ -121,21 +132,22 @@ export function createFormats() {
     if (!panel.isConnected) setup(document.getElementById("settings")!);
     dispose();
     expired = false;
+    results.classList.remove("time-up");
     localize(results, () => results.replaceChildren());
-    clock.textContent = "";
     function start() {
       settings.open = false;
-      panel.replaceChildren(clock, status, zoom);
+      panel.replaceChildren(status, zoom);
       round = new FormatRound(mode.value as Mode, actual, mode.value === "zoom"
         ? zoomQuestions(target, countries) : []);
       ask();
       if (+timer.value) {
+        (document.querySelector(".round-info") ?? panel).append(clock.root);
         deadline = Date.now() + Number(timer.value) * 1000;
         tick = () => {
           if (!deadline) return;
           const seconds = Math.ceil((deadline - Date.now()) / 1000);
-          if (seconds > 0) clock.textContent = seconds + " s";
-          else {
+          clock.update(seconds);
+          if (seconds <= 0) {
             window.clearInterval(interval);
             deadline = 0;
             expired = true;
@@ -155,6 +167,7 @@ export function createFormats() {
     apply.type = "button";
     translatedText(apply, () => label("apply"));
     apply.onclick = () => {
+      prepareClock();
       dispose();
       start();
     };
@@ -203,6 +216,7 @@ export function createFormats() {
     details.push(report);
     const history = rows.slice();
     const reports = details.slice();
+    results.classList.toggle("time-up", timedOut);
     const overview = document.createElement("details");
     localize(results, () => {
       results.replaceChildren([report(), balance(history)].filter(Boolean).join(" · "));
@@ -215,7 +229,7 @@ export function createFormats() {
       history.forEach((row, i) => {
         const item = document.createElement("li");
         const score = row.missed ? "0 " + label("points") + " · " + hintCount(row.hints)
-          : scoreLabel(row.km, row.hints, false, row.steps);
+          : scoreLabel(row.km, row.hints, false, row.steps, row.jumpCost);
         item.textContent = [t(row.title), row.missed ? label("missed") : km(row.km), score,
           reports[i]()].filter(Boolean).join(" · ");
         list.append(item);
@@ -235,5 +249,5 @@ export function createFormats() {
     answer.after(results);
   }
 
-  return { setup, begin, submit, finish, dispose };
+  return { setup, prepareClock, begin, submit, finish, dispose };
 }

@@ -1,3 +1,4 @@
+import { explainChoice } from "./choice-help.ts";
 import { clearStartHistory } from "./panorama.ts";
 import { atlasPrefix as prefix } from "./settings/keys.ts";
 import { placeKey } from "./learning/analysis.ts";
@@ -19,6 +20,7 @@ type Visit = {
   individual?: boolean;
   hints?: number;
   steps?: number;
+  jumpCost?: number;
   meta?: boolean;
   // Retain legacy entries and exports without displaying old year guesses.
   year?: number;
@@ -150,6 +152,7 @@ export function openAtlas(root: HTMLElement): void {
   const status = find(".log-status");
   const list = find("ol");
   const filter = find<HTMLSelectElement>("select");
+  explainChoice(filter, "filter");
   const marks = root.querySelector<SVGGElement>(".travel-log svg g")!;
   const download = find<HTMLButtonElement>(".log-export");
   const clear = find<HTMLButtonElement>(".log-clear");
@@ -220,7 +223,7 @@ export function openAtlas(root: HTMLElement): void {
   function render(selected?: string) {
     const trend = progress([...visits.values()].sort((a, b) => b.played.localeCompare(a.played))
       .flatMap(row => row.individual === true && row.km !== undefined && row.km >= 0
-        && Number.isSafeInteger(row.hints) && row.hints! >= 0 ? [{ km: row.km, hints: row.hints!, steps: row.steps }] : []));
+        && Number.isSafeInteger(row.hints) && row.hints! >= 0 ? [{ km: row.km, hints: row.hints!, steps: row.steps, jumpCost: row.jumpCost }] : []));
     const panel = find(".log-progress");
     panel.hidden = !trend;
     if (trend) {
@@ -301,7 +304,7 @@ export function openAtlas(root: HTMLElement): void {
       void show("journal", placeKey({ title: entry.title, place: valid ? world.place : undefined, country: valid ? world.country : undefined }));
     };
     find(".log-result").textContent = [
-      km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps),
+      km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps, entry.jumpCost),
       km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
     ].filter(Boolean).join(" · ");
     find(".log-note").textContent = entry.guessedYear !== undefined || entry.photo ? t(entry.note ?? "") : entry.note ?? "";

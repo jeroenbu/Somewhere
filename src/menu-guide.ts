@@ -3,7 +3,7 @@ import "./menu-guide.css";
 
 const guides: Record<string, string[]> = {
   instellingen: [
-    "Instellingen", "Kies je taal, thema en spelvoorkeuren. Bewaar een kopie van je gegevens of zet die terug.",
+    "Instellingen", "Kies je spelvoorkeuren. Bewaar een kopie van je gegevens of zet die terug.",
   ],
   uitdaging: [
     "Uitdagingen", "Kies plekken voor je vrienden of speel met een code. Vergelijk achteraf jullie afstanden.",
@@ -20,13 +20,16 @@ const guides: Record<string, string[]> = {
   ],
   reeks: [
     "Landenreeks",
-    "Herken je het land? Kies het uit de lijst en bevestig je antwoord. Je hoeft geen precieze plek aan te wijzen.",
+    "Klik op het land op de kaart en bevestig je keuze. Je kunt ook de lijst gebruiken.",
     "Elk goed antwoord verlengt je reeks. Eén fout beëindigt het spel. Je record blijft in deze browser bewaard.",
   ],
   gebieden: [
     "Mijn gebieden",
     "Zoek een land, streek, plaats of buurt. Voeg meerdere gebieden toe, geef je lijst een naam en sla hem op.",
     "Kies bij ‘Waar ben ik?’ de kaart ‘Mijn gebieden’ en selecteer je lijst. Je kunt je lijsten hier ook aanpassen of verwijderen.",
+  ],
+  metagids: [
+    "Metagids", "Kies een land en leer het herkennen aan de rijrichting, het schrift en het landschap.",
   ],
   atlas: [
     "Mijn atlas",

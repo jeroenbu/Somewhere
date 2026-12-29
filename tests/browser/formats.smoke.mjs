@@ -25,6 +25,11 @@ try {
       window.formats = createFormats();
       formats.setup(document.querySelector("#settings"));
       window.expirations = 0;
+      window.ticks = [];
+      // Inspect the synthesised effects without playing them on the test machine.
+      AudioBufferSourceNode.prototype.start = function () {
+        window.ticks.push(this.buffer.getChannelData(0).slice(0, 30).join(","));
+      };
       window.begin = () => formats.begin({ country: "NL", province: "Noord-Holland" },
         { lat: 0, lng: 0 }, () => expirations++);
       window.finish = last => formats.finish({ title: "Test", km: 53, hints: 2, steps: 3, last });
@@ -46,6 +51,7 @@ try {
     await page.selectOption("#format-mode", "temperature");
     await page.selectOption("#format-timer", "30");
     await page.evaluate(() => {
+      formats.prepareClock();
       begin();
       formats.submit({ lat: 0, lng: 3 });
       formats.submit({ lat: 0, lng: 2 });
@@ -54,7 +60,25 @@ try {
     assert.doesNotMatch(await page.innerText(".format-round [role=status]"), /Warmer.*km/);
     await page.evaluate(async () => (await import("/src/i18n/i18n.ts")).setLanguage("en"));
     assert.equal(await page.innerText(".format-results"), "");
+    const timer = page.locator(".countdown");
+    assert.match(await timer.innerText(), /0:30/);
+    await page.clock.fastForward(20000);
+    const urgency = () => timer.evaluate(node => parseFloat(node.style.getPropertyValue("--urgency")));
+    const initial = await urgency();
+    assert.ok(initial > 0);
+    await page.clock.runFor(1000);
+    assert.ok(await urgency() > initial);
+    assert.equal(await page.evaluate(() => new Set(ticks).size), 2);
+    await page.click(".countdown button");
+    const count = await page.evaluate(() => ticks.length);
+    await page.clock.runFor(1000);
+    assert.equal(await page.evaluate(() => ticks.length), count);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.runFor(1000);
+    assert.equal(await timer.evaluate(node => node.getAnimations().length), 0);
     await page.clock.fastForward(31000);
+    assert.ok(await timer.isHidden());
+    assert.equal(await page.evaluate(() => ticks.length), count);
     await page.clock.fastForward(31000);
     assert.equal(await page.evaluate(() => expirations), 1);
     await page.evaluate(() => finish(true));
@@ -66,7 +90,9 @@ try {
     await page.selectOption("#format-timer", "300");
     await page.selectOption("#format-budget", "500");
     await page.evaluate(() => begin());
+    await page.click(".countdown button");
     await page.clock.fastForward(300100);
+    assert.equal(await page.evaluate(() => new Set(ticks).size), 3);
     assert.equal(await page.evaluate(() => expirations), 2);
     await page.evaluate(() => formats.finish({ title: "Test", km: 0, missed: true, steps: 0, hints: 1, last: true }));
     await page.click(".format-results summary");

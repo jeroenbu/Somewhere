@@ -1,4 +1,5 @@
-import { language, languageKey, localize, preferredLanguage, setLanguage } from "../i18n/i18n.ts";
+import { explainChoice, movementHelp } from "../choice-help.ts";
+import { languageKey, localize, preferredLanguage, setLanguage } from "../i18n/i18n.ts";
 import { recoveryKey, settingsKey } from "./keys.ts";
 import { label } from "./labels.ts";
 import { choices, ConflictError, defaults, exportData, previewImport, recoverImport, RecoverySpaceError,
@@ -96,14 +97,51 @@ async function resumeImport(refreshHistory: () => void) {
 
 export async function initSettings(refreshHistory: () => void) {
   await resumeImport(refreshHistory);
+  initThemes();
   applyPreferences();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (preferences().theme === "system") applyTheme();
   });
 }
 
+function savePreferences(updated: Preferences) {
+  if (localStorage.getItem(recoveryKey) !== null) throw new RollbackError();
+  localStorage.setItem(settingsKey, JSON.stringify(updated));
+}
+
+function initThemes() {
+  const group = document.getElementById("themes")!;
+  const warning = document.getElementById("theme-warning")!;
+  localize(warning, () => { warning.textContent = label("storage"); });
+  localize(group, () => group.setAttribute("aria-label", label("theme")));
+  const icons = {
+    system: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/>',
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+    dark: '<path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/>',
+  };
+  for (const theme of choices.theme) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.value = theme;
+    button.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[theme]}</svg>`;
+    localize(button, () => button.setAttribute("aria-label", label("theme") + " · " + label(theme)));
+    button.onclick = () => {
+      try {
+        savePreferences({ ...readPreferences(), theme });
+        applyTheme();
+        warning.hidden = true;
+      } catch { warning.hidden = false; }
+    };
+    group.append(button);
+  }
+}
+
 function applyTheme() {
   const { theme } = preferences();
+  for (const button of document.querySelectorAll<HTMLButtonElement>("#themes button")) {
+    button.setAttribute("aria-pressed", String(button.value === theme));
+  }
   document.documentElement.dataset.theme = theme === "system"
     ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : theme;
 }
@@ -112,24 +150,16 @@ export function openSettings(root: HTMLElement): void {
   const picker = document.querySelector<HTMLSelectElement>("#language")!;
   localize(root, () => {
     const settings = preferences();
-    const options = (values: readonly (Preferences["theme"] | Preferences["movement"])[]) =>
+    const options = (values: readonly Preferences["movement"][]) =>
       values.map(value => `<option value="${value}">${label(value)}</option>`).join("");
     root.innerHTML = `<section class="preferences">
       <h1>${label("title")}</h1>
       <div class="choices">
-        <label>${label("language")}<select id="pref-language"></select></label>
-        <label>${label("theme")}<select id="pref-theme">${options(choices.theme)}</select></label>
         <label>${label("rounds")}<select id="pref-rounds"></select></label>
         <label>${label("movement")}<select id="pref-movement">${options(choices.movement)}</select></label>
       </div>
       <label class="tick"><input id="pref-large" type="checkbox">${label("large")}</label>
       <p role="alert"></p>
-      <details><summary>${label("intro")}</summary>
-        <p>${label("clue")}</p>
-        <button id="coast">${label("coast")}</button>
-        <button id="inland">${label("inland")}</button>
-        <p aria-live="polite"></p><a href="#oefenen" hidden>${label("practice")} →</a>
-      </details>
       <h2>${label("backup")}</h2>
       <p>${label("privacy")}</p>
       <button id="backup-download">${label("download")}</button>
@@ -165,35 +195,25 @@ export function openSettings(root: HTMLElement): void {
         warning.textContent = label("rollback");
       }
     } catch { warning.textContent = label("storage"); }
-    const lang = select("language");
-    for (const option of picker.options) lang.add(option.cloneNode(true) as HTMLOptionElement);
-    lang.value = language;
-    lang.onchange = () => {
-      picker.value = lang.value;
-      picker.dispatchEvent(new Event("change"));
-      select("language").focus();
-    };
     for (const n of choices.rounds) select("rounds").add(new Option(String(n), String(n)));
-    for (const key of ["theme", "rounds", "movement"] as const) select(key).value = String(settings[key]);
+    for (const key of ["rounds", "movement"] as const) select(key).value = String(settings[key]);
+    explainChoice(select("rounds"), "rounds");
+    explainChoice(select("movement"), movementHelp);
     const large = get<HTMLInputElement>("#pref-large");
+    explainChoice(large, "large");
     large.checked = settings.largeMap;
     function save() {
-      const updated = { theme: select("theme").value, movement: select("movement").value,
+      const updated = { theme: preferences().theme, movement: select("movement").value,
         rounds: Number(select("rounds").value), largeMap: large.checked };
       if (!validPreferences(updated)) return;
       try {
-        if (localStorage.getItem(recoveryKey) !== null) throw new RollbackError();
-        localStorage.setItem(settingsKey, JSON.stringify(updated));
+        savePreferences(updated);
         applyPreferences();
         warning.textContent = "";
       } catch { warning.textContent = label("storage"); }
     }
-    for (const key of ["theme", "rounds", "movement"]) select(key).onchange = save;
+    for (const key of ["rounds", "movement"]) select(key).onchange = save;
     large.onchange = save;
-    for (const answer of ["coast", "inland"]) get("#" + answer).onclick = () => {
-      get("details p[aria-live]").textContent = label(answer === "coast" ? "next" : "retry");
-      get("details a").hidden = answer !== "coast";
-    };
 
     const status = get('[role="status"]');
     const input = get<HTMLInputElement>("#backup-file");

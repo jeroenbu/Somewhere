@@ -6,8 +6,8 @@ import { t, translatedText, localize, locale } from "./i18n/i18n.ts";
 type Bounds = { west: number; east: number; north: number; south: number };
 export interface GuessMap {
   start(region: string, bounds?: Bounds): void;
-  mark(pin: Point, radius: number): void;
-  reveal(actual: Point, pin?: Point): void;
+  mark(pin: Point | undefined, radius: number): void;
+  reveal(actual: Point, pin?: Point, overview?: boolean): void;
 }
 
 export function googleGuessMap(root: HTMLElement, place: (point: Point) => void): GuessMap {
@@ -25,16 +25,24 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
     },
     mark(pin, radius) {
       circle?.setMap(null);
-      if (radius) circle = new google.maps.Circle({
+      if (pin && radius) circle = new google.maps.Circle({
         map, center: pin, radius: radius * 1000, clickable: false,
         strokeColor: "#124a46", fillColor: "#124a46", strokeWeight: 2,
       });
       marker?.setMap(null);
-      marker = new google.maps.Marker({ map, position: pin, label: "?" });
+      marker = pin ? new google.maps.Marker({ map, position: pin, label: "?" }) : undefined;
     },
-    reveal(actual, pin) {
+    reveal(actual, pin, overview) {
       answer = new google.maps.Marker({ map, position: actual, label: "!" });
-      map.fitBounds(new google.maps.LatLngBounds().extend(pin ?? actual).extend(actual), 45);
+      const bounds = new google.maps.LatLngBounds().extend(actual);
+      if (pin) bounds.extend(pin);
+      // A single point or two nearby pins would otherwise zoom down to street level.
+      if (overview || !pin) {
+        const margin = 1.5;
+        bounds.extend({ lat: Math.max(-90, actual.lat - margin), lng: actual.lng });
+        bounds.extend({ lat: Math.min(90, actual.lat + margin), lng: actual.lng });
+      }
+      map.fitBounds(bounds, 45);
     },
   };
 }
@@ -104,7 +112,7 @@ export function mapControls(large: boolean, place: (point: Point) => void, curre
     if (document.getElementById("hints")!.hidden) return;
     if (key === "h") {
       collapse(false);
-      document.querySelector<HTMLButtonElement>("#hints button")?.click();
+      document.querySelector<HTMLButtonElement>("#hints > button:not(.return-start)")?.click();
     }
     if (key === "r") document.querySelector<HTMLButtonElement>("#hints .return-start:not([hidden])")?.click();
   });

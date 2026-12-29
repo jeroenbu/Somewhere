@@ -37,7 +37,7 @@ function point(p: unknown) {
 
 function visit(v: unknown) {
   const flags = ["favorite", "wishlist", "photo", "individual", "meta"];
-  const counts = ["hints", "steps"];
+  const counts = ["hints", "steps", "jumpCost"];
   const numbers = ["year", "guessedYear", "km"];
   return fields(v, ["title", "played", "world", "note", "actual", "guess", ...flags, ...counts, ...numbers])
     && string(v.title) && string(v.played) && Number.isFinite(Date.parse(v.played))

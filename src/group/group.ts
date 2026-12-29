@@ -1,3 +1,5 @@
+import { countdown } from "../countdown.ts";
+import { explainChoice } from "../choice-help.ts";
 import { scoreLabel } from "../score.ts";
 import { circleRadii, validCircle, type SearchCircle, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "../game/game.ts";
 import { saveVisit } from "../atlas.ts";
@@ -145,6 +147,8 @@ export function openGroup(root: HTMLElement) {
     </div>`;
   translateMarkup(root);
   const el = (id: string) => root.querySelector<HTMLElement>("#g-" + id)!;
+  const clock = countdown();
+  el("relay-status").before(clock.root);
   const name = el("name") as HTMLInputElement;
   const watchOnly = el("watch") as HTMLInputElement;
   const guideBox = el("guide") as HTMLInputElement;
@@ -155,6 +159,11 @@ export function openGroup(root: HTMLElement) {
   const guess = el("guess") as HTMLButtonElement;
   const confirm = el("confirm") as HTMLButtonElement;
   const pick = worldPicker(el("difficulty"));
+  explainChoice(styleSelect, value => value as "versus" | "teams" | "coop" | "bullseye");
+  explainChoice(relaySelect, "relay");
+  explainChoice(el("count"), "rounds");
+  explainChoice(country, "guide");
+  explainChoice(areaSelect, "guide");
   const game = randomToken();
   const roster = new Roster();
   const peers = new Map<number, RTCDataChannel>(); // seat → channel
@@ -348,6 +357,7 @@ export function openGroup(root: HTMLElement) {
         translatedText(watch, () => watching === id ? t("Stop meekijken") : t("Kijk mee"));
         watch.onclick = () => {
           watching = watching === id ? 0 : id;
+          updateRelay();
           request({ kind: "watch", target: watching });
           refreshPlayers();
         };
@@ -384,6 +394,7 @@ export function openGroup(root: HTMLElement) {
     el("setup").hidden = !(phase === "lobby" || phase === "done" || roster.hasAway());
   }
   function reset(reason: () => string) {
+    clock.hide();
     phase = "lobby";
     street?.close();
     street = undefined;
@@ -522,7 +533,7 @@ export function openGroup(root: HTMLElement) {
       case "players":
         if (!Array.isArray(p.players) || !p.players.every(validRow)) return;
         seats = new Map(p.players.map(([id, title, role, team, away]) => [id, { name: cleanMessage(title).slice(0, nameLimit), role, team, away }]));
-        if (!present(watching)) watching = 0;
+        if (!present(watching)) { watching = 0; updateRelay(); }
         el("profile").hidden = true;
         el("chat").hidden = el("leave").hidden = false;
         if (phase === "lobby") {
@@ -631,6 +642,7 @@ export function openGroup(root: HTMLElement) {
   }
 
   function start(next: Round) {
+    clock.hide();
     street?.close();
     street = undefined;
     watching = 0;
@@ -680,6 +692,7 @@ export function openGroup(root: HTMLElement) {
   };
   async function loadStreet(target: Target, fixed = false) {
     const current = round;
+    if (round.relay && playing) clock.prepare();
     el("consent").hidden = true;
     try {
       const result = await prepareStreet(target, true, Math.random, fixed);
@@ -716,8 +729,8 @@ export function openGroup(root: HTMLElement) {
       map.reset();
       if (guiding()) map.focus(prepared.actual);
       const current = round;
-      street = showStreet(el("street"), prepared.pano, () => {
-        if (playing && phase === "play" && !submitted) usage.step();
+      street = showStreet(el("street"), prepared.pano, cost => {
+        if (playing && phase === "play" && !submitted) usage.step(cost);
       }, el("hints"), error => {
         if (current !== round || phase !== "play") return;
         if (playing) request({ kind: "failed" });
@@ -726,6 +739,7 @@ export function openGroup(root: HTMLElement) {
       el("hints").querySelector(".return-start")?.addEventListener("click", () => {
         if (watching) request({ kind: "watch", target: 0 });
         watching = 0;
+        updateRelay();
         refreshPlayers();
       });
       rememberStart(prepared.actual);
@@ -748,9 +762,12 @@ export function openGroup(root: HTMLElement) {
     el("street").inert = locked;
     const back = el("hints").querySelector<HTMLButtonElement>(".return-start");
     if (back) back.disabled = locked;
-    if (!active || !relay) return;
+    const jump = el("hints").querySelector<HTMLElement>(".jump");
+    if (jump) jump.hidden = !playing || locked || !!watching || !!submitted;
+    if (!active || !relay) return clock.hide();
     const { explorer, deadline, turn, turns } = relay;
     const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    clock.update(explorer ? seconds : 0, explorer === me);
     translatedText(box, () => !explorer ? t("De verkenning is voorbij. Kies op de kaart.")
       : (explorer === me ? t("Jij verkent nu · nog {seconds} s", { seconds })
         : t("{name} verkent · nog {seconds} s", { name: label(explorer), seconds }))
@@ -784,7 +801,7 @@ export function openGroup(root: HTMLElement) {
   }
   guess.onclick = () => {
     if (phase === "play" && playing && pin && !submitted && valid(draft())) {
-      if (!round.coop) submitted = { ...pin };
+      if (!round.coop) { submitted = { ...pin }; updateRelay(); }
       guess.disabled = true;
       el("hints").hidden = !!submitted;
       request({ kind: "answer", answer: { pin: submitted ?? pin } });
@@ -921,7 +938,7 @@ export function openGroup(root: HTMLElement) {
     result.replaceChildren(list);
     if (score && help) {
       const personal = document.createElement("p");
-      translatedText(personal, () => t("Jouw score") + " · " + scoreLabel(score.km, help.hints, help.meta, help.steps));
+      translatedText(personal, () => t("Jouw score") + " · " + scoreLabel(score.km, help.hints, false, help.steps, help.jumpCost));
       result.append(personal);
     }
     if (target) {

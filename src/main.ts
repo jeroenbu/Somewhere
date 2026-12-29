@@ -1,4 +1,5 @@
-import { answerOptions, blind, soloOptions, usesLists } from "./solo-setup.ts";
+import { explainChoice } from "./choice-help.ts";
+import { answerOptions, soloOptions, usesLists } from "./solo-setup.ts";
 import { menuGuide } from "./menu-guide.ts";
 import { scoreLabel } from "./score.ts";
 import { loadStartHistory, rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
@@ -14,7 +15,7 @@ import { locale, t, localize, translatedText } from "./i18n/i18n.ts";
 import { googleGuessMap, illustratedGuessMap, mapControls, type GuessMap } from "./guess-map.ts";
 import { focusPool, revisits } from "./game/journeys.ts";
 import { initSettings, openSettings, preferences } from "./settings/index.ts";
-import { createFormats, learningCountry } from "./formats/index.ts";
+import { createFormats } from "./formats/index.ts";
 import { decodeChallenge } from "./challenges/codes.ts";
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
@@ -115,6 +116,9 @@ el("home").onclick = el("back").onclick = home;
 async function openPage() {
   const root = el("module");
   el("back").hidden = !route;
+  if (route === "reeks") {
+    return (await import("./streak.ts")).openStreak(pick, preferences().largeMap);
+  }
   if (manage) {
     el("start").hidden = el("areas").hidden = false;
     play.hidden = el("setup").hidden = true;
@@ -126,6 +130,7 @@ async function openPage() {
     return;
   }
   if (daily || route === "waar" || route === "oefenen") {
+    explainChoice(el("radius"), "radius");
     unfold = mapControls(preferences().largeMap, place, () => pin);
     if (challenge !== null) {
       el("settings").hidden = true;
@@ -160,7 +165,7 @@ async function openPage() {
   switch (route) {
     case "instellingen": return openSettings(root);
     case "uitdaging": return (await import("./challenges/index.ts")).openChallenges(root);
-    case "reeks": return (await import("./streak.ts")).openStreak(root);
+    case "metagids": return (await import("./learning/index.ts")).openGuide(root);
     case "atlas": return openAtlas(root);
     case "groep": return (await import("./group/group.ts")).openGroup(root);
     default:
@@ -247,8 +252,6 @@ async function next() {
   (el("radius") as HTMLSelectElement).value = "0";
   el("extras").hidden = false;
   el("extras").removeAttribute("open");
-  el("clue").hidden = true;
-  el("clue").removeAttribute("open");
   translatedText(guess, () => t("Kies een plek op de kaart"));
   translatedText(el("answer"), () => "");
   el("hints").hidden = true;
@@ -276,11 +279,11 @@ async function next() {
       if (!revisit()) rememberPlace(start.place);
     }
   }
-  map.start(blind() ? "Wereld" : select("region"), blind() ? undefined : bounds);
+  map.start(select("region"), bounds);
   usage = startHints(el("hints"), targets[round], askProvince ? "Nederland" : select("region"));
   if (start) {
     if (street) street.restart(start.pano);
-    else street = showStreet(el("street"), start.pano, () => usage.step(), el("hints"), viewerFailed, select("movement"), revisit() ? 180 : 0);
+    else street = showStreet(el("street"), start.pano, cost => usage.step(cost), el("hints"), viewerFailed, select("movement"), revisit() ? 180 : 0);
   }
   phase = "guess";
   if (!daily && !shared) formats.begin(targets[round] ?? {
@@ -288,6 +291,7 @@ async function next() {
   }, actual, () => submit(true));
 }
 play.onclick = async () => {
+  formats.prepareClock();
   today = new Date();
   distances.length = 0;
   targets = new Array(1);
@@ -325,7 +329,7 @@ play.onclick = async () => {
         if (!custom) curated = curatedOrder(pool, recent);
       }
       const singleArea = custom && new Set(listPool.map(p => province ? p.province : p.country)).size === 1;
-      answerOptions(area, pool, province, blind() || revisit() || singleArea);
+      answerOptions(area, pool, province, revisit() || singleArea);
     }
     await next();
   } catch (error) {
@@ -354,13 +358,7 @@ function submit(expired: boolean) {
   const title = () => world ? worldTitle(world)
     : target?.title ?? "Vuurtoren van Texel";
   el("extras").hidden = true;
-  el("clue").hidden = false;
-  const clue = () => target
-    ? t("Kenmerkend voor de omgeving, soms buiten beeld: {clue}.", { clue: t(target.clue) })
-    : t("De rood-witte vuurtoren met zijn donkere lantaarn staat tussen de duinen aan de noordkant van Texel.");
   const observation = note.value.trim();
-  translatedText(el("clue").querySelector("p")!, () =>
-    clue() + (observation ? " " + t("Jij zag: {observation}", { observation }) : ""));
   const help = usage();
   if (pin) saveVisit({
     world: world && { place: world.title, country: world.country },
@@ -368,31 +366,20 @@ function submit(expired: boolean) {
     guess: pin, km, note: observation, ...help, individual: useStreet,
   });
   unfold();
-  map.reveal(actual, pin);
+  map.reveal(actual, pin, expired);
   const last = round === targets.length;
-  const result = { title: title(), km, hints: help.hints, steps: help.steps, last, missed: !pin };
+  const result = { title: title(), km, hints: help.hints, steps: help.steps, jumpCost: help.jumpCost, last, missed: !pin };
   if (!daily && !shared) formats.finish(result);
   if (last && useStreet && (daily || shared)) {
     const code = challenge ?? "daily:" + today.toISOString().slice(0, 10);
     void import("./challenges/index.ts").then(module => module.showComparison(comparison, code, distances))
       .catch(() => { comparison.textContent = t("Dit onderdeel kon niet laden. Ga terug naar het menu en probeer opnieuw."); });
   }
-  const clues = el("clue") as HTMLDetailsElement;
-  clues.querySelector(".explanation")?.remove();
-  const box = document.createElement("div");
-  box.className = "explanation";
-  clues.append(box);
-  const country = target ? learningCountry(target) : "NL";
-  clues.ontoggle = () => {
-    if (!clues.open || !country) return;
-    clues.ontoggle = null;
-    void loadLearning().then(module => module.explain(box, country)).catch(() => box.remove());
-  };
   localize(el("answer"), () => {
     el("answer").textContent =
       t(title()) + " · " + (pin ? t("{distance} ernaast", { distance: format(km) }) : t("Tijd voorbij")) +
       (round === targets.length && round > 1 && distances.length === round ? " · " + t("Totaal {distance}", { distance: format(total) }) : "");
-    el("answer").append(" · " + (pin ? scoreLabel(km, help.hints, help.meta, help.steps) : t("Geen gok · 0 punten")));
+    el("answer").append(" · " + (pin ? scoreLabel(km, help.hints, false, help.steps, help.jumpCost) : t("Geen gok · 0 punten")));
     if (target && area.value) {
       const province = askProvince;
       const correct = province ? target.province! : target.country;

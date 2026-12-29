@@ -7,7 +7,7 @@ Call `begin(target, actual, timeout)` after loading the scene. The starting coor
 - **One guess** is the default.
 - **Warmer or colder** compares each attempt with the previous one and reveals distances only after the round. The fourth guess counts. An exact match finishes early.
 - **Zoom challenge** locks in a continent, a country and, when the starting area supplies one, a region before the final map submission. The region uses its catalogue name and ignores case, surrounding spaces and diacritics. After submission, the player sees each choice alongside the correct answer. The count of correct stages is separate from the distance score.
-- **Timer** runs per round from an absolute deadline. Off by default.
+- **Timer** runs per round from an absolute deadline. Off by default. A clock ticks once a second and pulses red with increasing intensity in the last ten seconds. Reduced motion keeps the colour change without the pulse. At zero, a mechanical alarm sounds and the map shows the surroundings of the start, including any guess. The speaker button silences both the ticking and the alarm.
 - **Distance budget** is a target for the entire game. Only final distances count. A missed round fails the budget without adding a fictional distance. Going over budget shows the excess and allows the remaining rounds to be played.
 - **Game summary** lists locations, distances, hint counts, scores including movement costs, and format feedback. Expand it after the last round.
 

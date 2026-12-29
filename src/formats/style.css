@@ -2,7 +2,6 @@
 .formats label { margin-top: 6px; min-width: 0; }
 .formats select, .format-round :is(input, select) { min-width: 0; width: 100%; font-size: 16px; }
 .format-round, .format-results { font-size: 14px; overflow-wrap: anywhere; }
-.format-round [role=timer]:not(:empty) { margin-right: 10px; font-weight: bold; font-variant-numeric: tabular-nums; }
 .format-round > div { display: flex; align-items: center; gap: 8px; }
 .format-round label { flex: 1; min-width: 0; text-align: left; padding: 3px 8px; }
 .format-round .action { padding: 9px 16px; margin: 5px 0; }

@@ -10,17 +10,6 @@ export const placeStrings: Record<string, [string, string, string]> = {
   "Land": ["Country", "Land", "Pays"],
   "Geen keuze": ["No selection", "Keine Auswahl", "Aucun choix"],
   "Vuurtoren van Texel": ["Texel lighthouse", "Leuchtturm von Texel", "Phare de Texel"],
-  "Kenmerkend voor de omgeving, soms buiten beeld: {clue}.": [
-    "Local features you might have spotted: {clue}.",
-    "Typisch für die Umgebung, aber nicht immer im Bild: {clue}.",
-    "Des indices typiques de la région, parfois hors champ : {clue}.",
-  ],
-  "De rood-witte vuurtoren met zijn donkere lantaarn staat tussen de duinen aan de noordkant van Texel.": [
-    "The red and white lighthouse with its dark lantern stands among the dunes at the northern tip of Texel.",
-    "Der rot-weiße Leuchtturm mit seiner dunklen Laterne steht in den Dünen an der Nordspitze von Texel.",
-    "Le phare rouge et blanc, coiffé d’une lanterne sombre, se dresse dans les dunes à la pointe nord de Texel.",
-  ],
-  "Jij zag: {observation}": ["You noticed: {observation}", "Dir ist aufgefallen: {observation}", "Tu as remarqué : {observation}"],
   "{distance} ernaast": ["{distance} away", "{distance} daneben", "Écart de {distance}"],
   "Totaal {distance}": ["Total {distance}", "Insgesamt {distance}", "Total de {distance}"],
   "{label} goed! {correct}": ["{label} correct! {correct}", "{label} richtig! {correct}", "{label} : bravo ! {correct}"],

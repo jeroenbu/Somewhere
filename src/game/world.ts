@@ -1,3 +1,4 @@
+import { explainChoice } from "../choice-help.ts";
 import { worldKey as key } from "../settings/keys.ts";
 import { curatedKey } from "./version.ts";
 import { historyLimit, pickWorld, type Difficulty } from "./game.ts";
@@ -40,6 +41,7 @@ export function worldPicker(label: HTMLElement) {
   })) select.add(new Option(text, value));
   label.replaceChildren("Niveau", select);
   translateMarkup(label);
+  explainChoice(select, value => value === "easy" ? "easy" : value === "hard" ? "hard" : "mixed");
   return (tried: WorldArea[], pool = worldAreas) => pickWorld(pool, history(), select.value as Difficulty, tried);
 }
 

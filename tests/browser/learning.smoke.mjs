@@ -167,7 +167,7 @@ try {
     assert.match(await page.innerText(".learn-pairs"), /Germany ↔ Austria/);
     assert.match(await page.innerText(".learn-metrics"), /Average score/);
 
-    // The after-round explanation and the practice order for the solo game.
+    // The country guide and the practice order for the solo game.
     const outcome = await page.evaluate(async () => {
       const { explain, practiceCountries } = await import("/src/learning/index.ts");
       const root = document.createElement("div");
