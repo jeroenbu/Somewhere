@@ -191,7 +191,7 @@ input {
   white-space: nowrap;
 }
 #menu {
-  width: min(520px, 52vw);
+  width: min(520px, 48vw);
   margin-left: 9vw;
   padding: clamp(20px, 6vh, 85px) 0 64px;
 }
@@ -217,13 +217,13 @@ input {
   gap: 2px 10px;
   padding: 11px 0;
 }
-#menu nav a + a {
+#menu nav .menu-option + .menu-option {
   border-top: 1px solid #153e3d25;
 }
 #menu small {
   font: 14px/1.5 system-ui, sans-serif;
 }
-#menu nav a:hover, #menu .practice:hover {
+#menu nav a:hover, #menu .practice:hover, #menu .active a:not(.action) {
   color: #983b25;
 }
 #menu .practice {

@@ -1,3 +1,4 @@
+import { menuGuide } from "./menu-guide.ts";
 import { scoreLabel } from "./score.ts";
 import { rememberStart, trackSteps, centreGuessMap, checkQuota, createGuessMap, hasStreet, prepareStreet, StreetError, streetOptions } from "./panorama.ts";
 import { startHints } from "./hints.ts";
@@ -115,6 +116,7 @@ async function openPage() {
     case "groep": return (await import("./group/group.ts")).openGroup(root);
     default:
       root.hidden = true;
+      menuGuide(el("menu"), hasStreet);
       el("menu").hidden = false;
   }
 }
