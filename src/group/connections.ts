@@ -1,6 +1,12 @@
 import { t, translatedText, translateMarkup } from "../i18n/i18n.ts";
+import { catalogueVersion } from "../game/version.ts";
 
-const protocol = "somewhere-group-v2";
+const protocol = "somewhere-group-v3";
+class IncompatibleVersion extends Error {}
+
+function mismatch() {
+  return t("Andere spelversie. Werk Somewhere op beide computers bij.");
+}
 
 // Gather all ICE candidates so each player only needs one exchange.
 async function localCode(pc: RTCPeerConnection) {
@@ -16,12 +22,14 @@ async function localCode(pc: RTCPeerConnection) {
       };
     });
   }
-  return JSON.stringify({ protocol, description: pc.localDescription });
+  return JSON.stringify({ protocol, catalogueVersion, description: pc.localDescription });
 }
 
 function remoteCode(raw: string, type: "answer" | "offer"): RTCSessionDescriptionInit {
   const code = JSON.parse(raw);
-  if (code.protocol !== protocol || code.description?.type !== type ||
+  if (typeof code?.protocol !== "string") throw new Error();
+  if (code.protocol !== protocol || code.catalogueVersion !== catalogueVersion) throw new IncompatibleVersion();
+  if (code.description?.type !== type ||
       typeof code.description.sdp !== "string") throw new Error();
   return { type, sdp: code.description.sdp };
 }
@@ -209,8 +217,8 @@ export function connections(
       translatedText(el("instruction"), () => host ? t("Stuur deze uitnodiging naar één speler.") : t("Stuur deze antwoordcode naar de organisator."));
       translatedText(el("label"), () => t("Plak hier de antwoordcode."));
       status(() => host ? "" : t("Wacht tot de organisator je antwoordcode gebruikt."));
-    } catch {
-      if (request === controller) cancel(() => service
+    } catch (error) {
+      if (request === controller) cancel(error instanceof IncompatibleVersion ? mismatch : () => service
         ? t("Controleer de koppeldienst en vraag een nieuwe code. De oude kan verlopen of gebruikt zijn.")
         : t("Controleer de verbindingscode en de optionele STUN-server. Probeer opnieuw."));
     }
@@ -244,8 +252,8 @@ export function connections(
     try {
       await pc.setRemoteDescription(remoteCode(input.value, "answer"));
       if (pending === pc) el("out").hidden = true;
-    } catch {
-      if (pending === pc) cancel(() => t("Ongeldige antwoordcode. Maak een nieuwe uitnodiging."));
+    } catch (error) {
+      if (pending === pc) cancel(error instanceof IncompatibleVersion ? mismatch : () => t("Ongeldige antwoordcode. Maak een nieuwe uitnodiging."));
     }
   };
   el("copy").onclick = async () => {

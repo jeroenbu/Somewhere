@@ -81,6 +81,14 @@ export function chat(root: HTMLElement, send: (text: string) => void) {
   }
 
   return {
+    clear() {
+      box.open = false;
+      unread = 0;
+      badge.textContent = "";
+      input.value = "";
+      button.disabled = true;
+      log.replaceChildren();
+    },
     message(id: number, name: string, text: string) {
       const author = document.createElement("strong");
       author.textContent = playerName(id, name);

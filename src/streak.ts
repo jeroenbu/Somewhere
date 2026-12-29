@@ -83,7 +83,14 @@ export function openStreak(root: HTMLElement) {
         code === "NL" ? dutch.some(area => insideArea(area, actual))
           : boundaries!.some(area => area.country === code && insideArea(area, actual)));
       viewer?.close();
-      viewer = showStreet(find(".scene"), start.pano, () => {}, find(".controls"));
+      viewer = showStreet(find(".scene"), start.pano, () => {}, find(".controls"), reason => {
+        viewer?.close();
+        viewer = undefined;
+        if (phase === "loading") return;
+        if (phase === "guess") phase = run ? "correct" : "start";
+        error = reason.message;
+        render();
+      });
       target = start.area!;
       remember(target);
       rememberStart(start.actual);

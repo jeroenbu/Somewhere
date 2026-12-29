@@ -1,8 +1,9 @@
+import { catalogueVersion, curatedKey } from "./version.ts";
 import { historyLimit, pickWorld, type Difficulty } from "./game.ts";
 import { worldAreas, type WorldArea } from "./locations.ts";
 import { locale, t, translateMarkup } from "../i18n/i18n.ts";
 
-const key = "somewhere.world.recent.v1";
+const key = "somewhere.world.recent." + catalogueVersion;
 let memory: WorldArea[] = [];
 function recent() {
   try {
@@ -14,6 +15,16 @@ function recent() {
 }
 let sessionOnly = false;
 const history = () => sessionOnly ? memory : recent();
+
+export function clearSelectionHistory() {
+  memory = [];
+  sessionOnly = false;
+  for (const name of Object.keys(localStorage)) {
+    if (/^somewhere\.(world|curated)\.recent\.v\d+$/.test(name)) localStorage.removeItem(name);
+  }
+  // An explicit empty list suppresses bootstrapping from the retained atlas.
+  localStorage.setItem(curatedKey, "[]");
+}
 
 export function remember(area: WorldArea) {
   memory = [...history(), area].slice(-historyLimit);
@@ -38,6 +49,6 @@ export function areaName(name: string) {
   if (!names.has(locale)) names.set(locale, new Intl.DisplayNames([locale], { type: "region" }));
   return names.get(locale)!.of(name)!;
 }
-export function worldTitle(area: WorldArea) {
+export function worldTitle(area: Pick<WorldArea, "title" | "country">) {
   return t("Omgeving van {place}", { place: area.title }) + " · " + areaName(area.country);
 }

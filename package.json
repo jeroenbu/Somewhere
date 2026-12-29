@@ -7,7 +7,7 @@
     "demo": "vite --mode demo --port 5174",
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/unit/*.test.mjs",
-    "smoke": "node tests/browser/smoke.mjs && node tests/browser/atlas.smoke.mjs && node tests/browser/chat.smoke.mjs && node tests/browser/connections.smoke.mjs && node tests/browser/group.smoke.mjs && node tests/browser/language.smoke.mjs"
+    "smoke": "node tests/browser/smoke.mjs && node tests/browser/atlas.smoke.mjs && node tests/browser/chat.smoke.mjs && node tests/browser/connections.smoke.mjs && node tests/browser/group.smoke.mjs && node tests/browser/language.smoke.mjs && node tests/browser/lists.smoke.mjs"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",

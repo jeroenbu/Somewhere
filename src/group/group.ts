@@ -1,5 +1,5 @@
 import { scoreLabel } from "../score.ts";
-import { Bullseye, circleRadii, validCircle, type SearchCircle, Ballot, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "../game/game.ts";
+import { circleRadii, validCircle, type SearchCircle, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "../game/game.ts";
 import { saveVisit } from "../atlas.ts";
 import { groupMap } from "./group-map.ts";
 import { remember, worldPicker, worldTitle } from "../game/world.ts";
@@ -8,31 +8,20 @@ import { startHints } from "../hints.ts";
 import { renderMap, texel } from "../practice.ts";
 import { chat, cleanMessage, nameLimit, playerColor, playerName } from "./chat.ts";
 import { connections } from "./connections.ts";
-import { rememberStart, hasStreet, prepareStreet, showStreet, StreetError, type StreetView } from "../panorama.ts";
+import { rememberStart, hasStreet, prepareStreet, showStreet, StreetError } from "../panorama.ts";
 import { locale, t, translatedText, translateMarkup } from "../i18n/i18n.ts";
+import { HostRound, personalResults, type Delivery, type Entry, type Request, type Update } from "./host.ts";
 import "./group.css";
 
 type Mode = "practice" | "street";
 type Round = { mode: Mode; coop: boolean; bullseye: boolean; index: number; count: number; scene: number; serial: number };
-type Entry = [number, Answer];
-type Packet =
+type Packet = Request | Update
   | { kind: "hello"; name: string; street: boolean }
   | { kind: "welcome"; id: number }
   | { kind: "players"; players: [number, string][] }
   | { kind: "chat"; text: string; author?: number }
   | { kind: "start"; round: Round }
-  | { kind: "lobby"; reason: string }
-  | { kind: "pano"; pano: string; scene: number }
-  | { kind: "ready" | "decline" | "show" }
-  | { kind: "watch"; target: number }
-  | { kind: "view"; view: StreetView; author?: number }
-  | { kind: "probe"; center: Point; radius: number }
-  | { kind: "circle"; player: number; circle: SearchCircle }
-  | { kind: "answer"; answer: Answer }
-  | { kind: "select"; id: number }
-  | { kind: "confirm"; revision: number }
-  | { kind: "progress"; done: number[]; proposals: Entry[]; selected?: number; revision: number }
-  | { kind: "results"; results: Entry[] };
+  | { kind: "pano"; pano: string; scene: number };
 
 function format(score: Score) {
   return score.km.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km";
@@ -104,20 +93,21 @@ export function openGroup(root: HTMLElement) {
   const peers = new Map<number, RTCDataChannel>();
   const capable = new Set<number>();
   const totals = new Map<number, Score>();
-  const ready = new Set<number>();
+  const followers = new Set<number>();
   let players = new Map<number, string>();
   let me = 1;
   let usage: ReturnType<typeof startHints>;
   let phase: "lobby" | "loading" | "play" | "done" = "lobby";
   let round: Round;
   let serial = 0;
-  let ballot = new Ballot();
-  let bullseye = new Bullseye();
+  let session: HostRound | undefined;
+  let submitted: Point | undefined;
+  const circlesByPlayer = new Map<number, SearchCircle>();
   const probe = el("probe") as HTMLButtonElement;
   const radius = el("radius") as HTMLSelectElement;
   for (const km of circleRadii) radius.add(new Option(km + " km", String(km)));
   probe.onclick = () => {
-    if (!pin || phase !== "play" || !round.bullseye || bullseye.circles.has(me)) return;
+    if (!pin || phase !== "play" || !round.bullseye || circlesByPlayer.has(me)) return;
     probe.disabled = true;
     request({ kind: "probe", center: pin, radius: Number(radius.value) });
   };
@@ -132,24 +122,34 @@ export function openGroup(root: HTMLElement) {
   const status = (text: () => string) => translatedText(el("status"), text);
   const valid = (a: Answer) => validAnswer(a);
   const label = (id: number) => playerName(id, players.get(id));
-  // Keep the Dutch v2 wire format independent of the host's UI language.
-  const newGame = "Kies een nieuw spel met dezelfde groep.";
-  const declined = " kon niet starten. Kies een ander spel.";
-  const wireName = (id: number) => players.get(id) || "Speler " + id;
   const host = () => me === 1;
   const messages = chat(el("chat"), text => request({ kind: "chat", text }));
   const link = connections(el("setup"), connected, disconnected);
 
+  function deliver(packet: Packet, recipients: Iterable<number>) {
+    const data = JSON.stringify({ serial: round?.serial, packet });
+    for (const id of recipients) {
+      const channel = peers.get(id);
+      if (channel?.readyState === "open") channel.send(data);
+    }
+  }
   function send(id: number, packet: Packet) {
-    const channel = peers.get(id);
-    if (channel?.readyState === "open")
-      channel.send(JSON.stringify({ serial: round?.serial, packet }));
+    deliver(packet, [id]);
   }
   function broadcast(packet: Packet) {
-    for (const id of peers.keys()) send(id, packet);
+    deliver(packet, peers.keys());
     display(packet);
   }
-  function request(packet: Packet) {
+  function dispatch(updates: Delivery[]) {
+    for (const { packet, recipients } of updates) {
+      if (!recipients) broadcast(packet);
+      else {
+        deliver(packet, recipients);
+        if (recipients.includes(me)) display(packet);
+      }
+    }
+  }
+  function request(packet: Request | { kind: "chat"; text: string }) {
     if (host()) receive(me, packet);
     else send(1, packet);
   }
@@ -178,6 +178,8 @@ export function openGroup(root: HTMLElement) {
     capable.delete(id);
     if (id === 1 || !peers.size) {
       link.cancel();
+      messages.clear();
+      players.clear();
       reset(() => t("De verbinding is beëindigd. Maak een nieuwe groep."));
       el("setup").hidden = el("start").hidden = el("chat").hidden = true;
       el("leave").hidden = false;
@@ -185,11 +187,8 @@ export function openGroup(root: HTMLElement) {
       return;
     }
     players.delete(id);
-    ballot.leave(id);
-    ready.delete(id);
     broadcast({ kind: "players", players: [...players] });
-    if (phase === "play") progress();
-    if (phase === "loading") checkReady();
+    if (session) dispatch(session.leave(id));
   }
   function refreshPlayers() {
     el("players").replaceChildren();
@@ -197,14 +196,15 @@ export function openGroup(root: HTMLElement) {
       const row = document.createElement("span");
       row.style.color = playerColor(id);
       const info = document.createTextNode("");
-      translatedText(info, () => id + " · " + label(id) + (id === me ? " " + t("(jij)") : "") + (voted.has(id) ? " ✓" : ""));
+      translatedText(info, () => id + " · " + label(id) + (id === me ? " " + t("(jij)") : "")
+        + (followers.has(id) ? " · " + t("Kijkt met je mee") : "") + (voted.has(id) ? " ✓" : ""));
       row.append(info);
       if (street && phase === "play" && round.coop && id !== me) {
         const watch = document.createElement("button");
         translatedText(watch, () => watching === id ? t("Stop meekijken") : t("Kijk mee"));
         watch.onclick = () => {
           watching = watching === id ? 0 : id;
-          if (watching) request({ kind: "watch", target: watching });
+          request({ kind: "watch", target: watching });
           refreshPlayers();
         };
         row.append(watch);
@@ -217,6 +217,8 @@ export function openGroup(root: HTMLElement) {
     street?.close();
     street = undefined;
     watching = 0;
+    session = submitted = undefined;
+    followers.clear();
     voted.clear();
     el("round").hidden = el("again").hidden = el("consent").hidden = true;
     el("setup").hidden = !host();
@@ -241,10 +243,17 @@ export function openGroup(root: HTMLElement) {
   }
   el("play").onclick = () => launch("street");
   el("practice").onclick = () => launch("practice");
-  el("again").onclick = () => broadcast({ kind: "lobby", reason: newGame });
+  el("again").onclick = () => broadcast({ kind: "lobby" });
   el("next").onclick = () => begin({ ...round, serial: ++serial, index: round.index + 1, scene: 0 });
-  el("leave").onclick = () => { link.close(); location.reload(); };
-  window.addEventListener("pagehide", link.close, { once: true });
+  function close() {
+    messages.clear();
+    link.close();
+    peers.clear();
+    players.clear();
+    window.clearInterval(viewTimer);
+  }
+  el("leave").onclick = () => { close(); location.reload(); };
+  window.addEventListener("pagehide", close, { once: true });
 
   // Only the host processes submissions and decides when the round ends.
   function receive(id: number, p: Packet) {
@@ -261,51 +270,11 @@ export function openGroup(root: HTMLElement) {
       if (text) broadcast({ kind: "chat", text, author: id });
       return;
     }
-    if (phase === "loading") {
-      if (p.kind === "decline") broadcast({ kind: "lobby", reason: wireName(id) + declined });
-      if (p.kind === "ready") {
-        ready.add(id);
-        checkReady();
-      }
-      return;
+    switch (p.kind) {
+      case "ready": case "decline": case "failed": case "watch": case "view":
+      case "probe": case "answer": case "select": case "confirm":
+        if (session) dispatch(session.receive(id, p, prepared?.actual ?? texel));
     }
-    if (phase !== "play") return;
-    if (round.coop && street) {
-      if (p.kind === "watch" && players.has(p.target)) {
-        if (p.target === 1) display(p);
-        else send(p.target, p);
-        return;
-      }
-      if (p.kind === "view" && p.view) {
-        broadcast({ kind: "view", view: p.view, author: id });
-        return;
-      }
-    }
-    if (p.kind === "probe" && round.bullseye) {
-      const circle = bullseye.probe(id, p.center, p.radius, prepared?.actual ?? texel);
-      if (circle) broadcast({ kind: "circle", player: id, circle });
-      return;
-    }
-    if (p.kind === "answer" && valid(p.answer)) {
-      const { pin } = p.answer;
-      const answer = { pin: pin && { lat: pin.lat, lng: pin.lng } };
-      if (round.coop) ballot.propose(id, answer);
-      else if (!ballot.votes.has(id)) ballot.votes.set(id, answer);
-    } else if (p.kind === "select" && round.coop) ballot.select(p.id);
-    else if (p.kind === "confirm" && round.coop) ballot.confirm(id, p.revision);
-    else return;
-    progress();
-  }
-  function progress() {
-    if (ballot.votes.size === players.size) {
-      broadcast({ kind: "results", results: [...ballot.votes] });
-      return;
-    }
-    broadcast({ kind: "progress", done: [...ballot.votes.keys()],
-      proposals: [...ballot.proposals], selected: ballot.selected, revision: ballot.revision });
-  }
-  function checkReady() {
-    if (ready.size === players.size) broadcast({ kind: "show" });
   }
   function display(p: Packet) {
     switch (p.kind) {
@@ -315,6 +284,7 @@ export function openGroup(root: HTMLElement) {
       case "players":
         if (!Array.isArray(p.players) || !p.players.every(row => Array.isArray(row) && Number.isSafeInteger(row[0]) && row[0] > 0)) return;
         players = new Map(p.players.map(([id, title]) => [id, cleanMessage(title).slice(0, nameLimit)]));
+        if (!players.has(watching)) watching = 0;
         el("profile").hidden = true;
         el("chat").hidden = el("leave").hidden = false;
         el("start").hidden = !host() || phase !== "lobby" || players.size !== peers.size + 1;
@@ -327,8 +297,8 @@ export function openGroup(root: HTMLElement) {
         if (p.author && players.has(p.author)) messages.message(p.author, label(p.author), cleanMessage(p.text));
         break;
       case "lobby": {
-        const id = [...players.keys()].find(id => wireName(id) + declined === p.reason);
-        reset(() => id ? t("{name} kon niet starten. Kies een ander spel.", { name: label(id) }) : t(newGame));
+        const id = p.player;
+        reset(() => id ? t("{name} kon niet starten. Kies een ander spel.", { name: label(id) }) : t("Kies een nieuw spel met dezelfde groep."));
         break;
       }
       case "start": {
@@ -349,24 +319,29 @@ export function openGroup(root: HTMLElement) {
       case "show":
         if (phase === "loading" && prepared) play();
         break;
-      case "watch":
-        if (street && round.coop && p.target === me) request({ kind: "view", view: street.view() });
+      case "followers":
+        if (phase !== "play" || !street || !round.coop || !Array.isArray(p.ids)
+          || !p.ids.every(id => players.has(id) && id !== me)) return;
+        followers.clear();
+        for (const id of p.ids) followers.add(id);
+        refreshPlayers();
+        shareView();
         break;
       case "view":
-        if (street && round.coop && watching && watching === p.author && p.view) street.follow(p.view);
+        if ("author" in p && street && round.coop && watching && watching === p.author && p.view) street.follow(p.view);
         break;
       case "circle": {
         const c = p.circle;
         if (phase !== "play" || !round.bullseye || !players.has(p.player) || !c ||
           !validCircle(c.center, c.radius) || typeof c.hit !== "boolean" ||
-          (!host() && bullseye.circles.has(p.player))) return;
-        bullseye.circles.set(p.player, c);
+          circlesByPlayer.has(p.player)) return;
+        circlesByPlayer.set(p.player, c);
         const row = document.createElement("div");
         row.style.color = playerColor(p.player);
         translatedText(row, () => label(p.player) + " · " + c.radius + " km · " +
           t(c.hit ? "Binnen de cirkel" : "Buiten de cirkel"));
         el("circles").append(row);
-        el("probe-controls").hidden = bullseye.circles.has(me);
+        el("probe-controls").hidden = circlesByPlayer.has(me);
         redraw();
         break;
       }
@@ -381,7 +356,10 @@ export function openGroup(root: HTMLElement) {
       case "results":
         if (phase === "play" && Array.isArray(p.results) && p.results.length === players.size
             && p.results.every(row => Array.isArray(row) && players.has(row[0]) && valid(row[1]))
-            && new Set(p.results.map(row => row[0])).size === players.size) reveal(p.results);
+            && new Set(p.results.map(row => row[0])).size === players.size) {
+          if (round.coop) reveal(p.results);
+          else if (submitted) reveal(personalResults(p.results, me, submitted));
+        }
         break;
     }
   }
@@ -392,8 +370,10 @@ export function openGroup(root: HTMLElement) {
     watching = 0;
     round = next;
     if (round.index === 1) totals.clear();
-    ballot = new Ballot();
-    bullseye = new Bullseye();
+    session = host() ? new HostRound(players.keys(), round) : undefined;
+    submitted = undefined;
+    circlesByPlayer.clear();
+    followers.clear();
     el("bullseye").hidden = !round.bullseye;
     el("circles").replaceChildren();
     el("probe-controls").hidden = false;
@@ -401,7 +381,6 @@ export function openGroup(root: HTMLElement) {
     radius.selectedIndex = 2;
     voted.clear();
     proposals.clear();
-    ready.clear();
     pin = prepared = undefined;
     el("setup").hidden = el("start").hidden = el("next").hidden = true;
     el("again").hidden = !host();
@@ -424,7 +403,7 @@ export function openGroup(root: HTMLElement) {
       if (result.area) round.scene = result.area.id;
       prepared = result;
       status(() => t("Wachten tot iedereen Street View heeft geladen…"));
-      if (host()) for (const id of peers.keys()) send(id, { kind: "pano", pano: result.pano, scene: round.scene });
+      if (host()) deliver({ kind: "pano", pano: result.pano, scene: round.scene }, peers.keys());
       request({ kind: "ready" });
     } catch (error) {
       if (current !== round || phase !== "loading") return;
@@ -443,10 +422,16 @@ export function openGroup(root: HTMLElement) {
     if (prepared) {
       map ??= groupMap(el("google"), place);
       map.reset();
+      const current = round;
       street = showStreet(el("street"), prepared.pano, () => {
-        if (phase === "play" && (round.coop || !voted.has(me))) usage.step();
-      }, el("hints"));
+        if (phase === "play" && !submitted) usage.step();
+      }, el("hints"), error => {
+        if (current !== round || phase !== "play") return;
+        request({ kind: "failed" });
+        messages.notice(error.message);
+      });
       el("hints").querySelector(".return-start")?.addEventListener("click", () => {
+        if (watching) request({ kind: "watch", target: 0 });
         watching = 0;
         refreshPlayers();
       });
@@ -462,7 +447,7 @@ export function openGroup(root: HTMLElement) {
     return { pin };
   }
   function place(point: Point) {
-    if (phase !== "play" || (!round.coop && voted.has(me))) return;
+    if (phase !== "play" || submitted) return;
     pin = point;
     redraw();
     guess.disabled = !valid(draft());
@@ -471,11 +456,11 @@ export function openGroup(root: HTMLElement) {
     return entries.flatMap(([id, a]) => a.pin ? [{ ...a.pin, color: playerColor(id), number: id }] : []);
   }
   function circles() {
-    return [...bullseye.circles].map(([id, c]) => ({ ...c, color: playerColor(id) }));
+    return [...circlesByPlayer].map(([id, c]) => ({ ...c, color: playerColor(id) }));
   }
   function redraw() {
     const rings = circles();
-    if (round.bullseye && pin && !bullseye.circles.has(me)) {
+    if (round.bullseye && pin && !circlesByPlayer.has(me)) {
       probe.disabled = false;
       rings.push({ center: pin, radius: Number(radius.value), hit: false, color: playerColor(me) });
     }
@@ -483,9 +468,11 @@ export function openGroup(root: HTMLElement) {
     else renderMap(el("map"), place, pin, undefined, 0, marks([...proposals]), rings);
   }
   guess.onclick = () => {
-    if (valid(draft())) {
+    if (phase === "play" && pin && !submitted && valid(draft())) {
+      if (!round.coop) submitted = { ...pin };
       guess.disabled = true;
-      request({ kind: "answer", answer: draft() });
+      el("hints").hidden = !!submitted;
+      request({ kind: "answer", answer: { pin: submitted ?? pin } });
     }
   };
   confirm.onclick = () => {
@@ -495,7 +482,7 @@ export function openGroup(root: HTMLElement) {
   function updateProposals(selected?: number) {
     refreshPlayers();
     redraw();
-    const locked = !round.coop && voted.has(me);
+    const locked = !!submitted;
     el("hints").hidden = locked;
     guess.disabled = locked || !valid(draft());
     confirm.hidden = !selected;
@@ -518,13 +505,15 @@ export function openGroup(root: HTMLElement) {
         : t("Doe een voorstel. Iedereen bevestigt dezelfde keuze.")
       : t("Tegen elkaar · {votes} van {count} klaar", counts)));
   }
-  window.setInterval(() => {
-    if (watching && phase === "play" && street && players.has(watching))
-      request({ kind: "watch", target: watching });
-  }, 600);
+  function shareView() {
+    if (followers.size && phase === "play" && street) request({ kind: "view", view: street.view() });
+  }
+  const viewTimer = window.setInterval(shareView, 600);
 
   function reveal(results: Entry[]) {
     phase = "done";
+    followers.clear();
+    session = undefined;
     watching = 0;
     street?.close();
     street = undefined;
@@ -538,7 +527,8 @@ export function openGroup(root: HTMLElement) {
     const mine = results.find(([id]) => id === me)![1];
     const score = scoreAnswer(mine, actual);
     const help = usage();
-    saveVisit({ ...help, individual: !!prepared && !round.coop, title, actual: target ? { lat: target.lat, lng: target.lng } : actual,
+    saveVisit({ ...help, world: target ? { place: target.title, country: target.country } : undefined,
+      individual: !!prepared && !round.coop, title, actual: target ? { lat: target.lat, lng: target.lng } : actual,
       guess: mine.pin, km: score.km });
     results.sort(([a], [b]) => a - b);
     const shared = round.coop ? mine.pin : undefined;

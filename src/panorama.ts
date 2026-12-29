@@ -33,9 +33,28 @@ export async function checkQuota(reserve: boolean) {
 }
 
 let configured = false;
+type AuthHandler = (error: StreetError) => void;
+const pendingLookups = new Set<AbortController>();
+let viewerFailure: AuthHandler | undefined;
+let waitingError: StreetError | undefined;
+
+// Maps can report an authentication failure during lookup, while peers are
+// getting ready, or after the viewer has been mounted.
+function authFailure() {
+  const error = new StreetError(t("Controleer je Maps-sleutel en facturering."));
+  if (pendingLookups.size) {
+    for (const lookup of pendingLookups) lookup.abort(error);
+  } else if (viewerFailure) {
+    const handler = viewerFailure;
+    queueMicrotask(() => { if (viewerFailure === handler) handler(error); });
+  } else {
+    waitingError = error;
+  }
+}
 
 function configureMaps() {
   if (!configured) {
+    Object.assign(window, { gm_authFailure: authFailure });
     setOptions({ key, language: locale.split("-")[0] });
     configured = true;
   }
@@ -74,10 +93,24 @@ type Target = Point | Place[] | string | ((tried: WorldArea[]) => WorldArea);
 
 const startsKey = "somewhere.starts.v1";
 let starts: Point[] = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(startsKey) ?? "[]");
-  if (Array.isArray(saved)) starts = saved.filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)).slice(-historyLimit);
-} catch { /* Session history is enough when storage is disabled. */ }
+function loadStartHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(startsKey) ?? "[]");
+    if (Array.isArray(saved)) starts = saved.filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)).slice(-historyLimit);
+  } catch { /* Session history is enough when storage is disabled. */ }
+}
+loadStartHistory();
+window.addEventListener("storage", event => {
+  if (event.key === startsKey || event.key === null) loadStartHistory();
+});
+
+export function clearStartHistory() {
+  starts = [];
+  try {
+    localStorage.removeItem(startsKey);
+    return true;
+  } catch { return false; }
+}
 
 export function rememberStart(actual: Point) {
   starts = [...starts, actual].slice(-historyLimit);
@@ -143,15 +176,15 @@ export async function prepareStreet(target: Target, withMap = false, random = Ma
   if (!hasStreet) throw new StreetError(t("Deze speler heeft geen lokale Street View-sleutel."));
   await checkQuota(true);
   const controller = new AbortController();
-  let timer: number | undefined;
+  waitingError = undefined;
+  pendingLookups.add(controller);
+  const timer = window.setTimeout(
+    () => controller.abort(new StreetError(t("Street View reageert niet. Probeer het later opnieuw."))), 20000,
+  );
+  const failure = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });
+  });
   try {
-    const failure = new Promise<never>((_, reject) => {
-      const gm_authFailure = () => reject(new StreetError(t("Controleer je Maps-sleutel en facturering.")));
-      Object.assign(window, { gm_authFailure });
-      timer = window.setTimeout(
-        () => reject(new StreetError(t("Street View reageert niet. Probeer het later opnieuw."))), 20000,
-      );
-    });
     // Daily starts and guests must load the same place regardless of local history.
     const avoidRecent = !daily && (Array.isArray(target) || typeof target === "function");
     return await Promise.race([lookup(target, withMap, controller.signal, random, avoidRecent, checkCountry), failure]);
@@ -159,12 +192,12 @@ export async function prepareStreet(target: Target, withMap = false, random = Ma
     if (error instanceof StreetError) throw error;
     throw new StreetError(t("Street View kon het startbeeld niet laden. Controleer je verbinding en Maps-sleutel."));
   } finally {
-    controller.abort();
+    pendingLookups.delete(controller);
     clearTimeout(timer);
   }
 }
 
-export const streetOptions: google.maps.StreetViewPanoramaOptions = {
+const streetOptions: google.maps.StreetViewPanoramaOptions = {
   motionTracking: false,
   motionTrackingControl: false,
   imageDateControl: false,
@@ -176,7 +209,7 @@ export const streetOptions: google.maps.StreetViewPanoramaOptions = {
 
 export type StreetView = { pano: string; heading: number; pitch: number; zoom: number };
 
-export function trackSteps(street: google.maps.StreetViewPanorama, start: string, step: () => void, controls: HTMLElement) {
+function trackSteps(street: google.maps.StreetViewPanorama, start: string, step: () => void, controls: HTMLElement) {
   const back = document.createElement("button");
   back.className = "return-start";
   back.type = "button";
@@ -205,16 +238,40 @@ export function trackSteps(street: google.maps.StreetViewPanorama, start: string
   };
 }
 
-export function showStreet(root: HTMLElement, pano: string, step = () => {}, controls?: HTMLElement) {
+export function showStreet(root: HTMLElement, pano: string, step = () => {}, controls?: HTMLElement,
+  onFailure?: AuthHandler, movement?: string) {
   const container = document.createElement("div");
-  container.style.height = "clamp(240px, 42svh, 540px)";
+  container.style.height = movement ? "100%" : "clamp(240px, 42svh, 540px)";
   container.style.isolation = "isolate";
+  root.inert = movement === "still";
   root.replaceChildren(container);
+  const walk = !movement || movement === "walk";
   const street = new google.maps.StreetViewPanorama(container, {
+    clickToGo: walk, linksControl: walk,
     ...streetOptions, pano, pov: { heading: 0, pitch: 0 }, zoom: 1, visible: true,
   });
-  const tracker = controls && trackSteps(street, pano, step, controls);
+  const handler: AuthHandler = error => onFailure?.(error);
+  viewerFailure = handler;
+  if (waitingError) {
+    const error = waitingError;
+    waitingError = undefined;
+    queueMicrotask(() => { if (viewerFailure === handler) handler(error); });
+  }
+  const track = (id: string) => walk && controls ? trackSteps(street, id, step, controls) : undefined;
+  let tracker = track(pano);
+  function stopTracking() {
+    tracker?.stop();
+    tracker = undefined;
+  }
   return {
+    stopTracking,
+    restart(id: string) {
+      stopTracking();
+      street.setPano(id);
+      street.setPov({ heading: 0, pitch: 0 });
+      street.setZoom(1);
+      tracker = track(id);
+    },
     view(): StreetView {
       const { heading, pitch } = street.getPov();
       return { pano: street.getPano(), heading, pitch, zoom: street.getZoom() };
@@ -229,7 +286,8 @@ export function showStreet(root: HTMLElement, pano: string, step = () => {}, con
       street.setZoom(zoom);
     },
     close() {
-      tracker?.stop();
+      if (viewerFailure === handler) viewerFailure = undefined;
+      stopTracking();
       street.setVisible(false);
       container.remove();
     },

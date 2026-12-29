@@ -1,10 +1,11 @@
 import { menuGuide } from "./menu-guide.ts";
 import { scoreLabel } from "./score.ts";
-import { rememberStart, trackSteps, centreGuessMap, checkQuota, createGuessMap, hasStreet, prepareStreet, StreetError, streetOptions } from "./panorama.ts";
+import { rememberStart, showStreet, centreGuessMap, checkQuota, createGuessMap, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
+import { curatedKey } from "./game/version.ts";
 import { startHints } from "./hints.ts";
 import { dailyRandom, pickWorld, distance, curatedOrder, listBounds, historyLimit, listCandidates, withinRadius, type Point } from "./game/game.ts";
 import { areaName, remember, worldPicker, worldTitle } from "./game/world.ts";
-import { mapNames, type ListArea, pools, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
+import { mapNames, resolveRoads, type ListArea, pools, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
 import { renderMap, texel } from "./practice.ts";
 import { openAtlas, previousVisits, saveVisit } from "./atlas.ts";
 import { locale, t, localize, translatedText, translateMarkup } from "./i18n/i18n.ts";
@@ -17,13 +18,16 @@ const useStreet = (daily || route === "waar") && hasStreet;
 const el = (id: string) => document.getElementById(id)!;
 const play = el("play") as HTMLButtonElement;
 const guess = el("guess") as HTMLButtonElement;
+const retryNotice = document.createElement("div");
+retryNotice.id = "retry-error";
+retryNotice.setAttribute("role", "alert");
+guess.before(retryNotice);
 const select = (id: string) => (el(id) as HTMLSelectElement).value;
 const pick = worldPicker(el("difficulty"));
 const area = el("area") as HTMLSelectElement;
 const note = el("note") as HTMLInputElement;
 const radius = () => Number(select("radius"));
 let circle: google.maps.Circle | undefined;
-const curatedKey = "somewhere.curated.recent.v1";
 let curated: Place[] = [];
 const usesLists = (region: string) => region === "Nederland" || region === "Mijn gebieden";
 let askProvince = false;
@@ -45,6 +49,9 @@ function loadLists() {
   return lists;
 }
 let recent: string[] = [];
+window.addEventListener("storage", event => {
+  if (event.key === curatedKey || event.key === null) recent = event.newValue ? recentTitles() : [];
+});
 function recentTitles() {
   try {
     const saved = JSON.parse(localStorage.getItem(curatedKey) ?? "null");
@@ -63,10 +70,9 @@ let targets: Place[] = [],
   round = 0,
   total = 0;
 let actual: Point, pin: Point | undefined;
-let tracker: ReturnType<typeof trackSteps> | undefined;
 let usage: ReturnType<typeof startHints>;
 let phase: "loading" | "guess" | "answer" = "loading";
-let street: google.maps.StreetViewPanorama;
+let street: ReturnType<typeof showStreet> | undefined;
 let map: google.maps.Map;
 let markers: google.maps.Marker[] = [];
 const format = (km: number) =>
@@ -134,17 +140,36 @@ if (!useStreet) {
     })
     .catch(fail);
 }
+function errorText(error: unknown) {
+  return error instanceof StreetError
+    ? error.message
+    : t("Street View kon niet laden. Controleer je verbinding, Maps-sleutel en facturering en probeer opnieuw.");
+}
 function fail(error?: unknown) {
+  street?.close();
+  street = undefined;
   el("settings").inert = false;
   el("game").hidden = true;
   el("start").hidden = false;
   translatedText(el("status"), () => "");
-  el("error").textContent =
-    error instanceof StreetError
-      ? error.message
-      : t("Street View kon niet laden. Controleer je verbinding, Maps-sleutel en facturering en probeer opnieuw.");
+  el("error").textContent = errorText(error);
   play.disabled = false;
   round = total = 0;
+}
+function retry(error: unknown) {
+  phase = "answer";
+  retryNotice.textContent = errorText(error);
+  translatedText(guess, () => t("Ronde opnieuw proberen"));
+  guess.disabled = false;
+}
+function viewerFailed(error: StreetError) {
+  if (!round) return fail(error);
+  street?.close();
+  street = undefined;
+  if (phase === "loading") return;
+  el("hints").hidden = el("extras").hidden = true;
+  if (phase === "guess") retry(error);
+  else retryNotice.textContent = error.message;
 }
 function place(p: Point) {
   if (phase !== "guess") return;
@@ -171,6 +196,17 @@ el("radius").onchange = () => {
 };
 async function next() {
   phase = "loading";
+  guess.disabled = true;
+  retryNotice.textContent = "";
+  const random = daily ? dailyRandom() : Math.random;
+  if (useStreet && usesLists(select("region"))) {
+    curated = await resolveRoads(listCandidates(listPool, recent, random, targets.slice(0, round)), recent, random)
+      .catch(() => { throw new StreetError(t("De gebieden konden niet laden.")); });
+  }
+  const target = daily ? (tried: WorldArea[]) => pickWorld(worldAreas, [], "mixed", tried, random)
+    : select("region") === "Wereld" ? pick : curated;
+  const start = useStreet ? await prepareStreet(target, true, random, daily) : undefined;
+  // Keep the previous answer and its inputs intact until the next lookup succeeds.
   pin = undefined;
   circle?.setMap(null);
   area.value = "";
@@ -180,17 +216,9 @@ async function next() {
   el("extras").removeAttribute("open");
   el("clue").hidden = true;
   el("clue").removeAttribute("open");
-  guess.disabled = true;
   translatedText(guess, () => t("Kies een plek op de kaart"));
   translatedText(el("answer"), () => "");
   el("hints").hidden = true;
-  const random = daily ? dailyRandom() : Math.random;
-  if (useStreet && usesLists(select("region"))) {
-    curated = listCandidates(listPool, recent, random, targets.slice(0, round));
-  }
-  const target = daily ? (tried: WorldArea[]) => pickWorld(worldAreas, [], "mixed", tried, random)
-    : select("region") === "Wereld" ? pick : curated;
-  const start = useStreet ? await prepareStreet(target, true, random, daily) : undefined;
   el("start").hidden = true;
   el("game").hidden = false;
   const current = round + 1;
@@ -201,25 +229,11 @@ async function next() {
     actual = texel;
     renderDemo();
   } else {
-    Object.assign(window, { gm_authFailure: fail });
-    if (round === 0) {
-      const movement = select("movement");
-      el("street").inert = movement === "still";
-      street = new google.maps.StreetViewPanorama(el("street"), {
-        clickToGo: movement === "walk",
-        linksControl: movement === "walk",
-        ...streetOptions,
-      });
-      map = createGuessMap(el("map"), place);
-    }
+    map ??= createGuessMap(el("map"), place);
     markers.forEach((m) => m.setMap(null));
     markers = [];
     actual = start.actual;
     rememberStart(actual);
-    street.setPano(start.pano);
-    street.setPov({ heading: 0, pitch: 0 });
-    street.setZoom(1);
-    street.setVisible(true);
     if (start.area) {
       targets[round] = start.area;
       remember(start.area);
@@ -234,7 +248,10 @@ async function next() {
     else centreGuessMap(map, select("region"));
   }
   usage = startHints(el("hints"), targets[round], askProvince ? "Nederland" : select("region"));
-  if (start && select("movement") === "walk") tracker = trackSteps(street, start.pano, usage.step, el("hints"));
+  if (start) {
+    if (street) street.restart(start.pano);
+    else street = showStreet(el("street"), start.pano, () => usage.step(), el("hints"), viewerFailed, select("movement"));
+  }
   phase = "guess";
 }
 play.onclick = async () => {
@@ -281,12 +298,12 @@ play.onclick = async () => {
 guess.onclick = () => {
   if (phase === "answer") {
     if (round >= targets.length) home();
-    else next().catch(fail);
+    else next().catch(retry);
     return;
   }
   if (!pin) return;
   el("hints").hidden = true;
-  tracker?.stop();
+  street?.stopTracking();
   phase = "answer";
   round++;
   const km = distance(pin, actual);
@@ -305,6 +322,7 @@ guess.onclick = () => {
     clue() + (observation ? " " + t("Jij zag: {observation}", { observation }) : ""));
   const help = usage();
   saveVisit({
+    world: world && { place: world.title, country: world.country },
     title: title(), actual: target ? { lat: target.lat, lng: target.lng } : texel,
     guess: pin, km, note: observation, ...help, individual: useStreet,
   });

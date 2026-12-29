@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { interiorPoint, outline } from "../../scripts/neighbourhood.mjs";
-import { Bullseye, countryGuess, worldRoadPoint, selectedRoads, freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
-import { worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
+import { Bullseye, countryGuess, worldRoadPoint, sampleRoad, freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
+import { boundedLoader, worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
   test(`${region} has unique and valid starting points for a full game`, () => {
@@ -308,14 +308,21 @@ test("Walking costs one point per step, including in progress, without negative 
 
 test("Regional road draws interpolate within the chosen subdivision and respect difficulty", () => {
   const keys = new Set(["R:IT:Toscana"]);
-  const mixed = selectAreas(catalogue, keys, "mixed").filter(p => p.road);
+  const groups = selectAreas(catalogue, keys, "mixed").filter(p => p.roadGroup);
+  const mixed = groups.flatMap(group => {
+    const roads = catalogue.roads[group.roadGroup.id];
+    return roads.map((_, i) => sampleRoad(group, roads, new Set(), () => (i + 0.5) / roads.length));
+  });
   assert.ok(mixed.length > 500);
   for (const p of mixed) {
     for (const n of [0, 0.5, 0.99]) assert.ok(insideArea(p, listPoint(p, () => n)));
   }
   assert.notDeepEqual(listPoint(mixed[0], () => 0.3), listPoint(mixed[0], () => 0.7));
-  assert.ok(selectAreas(catalogue, keys, "easy").every(p => !p.road));
-  assert.ok(selectAreas(catalogue, keys, "hard").every(p => !p.road || p.road[4]));
+  assert.ok(selectAreas(catalogue, keys, "easy").every(p => !p.roadGroup));
+  assert.ok(selectAreas(catalogue, keys, "hard").every(p =>
+    !p.roadGroup || sampleRoad(p, catalogue.roads[p.roadGroup.id], new Set(), () => 0).road[4]));
+  const first = mixed[0];
+  assert.notEqual(sampleRoad(groups[0], catalogue.roads[groups[0].roadGroup.id], new Set([first.code]), () => 0).code, first.code);
 });
 
 test("Dutch roads stay within their neighbourhood and any selected BAG boundary", () => {
@@ -335,7 +342,9 @@ test("Dutch roads stay within their neighbourhood and any selected BAG boundary"
 test("All country packs match the index and new regions get the right continent and difficulty", () => {
   const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
   const keys = new Set([...countries.keys()].map(c => "C:" + c));
-  const { count, countries: covered } = selectedRoads(catalogue.regions, keys, "mixed");
+  const groups = selectAreas(catalogue, keys, "mixed").filter(p => p.roadGroup);
+  const covered = new Set(groups.map(p => p.country));
+  const count = groups.reduce((n, p) => n + p.roadGroup.count, 0);
   assert.deepEqual(covered, new Set([...countries.keys()].filter(c => c !== "NL")));
   let total = 0;
   for (const region of catalogue.regions) {
@@ -353,7 +362,10 @@ test("All country packs match the index and new regions get the right continent 
   for (const level of ["easy", "mixed", "hard"]) {
     const keys = new Set(["NE:THA-5499"]);
     const pool = selectAreas(catalogue, keys, level);
-    assert.equal(pool.length, selectedRoads(catalogue.regions, keys, level).count);
+    assert.ok(pool.length <= 1);
+    const roads = catalogue.roads["NE:THA-5499"];
+    const expected = level === "easy" ? 0 : roads.filter(r => level === "mixed" || r[4]).length;
+    assert.equal(pool.reduce((n, p) => n + p.roadGroup.count, 0), expected);
     assert.equal(pool.length > 0, level !== "easy");
     assert.ok(pool.every(p => p.foreign.continent === "Asia" && p.country === "TH"));
   }
@@ -400,4 +412,35 @@ test("Five starts in three Loenen neighbourhoods respect both boundaries and sep
     played.unshift(area);
   }
   assert.equal(new Set(played).size, 3);
+});
+
+test("The search index matches the full catalogue for towns, regions and clipped city zones", () => {
+  const index = shapes("../../data/area-index.bin");
+  const metadata = { ...catalogue, ...index };
+  assert.deepEqual(index.localities, catalogue.localities.map(({ boundary, ...town }) => town));
+  assert.deepEqual(index.regions.map(({ anchors, ...r }) => r),
+    catalogue.regions.filter(r => r.ids.length || r.segments).map(({ boundary, ...r }) => r));
+  const keys = new Set(worldAreas.filter(p => ["city", "town"].includes(p.kind)).map(cityKey));
+  const codes = data => selectAreas(data, keys, "mixed").map(p => p.code);
+  assert.deepEqual(codes(metadata), codes(catalogue));
+});
+
+test("The pack cache coalesces requests, evicts the least recently used pack and retries failures", async () => {
+  let calls = 0;
+  const load = boundedLoader(2, async key => {
+    calls++;
+    if (key === "error") throw Error("offline");
+    return key;
+  });
+  const first = load("FR");
+  assert.equal(first, load("FR"));
+  await load("IT");
+  await load("FR");
+  await load("BE");
+  assert.equal(load("FR"), first);
+  await load("IT");
+  assert.equal(calls, 4);
+  await assert.rejects(load("error"));
+  await assert.rejects(load("error"));
+  assert.equal(calls, 6);
 });

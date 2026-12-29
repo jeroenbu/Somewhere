@@ -1,5 +1,5 @@
 import catalogue from "../../data/world.json" with { type: "json" };
-import { descriptions, settlement, type Point } from "./game.ts";
+import { descriptions, settlement, sampleRoad, selectAreas, type Difficulty, type Point } from "./game.ts";
 
 export type Place = Point & { title: string; country: string; province?: string; clue: string };
 function place(title: string, country: string, lat: number, lng: number, clue: string): Place {
@@ -106,6 +106,7 @@ export type ListArea = Place & {
   group?: string;
   foreign?: WorldArea;
   road?: Road;
+  roadGroup?: { id: string; rural: boolean; count: number };
   localRoads?: Road[];
   boundary: number[][];
   municipality: string;
@@ -120,7 +121,7 @@ type Municipality = {
 
 export function dutchAreas(groups: Municipality[], boundaries: Record<string, number[][]>): ListArea[] {
   return groups.flatMap(group => group.areas.map(([code, name, lat, lng, density]) => ({
-    code, neighbourhood: name, boundary: boundaries[code], lat, lng, density, municipality: group.name, country: "Nederland",
+    code, neighbourhood: name, boundary: boundaries[code] ?? [], lat, lng, density, municipality: group.name, country: "Nederland",
     province: group.province === "Fryslân" ? "Friesland" : group.province,
     title: name === group.name ? name : name + " · " + group.name,
     clue: descriptions[settlement(density)],
@@ -151,6 +152,7 @@ export type Road = [number, number, number, number, number];
 export type Region = {
   id: string; country: string; parent: string | null; names: string[];
   continent: string; segments: number; rural: number;
+  anchors?: Record<number, number[]>;
   ids: number[]; boundary: number[][];
 };
 
@@ -160,35 +162,74 @@ async function readShapes<T>(url: URL): Promise<T> {
   return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
 }
 
-const packs = new Map<string, Promise<Record<string, Road[]>>>();
-export function countryRoads(country: string) {
-  if (!packs.has(country)) {
-    const files = import.meta.glob<string>("../../data/roads/*.bin", { query: "?url", import: "default" });
-    const load = async () => {
-      const url = country === "NL" ? new URL("../../data/roads.bin", import.meta.url)
-        : new URL(await files["../../data/roads/" + country + ".bin"](), import.meta.url);
-      return readShapes<Record<string, Road[]>>(url);
-    };
-    packs.set(country, load().catch(error => {
-      packs.delete(country);
+export function boundedLoader<T>(limit: number, load: (key: string) => Promise<T>) {
+  const cache = new Map<string, Promise<T>>();
+  return (key: string) => {
+    const value = cache.get(key) ?? load(key).catch(error => {
+      if (cache.get(key) === value) cache.delete(key);
       throw error;
-    }));
-  }
-  return packs.get(country)!;
+    });
+    cache.delete(key);
+    cache.set(key, value);
+    if (cache.size > limit) cache.delete(cache.keys().next().value!);
+    return value;
+  };
 }
+
+export const countryRoads = boundedLoader(3, async country => {
+  const files = import.meta.glob<string>("../../data/roads/*.bin", { query: "?url", import: "default" });
+  const url = country === "NL" ? new URL("../../data/roads.bin", import.meta.url)
+    : new URL(await files["../../data/roads/" + country + ".bin"](), import.meta.url);
+  return readShapes<Record<string, Road[]>>(url);
+});
 
 export function loadRegions() {
   return readShapes<Region[]>(new URL("../../data/regions.bin", import.meta.url));
 }
 
-export async function listCatalogue() {
-  const [neighbourhoods, localities, regions, roads] = await Promise.all([
-    loadNetherlands(),
-    readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)),
-    loadRegions(),
-    countryRoads("NL"),
+export type Catalogue = {
+  neighbourhoods: ListArea[]; localities: Locality[]; regions: Region[]; worldAreas: WorldArea[];
+};
+
+export async function listCatalogue(): Promise<Catalogue> {
+  const [response, index] = await Promise.all([
+    fetch(new URL("../../data/netherlands.json", import.meta.url)),
+    readShapes<Pick<Catalogue, "localities" | "regions">>(new URL("../../data/area-index.bin", import.meta.url)),
   ]);
-  for (const p of neighbourhoods) p.localRoads = roads[p.code];
-  return { neighbourhoods, localities, regions: regions.filter(r => r.ids.length || r.segments), worldAreas, roads };
+  if (!response.ok) throw Error("Dutch catalogue unavailable");
+  return { neighbourhoods: dutchAreas(await response.json(), {}), worldAreas,
+    localities: index.localities.map(town => ({ ...town, boundary: [] })),
+    regions: index.regions.map(region => ({ ...region, boundary: [] })) };
 }
-export type Catalogue = Awaited<ReturnType<typeof listCatalogue>>;
+
+export async function loadSelection(selection: Set<string>, level: Difficulty) {
+  const keys = new Set(selection);
+  const local = [...keys].some(key => key.startsWith("BAG:"));
+  const domestic = !keys.size || [...keys].some(key => /^(C:NL$|P:|M:|BU|BAG:)/.test(key));
+  const abroad = [...keys].some(key => /^(C:(?!NL$)|R:|NE:|CITY:)/.test(key));
+  const [neighbourhoods, roads, localities, regions] = await Promise.all([
+    domestic ? loadNetherlands() : [],
+    domestic ? countryRoads("NL") : undefined,
+    local ? readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)) : [],
+    abroad ? loadRegions() : [],
+  ]);
+  const areas = selectAreas({ neighbourhoods, localities, regions, worldAreas }, keys, level);
+  return roads ? areas.map(p => p.foreign ? p : { ...p, localRoads: roads[p.code] }) : areas;
+}
+
+export async function resolveRoads(candidates: ListArea[], recent: string[], random = Math.random) {
+  const used = new Set(recent);
+  const result: ListArea[] = [];
+  for (const candidate of candidates) {
+    const group = candidate.roadGroup;
+    if (!group) {
+      result.push(candidate);
+      continue;
+    }
+    const pack = await countryRoads(candidate.country);
+    const area = sampleRoad(candidate, pack[group.id], used, random);
+    used.add(area.code);
+    result.push(area);
+  }
+  return result;
+}

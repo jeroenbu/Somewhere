@@ -2,6 +2,8 @@ import { groupStrings } from "./group-strings.ts";
 import { placeStrings } from "./place-strings.ts";
 import { uiStrings } from "./ui-strings.ts";
 import { archiveStrings } from "./archive-strings.ts";
+import { listStrings } from "./list-strings.ts";
+import { streetStrings } from "./street-strings.ts";
 
 const locales = { nl: "nl-NL", en: "en-GB", de: "de-DE", fr: "fr-FR" };
 type Language = keyof typeof locales;
@@ -19,7 +21,8 @@ function preference(): Language {
 export let language = preference();
 export let locale = locales[language];
 
-const strings = new Map(Object.entries({ ...uiStrings, ...archiveStrings, ...placeStrings, ...groupStrings }));
+export const dictionaries = [uiStrings, archiveStrings, placeStrings, groupStrings, listStrings, streetStrings];
+const strings = new Map(dictionaries.flatMap(dictionary => Object.entries(dictionary)));
 
 export function t(text: string, values: Record<string, string | number> = {}): string {
   const pattern = strings.get(text)?.[["en", "de", "fr"].indexOf(language)] ?? text;

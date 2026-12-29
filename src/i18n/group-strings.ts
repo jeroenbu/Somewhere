@@ -1,4 +1,6 @@
 export const groupStrings: Record<string, [string, string, string]> = {
+  "Andere spelversie. Werk Somewhere op beide computers bij.": ["Different game version. Update Somewhere on both computers.", "Andere Spielversion. Aktualisiere Somewhere auf beiden Computern.", "Version du jeu différente. Mets Somewhere à jour sur les deux ordinateurs."],
+  "Kijkt met je mee": ["Following you", "Schaut dir zu", "Suit ta vue"],
   "Bullseye · Samen zoeken": ["Bullseye · Search together","Bullseye · Gemeinsam suchen","Bullseye · Chercher ensemble"],
   "Iedereen mag één cirkel testen. Kies daarna samen de definitieve plek.": ["Each player can test one circle. Agree on a final pin together.","Jeder darf einen Kreis testen. Einigt euch dann auf einen Ort.","Chacun peut tester un cercle. Choisissez ensuite ensemble le lieu final."],
   "Zoekstraal": ["Search radius","Suchradius","Rayon de recherche"],

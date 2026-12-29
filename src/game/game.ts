@@ -122,6 +122,39 @@ export function freshStart(point: Point, recent: Point[]) {
   return recent.every(p => distance(p, point) * 1000 >= separationMetres);
 }
 
+type WorldIndex = {
+  eligible: WorldArea[];
+  regions: Map<string, Map<string, Map<string, WorldArea[]>>>;
+};
+const indexes = new WeakMap<WorldArea[], Map<Difficulty, WorldIndex>>();
+function worldIndex(pool: WorldArea[], difficulty: Difficulty): WorldIndex {
+  if (!indexes.has(pool)) indexes.set(pool, new Map());
+  const cache = indexes.get(pool)!;
+  const cached = cache.get(difficulty);
+  if (cached) return cached;
+  const eligible = pool.filter(p => difficulty === "mixed" || p.kind === (difficulty === "easy" ? "city" : "road"));
+  function groupBy(areas: WorldArea[], key: (p: WorldArea) => string) {
+    const groups = new Map<string, WorldArea[]>();
+    for (const p of areas) {
+      const value = key(p);
+      if (!groups.has(value)) groups.set(value, []);
+      groups.get(value)!.push(p);
+    }
+    return groups;
+  }
+  const regions: WorldIndex["regions"] = new Map();
+  for (const [region, areas] of groupBy(eligible, p => p.continent)) {
+    const kinds = new Map<string, Map<string, WorldArea[]>>();
+    for (const [kind, points] of groupBy(areas, p => p.kind)) {
+      kinds.set(kind, groupBy(points, p => p.country));
+    }
+    regions.set(region, kinds);
+  }
+  const index = { eligible, regions };
+  cache.set(difficulty, index);
+  return index;
+}
+
 // Newest entries come last. Pick the continent and country before sampling
 // a point so that densely mapped countries don't dominate the game.
 export function pickWorld(pool: WorldArea[], recent: WorldArea[], difficulty: Difficulty,
@@ -132,28 +165,16 @@ export function pickWorld(pool: WorldArea[], recent: WorldArea[], difficulty: Di
   const countries = new Set([...recent.slice(-10), ...tried].map(p => p.country));
   const kinds = new Set<string>(recent.slice(-3).map(p => p.kind));
   const shuffle = <T>(values: T[]) => draw(values, values.length, random);
-  const eligible = pool.filter(p => difficulty === "mixed" || p.kind === (difficulty === "easy" ? "city" : "road"));
-  const fresh = eligible.filter(p => !excluded.has(p.id));
-  function groupBy(areas: WorldArea[], key: (p: WorldArea) => string) {
-    const groups = new Map<string, WorldArea[]>();
-    for (const p of areas) {
-      const value = key(p);
-      if (!groups.has(value)) groups.set(value, []);
-      groups.get(value)!.push(p);
-    }
-    return groups;
-  }
-  const regions = groupBy(fresh, p => p.continent);
+  const { eligible, regions } = worldIndex(pool, difficulty);
   const order = shuffle([...regions.keys()]).sort((a,b) => Number(continents.has(a)) - Number(continents.has(b)));
   for (const region of order) {
-    const areas = regions.get(region)!;
-    const types = groupBy(areas, p => p.kind);
+    const types = regions.get(region)!;
     const variety = shuffle([...types.keys()]).sort((a,b) => Number(kinds.has(a)) - Number(kinds.has(b)));
     for (const type of variety) {
-      const byCountry = groupBy(types.get(type)!, p => p.country);
+      const byCountry = types.get(type)!;
       const codes = shuffle([...byCountry.keys()]).sort((a,b) => Number(countries.has(a)) - Number(countries.has(b)));
       for (const code of codes) {
-        const choices = byCountry.get(code)!;
+        const choices = byCountry.get(code)!.filter(p => !excluded.has(p.id));
         while (choices.length) {
           const index = Math.floor(random() * choices.length);
           const candidate = choices[index];
@@ -165,7 +186,7 @@ export function pickWorld(pool: WorldArea[], recent: WorldArea[], difficulty: Di
     }
   }
   // Small custom catalogues may exhaust the separation or history window.
-  const fallback = fresh[0] ?? recent.find(p => eligible.includes(p) && !tried.includes(p));
+  const fallback = eligible.find(p => !excluded.has(p.id)) ?? recent.find(p => eligible.includes(p) && !tried.includes(p));
   if (!fallback) throw RangeError("No matching World area");
   return fallback;
 }
@@ -314,8 +335,8 @@ function samplePoint(area: ListArea, random: () => number): Point {
 // Prefer unused areas before revisiting an area at a different location.
 export function listCandidates(pool: ListArea[], recent: string[], random = Math.random, played: Place[] = []) {
   const byCode = new Map(pool.map(area => [area.code, area]));
-  const past = recent.map(id => byCode.get(id)).filter((area): area is ListArea => !!area);
-  const used = new Set(recent);
+  const past = recent.map(id => byCode.get(id.split("|")[0])).filter((area): area is ListArea => !!area);
+  const used = new Set(past.map(p => p.code));
   const group = (p: ListArea) => p.group ?? p.province;
   const provinces = new Set(past.slice(0, 4).map(group));
   const towns = new Set([...past.slice(0, 12).map(p => p.municipality), ...recent.slice(0, 5)]);
@@ -328,18 +349,20 @@ export function listCandidates(pool: ListArea[], recent: string[], random = Math
   let remaining = pool;
   for (let attempt = 0; attempt < 3 && pool.length; attempt++) {
     if (!remaining.length) remaining = pool;
-    const unplayed = prefer(remaining, p => !played.includes(p));
+    const unplayed = prefer(remaining, p => !played.includes(p) && !(p.roadGroup && played.some(q => (q as ListArea).roadGroup === p.roadGroup)));
     const available = prefer(unplayed, p => p !== past[0]);
     let choices = prefer(available, p => !used.has(p.code));
     if (choices.every(p => used.has(p.code))) {
       const oldest = past.findLast(p => choices.includes(p));
       if (oldest) choices = [oldest];
     }
-    choices = prefer(choices, p => past.slice(0, 10).every(q => distance(p, q) >= 3));
+    choices = prefer(choices, p => !!p.roadGroup || past.slice(0, 10).every(q => q.roadGroup || distance(p, q) >= 3));
     const province = pick(prefer([...new Set(choices.map(group))], p => !provinces.has(p)));
     const region = choices.filter(p => group(p) === province);
     const town = pick(prefer([...new Set(region.map(p => p.municipality))], name => !towns.has(name)));
-    const candidate = pick(region.filter(p => p.municipality === town));
+    const options = region.filter(p => p.municipality === town);
+    let ticket = random() * options.reduce((total, p) => total + (p.roadGroup?.count ?? 1), 0);
+    const candidate = options.find(p => (ticket -= p.roadGroup?.count ?? 1) < 0)!;
     candidates.push(candidate);
     towns.add(town);
     provinces.add(province);
@@ -369,7 +392,7 @@ export const cityKey = (p: WorldArea) => "CITY:" + [p.country, p.lat, p.lng].joi
 
 // A city search represents a labelled 3 km zone, clipped to its administrative area.
 // Use a centre and up to four further anchors for multi-round city games.
-function cityZone(p: WorldArea) {
+export function cityZone(p: WorldArea) {
   function offset(angle: number, km: number) {
     const degrees = km / earthRadius * 180 / Math.PI;
     return {
@@ -388,20 +411,6 @@ export function selectedRegion(region: Region, keys: Set<string>) {
   if (keys.has("C:" + region.country)) return region.country;
   if (region.parent && keys.has(regionKey(region))) return regionKey(region);
   if (keys.has(region.id)) return region.id;
-}
-
-export function selectedRoads(regions: Region[], keys: Set<string>, level: Difficulty) {
-  const countries = new Set<string>();
-  let count = 0;
-  if (level !== "easy") {
-    for (const region of regions) {
-      if (!selectedRegion(region, keys)) continue;
-      const size = level === "hard" ? region.rural : region.segments;
-      if (size) countries.add(region.country);
-      count += size;
-    }
-  }
-  return { count, countries };
 }
 
 export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficulty) {
@@ -427,14 +436,15 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
   for (const region of data.regions) {
     const whole = selectedRegion(region, keys);
     if (whole && level !== "easy") {
-      for (const road of data.roads[region.id] ?? []) {
-        const [x, y, , , rural] = road;
-        if (level === "hard" && !rural) continue;
-        const code = "road:" + x + ":" + y;
+      const count = level === "hard" ? region.rural : region.segments;
+      if (count) {
+        const code = "roads:" + region.id;
         const title = region.names[0];
+        // A region stands in for its roads until the round draws it.
         const foreign: WorldArea = { id: -1, title, country: region.country, continent: region.continent,
-          lat: y / 1e5, lng: x / 1e5, kind: rural ? "road" : "edge", clue: "weg" };
-        result.set(code, { ...foreign, code, road, foreign, province: title, group: whole,
+          lat: 0, lng: 0, kind: "road", clue: "weg" };
+        result.set(code, { ...foreign, code, foreign, province: title, group: whole,
+          roadGroup: { id: region.id, rural: level === "hard", count },
           municipality: title, neighbourhood: title, density: -1, boundary: region.boundary });
       }
     }
@@ -452,9 +462,34 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
           lat: point.lat, lng: point.lng, clue: area.clue, density: -1, foreign: area,
           boundary: region.boundary, constraint: zone?.boundary,
         };
-        if (insideArea(candidate, point)) result.set(code, candidate);
+        if (region.anchors ? whole || region.anchors[id]?.includes(i) : insideArea(candidate, point)) result.set(code, candidate);
       }
     }
   }
   return [...result.values()];
+}
+
+export function sampleRoad(candidate: ListArea, roads: Road[], used: Set<string>, random = Math.random) {
+  const group = candidate.roadGroup!;
+  // Draw a uniform eligible segment without creating a filtered array.
+  let start = Math.floor(random() * group.count);
+  if (group.rural) {
+    let rank = start;
+    start = roads.findIndex(road => !!road[4] && rank-- === 0);
+    if (start < 0) throw Error("Road counts do not match index");
+  }
+  let fallback: ListArea | undefined;
+  for (let i = 0; i < roads.length; i++) {
+    const road = roads[(start + i) % roads.length];
+    const [x, y, , , rural] = road;
+    if (group.rural && !rural) continue;
+    const segment = "road:" + x + ":" + y;
+    const code = candidate.code + "|" + segment;
+    const foreign: WorldArea = { ...candidate.foreign!, lat: y / 1e5, lng: x / 1e5, kind: rural ? "road" : "edge" };
+    const area = { ...candidate, ...foreign, foreign, road, code };
+    if (!used.has(code) && !used.has(segment)) return area;
+    fallback ??= area;
+  }
+  if (!fallback) throw Error("No matching road in pack");
+  return fallback;
 }

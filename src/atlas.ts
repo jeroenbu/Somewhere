@@ -1,3 +1,5 @@
+import { clearStartHistory } from "./panorama.ts";
+import { clearSelectionHistory, worldTitle } from "./game/world.ts";
 import { locale, t, translateMarkup } from "./i18n/i18n.ts";
 import { geoPath } from "d3-geo";
 import { scoreLabel } from "./score.ts";
@@ -7,6 +9,7 @@ import "./atlas.css";
 
 type Visit = {
   title: string;
+  world?: { place: string; country: string };
   actual?: Point;
   guess?: Point;
   photo?: boolean;
@@ -72,6 +75,12 @@ function readEntry(key: string): Entry {
 }
 
 // Seed the first regional draw after upgrading from versions without start history.
+function visitTitle(entry: Entry) {
+  const world = entry.world;
+  return world && typeof world.place === "string" && /^[A-Z]{2}$/.test(world.country)
+    ? worldTitle({ title: world.place, country: world.country }) : t(entry.title);
+}
+
 export function previousVisits() {
   const visits: Entry[] = [];
   try {
@@ -122,7 +131,9 @@ export function openAtlas(root: HTMLElement): void {
           <div class="log-actions">
             <button class="log-export">Exporteer alles (JSON)</button>
             <button class="log-clear">Wis atlas</button>
+            <button class="log-reset">Wis startgeschiedenis</button>
           </div>
+          <small>De atlas en de startgeschiedenis worden apart gewist. Zonder startgeschiedenis kunnen plekken eerder terugkomen.</small>
         </div>
       </div>
     </section>`;
@@ -198,7 +209,7 @@ export function openAtlas(root: HTMLElement): void {
       const date = document.createElement("small");
       date.textContent = formatter.format(new Date(entry.played));
       button.textContent = (entry.favorite ? "★ " : "") +
-        t(entry.title);
+        visitTitle(entry);
       button.append(date);
       button.setAttribute("aria-current", String(key === active[0]));
       button.onclick = () => {
@@ -227,7 +238,7 @@ export function openAtlas(root: HTMLElement): void {
     }
     if (guess) dot(guess, "guess", 10);
     if (actual) dot(actual, "start", 7);
-    find("h2").textContent = t(entry.title);
+    find("h2").textContent = visitTitle(entry);
     find(".log-result").textContent = [
       km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps),
       km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
@@ -256,6 +267,14 @@ export function openAtlas(root: HTMLElement): void {
     a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  find(".log-reset").onclick = () => {
+    if (!confirm(t("Recente startplekken en gebiedskeuzes wissen? Je atlas en lijsten blijven bewaard."))) return;
+    try {
+      clearSelectionHistory();
+      if (!clearStartHistory()) throw Error();
+      status.textContent = t("Startgeschiedenis gewist.");
+    } catch { status.textContent = t("Niet alle startplekken konden worden gewist."); }
   };
   clear.onclick = () => {
     if (!confirm(t("Alle rondes, ook onleesbare, en favorieten uit deze atlas definitief wissen?"))) return;

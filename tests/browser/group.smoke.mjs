@@ -79,6 +79,17 @@ try {
   await guest.click("#g-connect");
   await guest.waitForSelector("#g-join");
   assert.match(await guest.innerText("#g-connect-status"), /Controleer/);
+  await host.click("#g-invite");
+  await host.waitForSelector("#g-code");
+  const invitation = JSON.parse(await host.inputValue("#g-code"));
+  for (const change of [{ protocol: "somewhere-group-v2" }, { catalogueVersion: "stale" }]) {
+    await guest.click("#g-join");
+    await guest.fill("#g-input", JSON.stringify({ ...invitation, ...change }));
+    await guest.click("#g-connect");
+    await guest.waitForSelector("#g-join");
+    assert.match(await guest.innerText("#g-connect-status"), /Andere spelversie/);
+  }
+  await host.click("#g-cancel");
   await pair(host, guest);
   await pair(host, third);
   for (const page of [host, guest]) {
@@ -93,6 +104,22 @@ try {
   await host.locator("#g-chat [role=log]").getByText("<b>Samen?</b>", {exact:false}).first().waitFor();
   assert.equal(await host.locator("#g-chat b").count(), 0);
   assert.match(await host.innerText("#g-chat [role=log]"), /Gast/);
+  // A host returning a different pin must not change the guest's atlas.
+  const guestId = Number((await guest.locator("#g-players span").filter({ hasText: "(jij)" }).innerText()).split(" ")[0]);
+  await host.evaluate(guestId => {
+    const send = RTCDataChannel.prototype.send;
+    RTCDataChannel.prototype.send = function(data) {
+      const envelope = JSON.parse(data);
+      if (envelope.packet.kind === "results") {
+        const mine = envelope.packet.results.find(([id]) => id === guestId)[1];
+        window.originalGuestPin = mine.pin;
+        mine.pin = { lat: 1, lng: 1 };
+        RTCDataChannel.prototype.send = send;
+        return send.call(this, JSON.stringify(envelope));
+      }
+      return send.call(this, data);
+    };
+  }, guestId);
   await host.click("#g-practice");
   for (const [index, page] of [host, guest, third].entries()) {
     await page.waitForSelector("#g-map svg");
@@ -110,6 +137,12 @@ try {
     assert.equal(await page.locator("#g-map circle").count(), 4);
     assert.match(await page.innerText("#g-result"), /Jij · .+ km/);
   }
+  const guestPin = await host.evaluate(() => window.originalGuestPin);
+  assert.ok(guestPin);
+  assert.deepEqual(await guest.evaluate(() => {
+    const key = Object.keys(localStorage).find(key => key.startsWith("somewhere.atlas.v1."));
+    return JSON.parse(localStorage.getItem(key)).guess;
+  }), guestPin);
   await host.click("#g-again");
   assert.ok(await host.isHidden("#g-play"));
   assert.ok(await host.isVisible("#g-missing"));
@@ -172,6 +205,13 @@ try {
   assert.match(await guest.innerText("#g-result li:first-child"), /km/);
   assert.match(await host.innerText("#g-chat [role=log]"), /Samen/);
 
+  await host.fill("#g-chat input", "Unsent");
+  await guest.click("#g-leave");
+  await host.waitForSelector("#g-chat", { state: "hidden" });
+  assert.equal(await host.textContent("#g-chat [role=log]"), "");
+  assert.equal(await host.inputValue("#g-chat input"), "");
+  assert.equal(await host.textContent("#g-chat .chat-unread"), "");
+
   const first = await player(1366, 768, true);
   const second = await player(390, 844, true);
   await pair(first, second);
@@ -202,6 +242,9 @@ try {
   await second.evaluate(() => window.mockStreet.setPov({heading:75,pitch:1}));
   await first.click("#g-players button");
   await first.waitForFunction(() => window.mockStreet.getPov().heading === 75);
+  await second.getByText(/Kijkt met je mee/).waitFor();
+  await first.click("#g-players button");
+  await second.getByText(/Kijkt met je mee/).waitFor({ state: "detached" });
   await second.click("#g-hints button");
   assert.match(await second.innerText("#g-hints span"), /wegmarkeringen/);
   assert.equal(await first.innerText("#g-hints span"), "");
@@ -233,6 +276,12 @@ try {
   assert.ok(await second.isDisabled("#g-probe"));
   assert.ok(await second.isDisabled("#g-guess"));
   assert.equal(await second.evaluate(() => window.calls.maps), 1);
+  await second.evaluate(() => window.gm_authFailure());
+  await first.waitForSelector("#g-start");
+  for (const page of [first, second]) {
+    await page.waitForSelector("#g-round", { state: "hidden" });
+    assert.equal(await page.locator("#g-street > div").count(), 0);
+  }
   assert.deepEqual(errors, []);
   console.log("Group play and simulated Street View via WebRTC OK");
 } finally {

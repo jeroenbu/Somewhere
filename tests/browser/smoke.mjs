@@ -24,8 +24,8 @@ async function serve(mock = false) {
 
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const errors = [];
-async function newPage(server, viewport, quota) {
-  const page = await browser.newPage({ viewport });
+async function newPage(server, viewport, quota, context) {
+  const page = context ? await context.newPage() : await browser.newPage({ viewport });
   page.setDefaultTimeout(5000);
   page.on("pageerror", (e) => errors.push(e.message));
   const url = server.resolvedUrls.local[0];
@@ -45,15 +45,22 @@ async function newPage(server, viewport, quota) {
 
 async function manageLists(server) {
   const page = await newPage(server, { width: 360, height: 800 });
+  const files = new Set();
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.resourceType() === "fetch" && path.endsWith(".bin")) files.add(path);
+  });
   await page.click('a[href="#gebieden"]');
   await page.fill(".search", "Toscane");
   await page.click('[data-key="R:IT:Toscana"]');
   await page.fill(".list-name", "Reis");
   await page.click(".save");
+  await page.waitForSelector("#areas:not([inert])");
   await page.reload();
   await page.selectOption(".saved", { label: "Reis" });
   await page.fill(".list-name", "Italië");
   await page.click(".save");
+  await page.waitForSelector("#areas:not([inert])");
   await page.click(".clear");
   assert.equal(await page.inputValue(".list-name"), "");
   await page.selectOption(".saved", { label: "Italië" });
@@ -61,7 +68,9 @@ async function manageLists(server) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   page.once("dialog", dialog => dialog.accept());
   await page.click(".remove");
+  await page.waitForSelector("#areas:not([inert])");
   assert.equal(await page.locator(".saved option").count(), 1);
+  assert.deepEqual([...files], ["/data/area-index.bin"]);
   await page.close();
   console.log("Standalone area management without a Google key OK");
 }
@@ -91,10 +100,16 @@ async function streak(server) {
   assert.match(await page.innerText(".streak strong"), /Streak 1 · Best 1/);
   await page.click(".streak .action");
   await page.waitForSelector("#country");
+  await page.evaluate(() => window.gm_authFailure());
+  await page.waitForSelector("#country", { state: "hidden" });
+  assert.match(await page.innerText(".feedback"), /billing/);
+  assert.match(await page.innerText(".streak strong"), /Streak 1 · Best 1/);
+  await page.click(".streak .action");
+  await page.waitForSelector("#country");
   await page.selectOption("#country", await country() === "NL" ? "FR" : "NL");
   await page.click(".streak .action");
   assert.match(await page.innerText(".feedback"), /Streak over/);
-  assert.equal(reservations, 2);
+  assert.equal(reservations, 3);
   await page.reload();
   await page.waitForSelector(".streak strong");
   assert.match(await page.innerText(".streak strong"), /Streak 0 · Best 1/);
@@ -129,8 +144,9 @@ async function loenen(server) {
 }
 
 async function walking(server) {
-  const page = await newPage(server, { width: 390, height: 844 }, route =>
-    route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } }));
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await newPage(server, undefined, route =>
+    route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } }), context);
   await page.click('a[href="#waar"]');
   await page.selectOption("#rounds", "1");
   await page.click("#play");
@@ -158,7 +174,17 @@ async function walking(server) {
   assert.match(await page.innerText("#error"), /500 m/);
   assert.equal(await page.evaluate(() => window.calls.panoramas), 3);
   assert.equal(await page.evaluate(() => window.calls.viewers), 0);
-  await page.close();
+  const other = await newPage(server, undefined, undefined, context);
+  await other.evaluate(async () => (await import("/src/panorama.ts")).clearStartHistory());
+  await other.close();
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  await page.evaluate(() => window.gm_authFailure());
+  await page.waitForSelector("#error:not(:empty)");
+  assert.match(await page.innerText("#error"), /facturering/);
+  assert.ok(await page.isHidden("#game"));
+  assert.equal(await page.evaluate(() => window.mockStreet.getVisible()), false);
+  await context.close();
   console.log("Walking, free return and strict panorama separation after reload OK");
 }
 
@@ -213,10 +239,11 @@ async function checkStart(server, deniedRound, status) {
   const page = await newPage(server, { width: 1366, height: 768 }, (route) => {
     if (route.request().method() === "POST" && ++reservations === deniedRound)
       return route.fulfill({ status });
-    return route.fulfill({ json: { allowed: true, remaining: 3 - reservations, limit: 3 } });
+    return route.fulfill({ json: { allowed: true, remaining: 5 - reservations, limit: 5 } });
   });
   await page.click('a[href="#waar"]');
   await page.selectOption("#region", "Aan zee");
+  await page.selectOption("#rounds", "3");
   await page.selectOption("#movement", "still");
   await page.click("#play");
   for (let i = 1; i < deniedRound; i++) {
@@ -227,12 +254,39 @@ async function checkStart(server, deniedRound, status) {
     await page.click("#guess");
     await page.click("#guess");
   }
-  await page.waitForSelector("#error:not(:empty)");
-  assert.match(await page.innerText("#error"), status === 429 ? /daglimiet/ : /niet bereikbaar/);
+  const error = deniedRound > 1 ? "#retry-error" : "#error";
+  await page.waitForSelector(error + ":not(:empty)");
+  assert.match(await page.innerText(error), status === 429 ? /daglimiet/ : /niet bereikbaar/);
   assert.equal(reservations, deniedRound);
   const calls = await page.evaluate(() => window.calls);
   assert.equal(calls.panoramas, deniedRound - 1);
   assert.equal(calls.libraries > 0, deniedRound > 1);
+  if (deniedRound === 2) {
+    assert.match(await page.innerText("#answer"), /km ernaast/);
+    assert.match(await page.innerText("#guess"), /opnieuw proberen/);
+    const lateFailure = status === 503;
+    for (const n of [2, 3]) {
+      await page.click("#guess");
+      await page.waitForFunction(n => document.querySelector("#status").textContent === "Ronde " + n + " / 3", n);
+      if (n === 2 && lateFailure) {
+        await page.evaluate(() => window.gm_authFailure());
+        await page.waitForSelector("#retry-error:not(:empty)");
+        assert.match(await page.innerText("#retry-error"), /facturering/);
+        await page.click("#guess");
+        await page.waitForFunction(() => window.calls.viewers === 2);
+      }
+      assert.equal(await page.textContent(error), "");
+      await page.click("#map");
+      await page.click("#guess");
+    }
+    const distances = await page.evaluate(() => Object.keys(localStorage)
+      .filter(key => key.startsWith("somewhere.atlas.v1.")).map(key => JSON.parse(localStorage.getItem(key)).km));
+    assert.equal(distances.length, 3);
+    const total = distances.reduce((a, b) => a + b).toLocaleString("nl-NL", { maximumFractionDigits: 1 });
+    assert.ok((await page.innerText("#answer")).includes("Totaal " + total + " km"));
+    assert.equal(reservations, lateFailure ? 5 : 4);
+    assert.equal(await page.evaluate(() => window.calls.viewers), lateFailure ? 2 : 1);
+  }
   await page.close();
   console.log("Reservation", deniedRound, status, "OK");
 }
@@ -288,6 +342,7 @@ async function mixedSelection(server) {
   }
   await page.fill(".list-name", "Reis");
   await page.click("#areas .save");
+  await page.waitForSelector("#areas:not([inert])");
   await page.reload();
   await page.selectOption("#region", "Mijn gebieden");
   await page.selectOption(".saved", { label: "Reis" });
@@ -329,6 +384,7 @@ async function areaSelection(server) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.fill(".list-name", "Lek en stad");
   await page.click("#areas .save");
+  await page.waitForSelector("#areas:not([inert])");
   await page.reload();
   await page.selectOption("#region", "Nederland");
   await page.selectOption(".saved", { label: "Lek en stad" });
@@ -347,6 +403,7 @@ async function areaSelection(server) {
   await page.selectOption("#difficulty select", "easy");
   await page.selectOption("#rounds", "1");
   await page.click("#areas .save");
+  await page.waitForSelector("#areas:not([inert])");
   await page.evaluate(() => { window.outside = 1; });
   await page.click("#play");
   await page.waitForSelector("#game");
@@ -364,6 +421,7 @@ async function areaSelection(server) {
   await page.click("#areas summary");
   page.once("dialog", dialog => dialog.accept());
   await page.click("#areas .remove");
+  await page.waitForSelector("#areas:not([inert])");
   assert.equal(await page.locator("#areas .saved option").count(), 1);
   await page.close();
   console.log("Dutch area lists, levels and boundary retries OK");
@@ -480,6 +538,14 @@ async function worldGame(server) {
   const ids = await history();
   assert.equal(ids.length, 1);
   assert.equal(await page.evaluate(async id => (await import("/src/game/locations.ts")).worldAreas[id].kind, ids[0]), "city");
+  await page.click("#map");
+  await page.click("#guess");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem(
+    Object.keys(localStorage).find(key => key.startsWith("somewhere.atlas.v1.")))));
+  assert.deepEqual(saved.world, await page.evaluate(async id => {
+    const { title, country } = (await import("/src/game/locations.ts")).worldAreas[id];
+    return { place: title, country };
+  }, ids[0]));
   await page.reload();
   await page.click("#play");
   await page.waitForSelector("#game");
@@ -516,11 +582,16 @@ async function sharedStreet(server) {
     const viewers = window.calls.viewers;
     const root = document.createElement("div");
     document.body.append(root);
-    const street = showStreet(root, joined.pano);
+    const lateErrors = [];
+    window.gm_authFailure(); // A peer may still be loading between lookup and display.
+    const street = showStreet(root, joined.pano, undefined, undefined, e => lateErrors.push(e.message));
+    await Promise.resolve();
     street.follow({ pano: "next", heading: 120, pitch: -40, zoom: 2 });
     street.follow({ pano: "invalid", heading: 120, pitch: 120, zoom: 3 });
     const view = street.view();
+    window.gm_authFailure();
     street.close();
+    await Promise.resolve();
     const failures = [];
     for (const pano of ["missing", "different", "unauthorized"]) {
       try {
@@ -529,7 +600,7 @@ async function sharedStreet(server) {
         failures.push(error.message);
       }
     }
-    return { start, joined, requested, viewers, view, failures,
+    return { start, joined, requested, viewers, view, failures, lateErrors,
       closed: !root.childElementCount && !window.mockStreet.getVisible() };
   });
   assert.equal(reservations, 5);
@@ -539,6 +610,8 @@ async function sharedStreet(server) {
   assert.equal(result.requested, result.start.pano);
   assert.deepEqual(result.view, { pano: "next", heading: 120, pitch: -40, zoom: 2 });
   assert(result.closed);
+  assert.equal(result.lateErrors.length, 1);
+  assert.match(result.lateErrors[0], /facturering/);
   assert.match(result.failures[0], /startbeeld/);
   assert.match(result.failures[1], /startpanorama/);
   assert.match(result.failures[2], /facturering/);
