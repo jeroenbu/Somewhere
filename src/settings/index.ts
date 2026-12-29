@@ -36,10 +36,43 @@ function applyPreferences() {
   }
 }
 
+// A Web Lock handover and the writer's storage events can arrive in either
+// order. Never replay a journal seen during a live transfer over its result.
+async function recoverAtStartup() {
+  if (!navigator.locks) return recoverImport(localStorage);
+  const acquired = await navigator.locks.request(recoveryKey, { ifAvailable: true }, lock => {
+    if (!lock) return false;
+    recoverImport(localStorage);
+    return true;
+  });
+  if (acquired) return;
+  await withBackupLock(async () => {
+    if (localStorage.getItem(recoveryKey) === null) return;
+    await new Promise<void>((resolve, reject) => {
+      function finish() {
+        clearTimeout(timer);
+        window.removeEventListener("storage", changed);
+        resolve();
+      }
+      function changed(event: StorageEvent) {
+        if (event.storageArea === localStorage && (event.key === recoveryKey || event.key === null)
+          && event.newValue === null) finish();
+      }
+      // A crashed writer may never send the event. Leave the journal intact
+      // for recovery on the next launch instead of guessing that it is stale.
+      const timer = setTimeout(() => {
+        window.removeEventListener("storage", changed);
+        reject(new RollbackError());
+      }, 3000);
+      window.addEventListener("storage", changed);
+    });
+  });
+}
+
 async function resumeImport(refreshHistory: () => void) {
   try {
     if (localStorage.getItem(recoveryKey) === null) return;
-    await withBackupLock(() => recoverImport(localStorage));
+    await recoverAtStartup();
   } catch {
     // Keep solo play available when browser storage is disabled.
     let pending = false;

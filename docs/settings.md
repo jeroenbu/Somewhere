@@ -48,7 +48,7 @@ serialise exports, previews, confirmed replacements, recovery and journal discar
 tabs on the same origin. The lock is released while you review a preview.
 Confirmation checks the snapshot again under the lock, so a second tab must
 preview again if the first import changed its data. A tab opened mid-import
-waits for the writer before deciding whether recovery is necessary.
+waits for the writer and the journal removal to reach its storage. If the writer disappears during that wait, the tab leaves the journal intact and shows a warning. Reopen the game to recover once the writer has stopped.
 
 Close other game tabs for a transfer. Ordinary gameplay writes and clearing
 browser storage do not use the backup lock. Browsers without Web Locks retain

@@ -114,10 +114,22 @@ try {
     await other.waitForFunction(async key => (await navigator.locks.query()).pending.some(lock => lock.name === key), recoveryKey);
     assert.equal(await page.locator("#pref-large").count(), 0);
     const documentStart = await page.evaluate(() => performance.timeOrigin);
-    await other.evaluate(key => {
-      localStorage.removeItem(key);
-      window.releaseBackup();
-    }, recoveryKey);
+    if (width === 1366) {
+      // Deliver the lock handover before the journal removal, as can happen
+      // when the browser propagates localStorage changes between processes.
+      await other.evaluate(() => window.releaseBackup());
+      await page.waitForFunction(async key => {
+        const locks = await navigator.locks.query();
+        return !locks.pending.some(lock => lock.name === key) && locks.held.some(lock => lock.name === key);
+      }, recoveryKey);
+      assert.ok(await other.evaluate(key => localStorage.getItem(key), settingsKey));
+      await other.evaluate(key => localStorage.removeItem(key), recoveryKey);
+    } else {
+      await other.evaluate(key => {
+        localStorage.removeItem(key);
+        window.releaseBackup();
+      }, recoveryKey);
+    }
     await page.waitForSelector("#pref-large");
     assert.equal(await page.evaluate(() => performance.timeOrigin), documentStart);
     assert.ok(await page.isChecked("#pref-large"), "The waiting tab must keep the committed settings");
