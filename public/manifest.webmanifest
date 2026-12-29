@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "Somewhere",
+  "short_name": "Somewhere",
+  "description": "Kijk rond, zoek aanwijzingen en wijs je plek aan op de kaart.",
+  "lang": "nl",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf3e3",
+  "theme_color": "#134844",
+  "categories": ["games"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

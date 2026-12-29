@@ -120,3 +120,27 @@
 #g-chat:not([hidden]) { margin: 12px 0; }
 #g-street:not(:empty) { min-height: 240px; }
 #g-consent button { margin-right: 8px; }
+.group-panel input[type=checkbox] {
+  width: auto;
+  margin: 0;
+}
+.group-panel .g-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+#g-place label {
+  flex: 1;
+  min-width: 140px;
+}
+#g-place select {
+  width: 100%;
+  font-size: 15px;
+}
+#g-relay-status {
+  margin: 8px 0;
+  font-weight: 600;
+  color: #9d3e26;
+}
+#g-street[inert] { cursor: not-allowed; }

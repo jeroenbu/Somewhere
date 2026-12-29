@@ -357,3 +357,32 @@ input {
 
 .start-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
 .start-actions a { color: inherit; padding: 10px 6px; text-underline-offset: .25em; }
+
+#expand-map { display: block; margin: 0 0 6px auto; font-size: 13px; padding: 3px 8px; text-decoration: underline; }
+#panel.expanded { width: 94vw; }
+#panel.expanded #map { height: min(58dvh, calc(100dvh - 320px)); min-height: 120px; }
+#panel #guess { position: sticky; bottom: 0; z-index: 1; }
+#settings .journey-info { width: 100%; margin: 0; font-size: 14px; }
+#settings .blind { display: flex; align-items: center; gap: 8px; }
+#blind { width: 18px; height: 18px; accent-color: #124a46; }
+:focus-visible { outline: 3px solid #087ab1; outline-offset: 3px; }
+#map svg.atlas g circle { stroke-width: 2; }
+#comparison:empty { display: none; }
+@media (min-width: 901px) and (max-height: 850px) {
+  #menu { padding-top: 2vh; }
+  #menu h1 { font-size: 64px; }
+  #menu nav a { padding-block: 9px; }
+}
+
+.map-position { display: none; font-size: 13px; }
+#map:focus-visible + .map-position { display: block; }
+.journey-info:empty { display: none; }
+
+#fold-map { float: left; font-size: 13px; padding: 3px 8px; text-decoration: underline; }
+#panel.folded { width: auto; }
+#panel.folded > :not(#fold-map, .format-round) { display: none; }
+#panel.folded .format-round > :not([role=timer]) { display: none; }
+#panel.folded .format-round { display: inline; }
+@media (max-width: 480px) {
+  #language { width: 63px; flex-shrink: 0; }
+}

@@ -1,9 +1,9 @@
-import { catalogueVersion, curatedKey } from "./version.ts";
+import { worldKey as key } from "../settings/keys.ts";
+import { curatedKey } from "./version.ts";
 import { historyLimit, pickWorld, type Difficulty } from "./game.ts";
 import { worldAreas, type WorldArea } from "./locations.ts";
 import { locale, t, translateMarkup } from "../i18n/i18n.ts";
 
-const key = "somewhere.world.recent." + catalogueVersion;
 let memory: WorldArea[] = [];
 function recent() {
   try {
@@ -40,7 +40,7 @@ export function worldPicker(label: HTMLElement) {
   })) select.add(new Option(text, value));
   label.replaceChildren("Niveau", select);
   translateMarkup(label);
-  return (tried: WorldArea[]) => pickWorld(worldAreas, history(), select.value as Difficulty, tried);
+  return (tried: WorldArea[], pool = worldAreas) => pickWorld(pool, history(), select.value as Difficulty, tried);
 }
 
 const names = new Map<string, Intl.DisplayNames>();

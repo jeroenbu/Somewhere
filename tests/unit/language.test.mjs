@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictionaries } from "../../src/i18n/i18n.ts";
@@ -23,4 +24,23 @@ test("Each translation has one source, three translations and matching placehold
     assert(keys.has(photo.note), photo.note);
   }
   for (const place of Object.values(pools).flat()) assert(keys.has(place.clue), place.title);
+});
+
+test("Menu, map selectors and literal translation calls have a dictionary entry", () => {
+  const keys = new Set(dictionaries.flatMap(dictionary => Object.keys(dictionary)));
+  const source = new URL("../../src/", import.meta.url);
+  const missing = new Set();
+  const check = label => { if (!keys.has(label)) missing.add(label); };
+  for (const file of readdirSync(source, { recursive: true })) {
+    if (!file.endsWith(".ts")) continue;
+    const code = readFileSync(new URL(file.replaceAll("\\", "/"), source), "utf8");
+    for (const [, label] of code.matchAll(/\bt\("([^"]+)"/g)) check(label);
+  }
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  for (const [, raw] of html.matchAll(/>([^<>]+)</g)) {
+    const label = raw.trim().replace(/\s+/g, " ");
+    if (/[A-Za-z]/.test(label) && !/^(Somewhere|[A-Z]{2} · .*|[.0-9]+ km)$/.test(label)) check(label);
+  }
+  for (const name of Object.keys(pools)) check(name);
+  assert.deepEqual([...missing], []);
 });

@@ -1,0 +1,79 @@
+import { distance, points, validAnswer, type Point } from "../game/game.ts";
+import type { Place } from "../game/locations.ts";
+
+export type Mode = "classic" | "temperature" | "zoom";
+export const attempts = 4;
+export const continents = {
+  Europe: "Europa", Asia: "Azië", Africa: "Afrika", Oceania: "Oceanië",
+  NorthAmerica: "Noord-Amerika", SouthAmerica: "Zuid-Amerika",
+};
+type Level = "continent" | "country" | "region";
+type Question = { level: Level; answer: string };
+export type Result = { title: string; km: number; hints: number; steps: number; last: boolean; missed?: boolean };
+
+export function countryCode(place: Place, countries: Map<string, string>) {
+  const names = new Intl.DisplayNames("nl", { type: "region" });
+  return [...countries.keys()].find(code => code === place.country || names.of(code) === place.country);
+}
+
+export function zoomQuestions(place: Place, countries: Map<string, string>): Question[] {
+  const country = countryCode(place, countries);
+  const questions: Question[] = [];
+  if (country) {
+    questions.push({ level: "continent", answer: countries.get(country)! }, { level: "country", answer: country });
+  }
+  if (place.province) questions.push({ level: "region", answer: place.province });
+  return questions;
+}
+
+function normalize(name: string) {
+  return name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+export class FormatRound {
+  mode: Mode;
+  start: Point;
+  questions: Question[];
+  choices: string[] = [];
+  guesses: number[] = [];
+  feedback: "first" | "warmer" | "colder" | "equal" = "first";
+  complete = false;
+
+  constructor(mode: Mode, start: Point, questions: Question[] = []) {
+    this.mode = mode;
+    this.start = { ...start };
+    this.questions = mode === "zoom" ? questions : [];
+  }
+
+  get current() { return this.questions[this.choices.length]; }
+
+  choose(value: string) {
+    if (!this.current || !value.trim() || this.complete) return false;
+    this.choices.push(value.trim());
+    return true;
+  }
+
+  get correct() {
+    return this.choices.filter((choice, i) => normalize(choice) === normalize(this.questions[i].answer)).length;
+  }
+
+  submit(pin: Point) {
+    if (this.complete || this.current || !validAnswer({ pin })) return false;
+    const km = distance(pin, this.start);
+    const previous = this.guesses.at(-1);
+    this.guesses.push(km);
+    if (previous !== undefined) this.feedback = km < previous ? "warmer" : km > previous ? "colder" : "equal";
+    this.complete = this.mode !== "temperature" || this.guesses.length >= attempts || km === 0;
+    return this.complete;
+  }
+}
+
+export function totals(results: Result[], budget: number) {
+  const answered = results.filter(row => !row.missed);
+  const km = answered.reduce((sum, row) => sum + row.km, 0);
+  return {
+    km, remaining: answered.length < results.length ? null : budget - km,
+    score: answered.reduce((sum, row) => sum + points(row.km, row.steps), 0),
+    hints: results.reduce((sum, row) => sum + row.hints, 0),
+  };
+}

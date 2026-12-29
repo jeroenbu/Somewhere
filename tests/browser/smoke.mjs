@@ -218,6 +218,7 @@ async function practice(server, width, height) {
   assert.equal(await page.locator("#map path").count(), 2);
   await page.click("#guess");
   assert.match(await page.innerText("#answer"), /Texel.*km.*cirkel/);
+  await page.waitForSelector(".format-results summary");
   await page.click("#clue summary");
   assert.match(await page.innerText("#clue"), /Duinen/);
   assert(
@@ -512,6 +513,58 @@ async function playSeries(server) {
   console.log("Three stationary rounds OK");
 }
 
+async function discovery(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 390, height: 844 }, route => {
+    if (route.request().method() === "POST") reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
+  });
+  await page.click('a[href="#waar"]');
+  await page.selectOption("#region", "Herken de plek");
+  await page.click("#play");
+  await page.waitForSelector("#error:not(:empty)");
+  assert.equal(reservations, 0);
+  await page.selectOption("#region", "Gericht oefenen");
+  await page.selectOption("#rounds", "1");
+  await page.check("#blind");
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  assert.ok(await page.isHidden("#area-label"));
+  await page.click("#fold-map");
+  assert.ok(await page.isHidden("#map"));
+  await page.keyboard.press("m");
+  assert.ok(await page.isVisible("#map"));
+  assert.equal(await page.getAttribute("#expand-map", "aria-expanded"), "true");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("h");
+  await page.focus("#map");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowUp");
+  assert.match(await page.innerText(".map-position"), /0,1° · 2°/);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(".format-results summary");
+  await page.reload();
+  await page.selectOption("#region", "Herken de plek");
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  assert.equal(await page.evaluate(() => mockStreet.getPov().heading), 180);
+  assert.deepEqual(await page.evaluate(() => calls.search), { lat: 52, lng: 4 });
+  await page.reload();
+  await page.clock.install();
+  await page.selectOption("#rounds", "1");
+  await page.click(".formats summary");
+  await page.selectOption("#format-timer", "30");
+  await page.evaluate(() => { window.useSearch = true; });
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  await page.clock.fastForward(31000);
+  assert.match(await page.innerText("#answer"), /0 punten/);
+  assert.ok(await page.isEnabled("#guess"));
+  assert.equal(reservations, 3);
+  await page.close();
+  console.log("Personal practice, blind map, revisit and timeout OK");
+}
+
 async function worldGame(server) {
   let reservations = 0;
   const page = await newPage(server, { width: 390, height: 844 }, route => {
@@ -622,6 +675,14 @@ async function sharedStreet(server) {
 try {
   const demo = await serve();
   try {
+    const noKey = await newPage(demo, { width: 390, height: 844 });
+    const code = await noKey.evaluate(async () => (await import("/src/challenges/codes.ts")).encodeChallenge([0]));
+    await noKey.goto(demo.resolvedUrls.local[0] + "#waar?challenge=" + code);
+    await noKey.waitForSelector("#start:not([hidden])");
+    assert.match(await noKey.innerText("#start p"), /Google-sleutel/);
+    await noKey.click("#play");
+    await noKey.waitForSelector("#map svg");
+    await noKey.close();
     await manageLists(demo);
     await practice(demo, 1366, 768);
     await practice(demo, 390, 844);
@@ -635,6 +696,7 @@ try {
     await streak(mock);
     await loenen(mock);
     await walking(mock);
+    await discovery(mock);
     await worldGame(mock);
     await sharedStreet(mock);
     await internationalRoads(mock);

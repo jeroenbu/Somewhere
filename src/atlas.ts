@@ -1,6 +1,9 @@
 import { clearStartHistory } from "./panorama.ts";
+import { atlasPrefix as prefix } from "./settings/keys.ts";
+import { placeKey } from "./learning/analysis.ts";
+import { lt } from "./learning/text.ts";
 import { clearSelectionHistory, worldTitle } from "./game/world.ts";
-import { locale, t, translateMarkup } from "./i18n/i18n.ts";
+import { locale, localize, t, translateMarkup } from "./i18n/i18n.ts";
 import { geoPath } from "d3-geo";
 import { scoreLabel } from "./score.ts";
 import { progress, type Point } from "./game/game.ts";
@@ -30,7 +33,6 @@ type Entry = Visit & {
 };
 
 // Each round gets its own key, even when two tabs are playing at once.
-const prefix = "somewhere.atlas.v1.";
 const formatter = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "short",
@@ -97,12 +99,14 @@ export function openAtlas(root: HTMLElement): void {
     <section class="travel-log">
       <h1>Mijn atlas</h1>
       <p>Je rondes blijven in deze browser op dit webadres.</p>
+      <div class="log-tabs" role="tablist"></div>
+      <p class="log-status" role="status"></p>
+      <div class="log-rounds" role="tabpanel">
       <section class="log-progress" hidden>
         <strong>Mijn vooruitgang</strong>
         <p></p><p></p>
         <small>Alleen individuele Street View-rondes. Hints kosten geen punten.</small>
       </section>
-      <p class="log-status" role="status"></p>
       <div class="log-grid">
         <div>
           <svg viewBox="0 0 720 360" aria-label="Wereldkaart met je ontdekkingen">
@@ -117,6 +121,7 @@ export function openAtlas(root: HTMLElement): void {
             <div class="log-actions">
               <button data-flag="favorite">★ Favoriet</button>
               <button data-flag="wishlist">Wil ik bezoeken</button>
+              <button class="log-journal" hidden></button>
             </div>
           </article>
         </div>
@@ -136,6 +141,8 @@ export function openAtlas(root: HTMLElement): void {
           <small>De atlas en de startgeschiedenis worden apart gewist. Zonder startgeschiedenis kunnen plekken eerder terugkomen.</small>
         </div>
       </div>
+      </div>
+      <div class="learn-host" role="tabpanel" hidden></div>
     </section>`;
   translateMarkup(root);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -148,6 +155,52 @@ export function openAtlas(root: HTMLElement): void {
   const clear = find<HTMLButtonElement>(".log-clear");
   const visits = new Map<string, Entry>();
   const unreadable: string[] = [];
+  const journalButton = find<HTMLButtonElement>(".log-journal");
+  localize(journalButton, () => { journalButton.textContent = lt("Open in dagboek"); });
+  // The learning views load on first use, so the round list stays light.
+  const views = [["rounds", "Rondes"], ["map", "Landenkaart"], ["journal", "Dagboek"], ["quiz", "Quiz"]] as const;
+  const tabs = find(".log-tabs");
+  const buttons = views.map(([view, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.dataset.view = view;
+    localize(button, () => { button.textContent = label === "Rondes" ? t(label) : lt(label); });
+    return button;
+  });
+  tabs.append(...buttons);
+  let current = "rounds";
+  async function show(view: string, focus?: string) {
+    current = view;
+    for (const button of buttons) {
+      const on = button.dataset.view === view;
+      button.setAttribute("aria-selected", String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+    find(".log-rounds").hidden = view !== "rounds";
+    const host = find(".learn-host");
+    host.hidden = view === "rounds";
+    if (view === "rounds") return;
+    host.replaceChildren();
+    try {
+      const { openLearning } = await import("./learning/panel.ts");
+      if (current === view) openLearning(host, view as "map" | "journal" | "quiz", focus);
+    } catch {
+      if (current === view) status.textContent = lt("Dit onderdeel kon niet laden. Probeer het opnieuw.");
+    }
+  }
+  for (const [index, button] of buttons.entries()) {
+    button.onclick = () => void show(button.dataset.view!);
+    button.onkeydown = event => {
+      const step = { ArrowRight: 1, ArrowLeft: -1, Home: -index, End: buttons.length - 1 - index }[event.key];
+      if (step === undefined) return;
+      event.preventDefault();
+      const next = buttons[(index + step + buttons.length) % buttons.length];
+      next.focus();
+      void show(next.dataset.view!);
+    };
+  }
+  void show("rounds");
   try {
     for (const key of Object.keys(localStorage)) {
       if (!key.startsWith(prefix)) continue;
@@ -239,6 +292,13 @@ export function openAtlas(root: HTMLElement): void {
     if (guess) dot(guess, "guess", 10);
     if (actual) dot(actual, "start", 7);
     find("h2").textContent = visitTitle(entry);
+    journalButton.hidden = entry.individual !== true;
+    journalButton.onclick = () => {
+      const world = entry.world;
+      const valid = world && typeof world.place === "string" && /^[A-Z]{2}$/.test(world.country);
+      buttons[2].focus();
+      void show("journal", placeKey({ title: entry.title, place: valid ? world.place : undefined, country: valid ? world.country : undefined }));
+    };
     find(".log-result").textContent = [
       km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps),
       km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),

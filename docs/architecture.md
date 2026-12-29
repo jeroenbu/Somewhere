@@ -6,6 +6,10 @@
 
 [panorama.ts](../src/panorama.ts) reserves a slot through the local quota service before a Street View round. A failed or full counter blocks the start. One reservation allows up to three search attempts. The viewer handles movement, free return, authentication errors and cleanup. The initial panorama remains the scoring reference. A failed transition preserves completed solo rounds. Retrying requests a fresh reservation.
 
+[solo-setup.ts](../src/solo-setup.ts) presents the available choices. [formats](../src/formats) owns intermediate answers, time limits, budgets and final breakdowns. [guess-map.ts](../src/guess-map.ts) gives the solo controller a common interface for an illustrated or Google map. The Street View viewer and multiplayer maps still rely on Google APIs.
+
+[Challenges](./challenges.md) encode catalogue IDs. Each ID seeds a repeatable search. The daily challenge fixes its date at launch. Shared and daily games skip personal history to keep starts comparable. [Personal practice](../src/game/journeys.ts) filters the eligible pool by local country performance. Its difficulty and the normal separation rule still apply.
+
 ## Data and storage
 
 - [locations.ts](../src/game/locations.ts) loads World IDs from the bundled catalogue. [areas.ts](../src/areas.ts) searches Dutch metadata and a compressed index with precomputed city anchors. Playing loads Dutch neighbourhood boundaries, BAG locality boundaries or the international region file as needed. The game checks the returned panorama against the selection.
@@ -13,6 +17,8 @@
 - [lists.ts](../src/lists.ts) preserves unavailable areas and rejects stale edits. Web Locks serialise changes across tabs where supported. Without Web Locks two simultaneous saves can still race.
 - Atlas visits, saved lists and recent starts live in separate browser storage entries per origin. Clearing start history also clears World and curated selection histories. Clearing visits leaves those histories intact. New World records store the place and country for translation at display time. Old records fall back to their saved title.
 - Follow the [README regeneration steps](../README.md) when refreshing the catalogue. Add a version to [version.ts](../src/game/version.ts) to keep older numeric IDs separate. Bump the group protocol in [connections.ts](../src/group/connections.ts) for incompatible wire changes. Both versions are checked during pairing.
+
+[Settings](./settings.md) validates versioned backups and keeps a local recovery record during import. It excludes connection details and Google configuration. The [service worker](./pwa.md) runs only in the static build. Development and preview bind to loopback by default. Only development mode enables local environment loading and the quota middleware.
 
 ## Multiplayer trust
 

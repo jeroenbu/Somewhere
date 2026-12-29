@@ -1,3 +1,5 @@
+import { focusPool, revisits } from "../../src/game/journeys.ts";
+import { seededRandom } from "../../src/game/game.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -443,4 +445,27 @@ test("The pack cache coalesces requests, evicts the least recently used pack and
   await assert.rejects(load("error"));
   await assert.rejects(load("error"));
   assert.equal(calls, 6);
+});
+
+test("Targeted practice respects difficulty and falls back when a country has no eligible starts", () => {
+  const pool = [{ country: "NL", kind: "city" }, { country: "BE", kind: "road" }];
+  assert.equal(focusPool(pool, ["NL"], "hard"), pool);
+  assert.deepEqual(focusPool(pool, ["NL"], "easy"), [pool[0]]);
+  assert.equal(focusPool(pool, [], "mixed"), pool);
+});
+
+test("Revisits use distinct, valid individual visits and skip unreadable rows", () => {
+  const prefix = "somewhere.atlas.v1.";
+  const entry = { title: "Test", actual: { lat: 10, lng: 12 }, individual: true };
+  const storage = { getItem(key) { return this[key]; } };
+  [entry, entry, { ...entry, individual: false, actual: { lat: 9, lng: 9 } },
+    { ...entry, actual: { lat: 99, lng: 99 } }].forEach((row, i) => storage[prefix + i] = JSON.stringify(row));
+  storage[prefix + "bad"] = "??";
+  assert.deepEqual(revisits(storage).map(p => [p.lat, p.lng]), [[10, 12]]);
+});
+
+test("A shared anchor draws the same sequence on retry", () => {
+  const sequence = seed => Array.from({ length: 5 }, seededRandom(seed));
+  assert.deepEqual(sequence(0), sequence(0));
+  assert.notDeepEqual(sequence(0), sequence(1));
 });

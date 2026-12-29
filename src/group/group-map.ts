@@ -7,7 +7,13 @@ export function groupMap(root: HTMLElement, place: (point: Point) => void) {
   let markers: google.maps.Marker[] = [];
   return {
     reset() { centreGuessMap(map); },
-    draw(pin: Point | undefined, players: (Point & { color: string; number: number })[], actual?: Point, probes: (SearchCircle & { color: string })[] = []) {
+    focus(point: Point) {
+      map.setCenter({ lat: point.lat, lng: point.lng });
+      map.setZoom(5);
+    },
+    // The guide sees the answer during the round without the map refitting on every update.
+    draw(pin: Point | undefined, players: (Point & { color: string; number: number })[], actual?: Point,
+      probes: (SearchCircle & { color: string })[] = [], fit = true) {
       circles.forEach(circle => circle.setMap(null));
       circles = probes.map(({ center, radius, color }) => new google.maps.Circle({
         map, center, radius: radius * 1000, clickable: false, strokeColor: color,
@@ -29,7 +35,7 @@ export function groupMap(root: HTMLElement, place: (point: Point) => void) {
       for (const player of players) mark(player, String(player.number), player.color);
       if (actual) {
         mark(actual, "!");
-        map.fitBounds(bounds, 40);
+        if (fit) map.fitBounds(bounds, 40);
       }
     },
   };

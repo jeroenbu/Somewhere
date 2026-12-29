@@ -82,7 +82,7 @@ try {
   await host.click("#g-invite");
   await host.waitForSelector("#g-code");
   const invitation = JSON.parse(await host.inputValue("#g-code"));
-  for (const change of [{ protocol: "somewhere-group-v2" }, { catalogueVersion: "stale" }]) {
+  for (const change of [{ protocol: "somewhere-group-v3" }, { catalogueVersion: "stale" }]) {
     await guest.click("#g-join");
     await guest.fill("#g-input", JSON.stringify({ ...invitation, ...change }));
     await guest.click("#g-connect");
@@ -98,7 +98,7 @@ try {
   }
   assert.deepEqual(await third.evaluate(() => window.serversUsed), [[]]);
   await guest.click("#g-chat summary");
-  await guest.fill("#g-chat input", "<b>Samen?</b>");
+  await guest.fill("#g-chat input:not([type=checkbox])", "<b>Samen?</b>");
   await guest.click("#g-chat button");
   await host.click("#g-chat summary");
   await host.locator("#g-chat [role=log]").getByText("<b>Samen?</b>", {exact:false}).first().waitFor();
@@ -205,11 +205,125 @@ try {
   assert.match(await guest.innerText("#g-result li:first-child"), /km/);
   assert.match(await host.innerText("#g-chat [role=log]"), /Samen/);
 
-  await host.fill("#g-chat input", "Unsent");
+  // A guest who reloads during a round returns to the same seat through a fresh invitation.
+  await host.click("#g-again");
+  await host.selectOption("#g-style", "coop");
+  await host.click("#g-practice");
+  await guest.waitForSelector("#g-map svg");
+  await host.click("#g-map svg");
+  await host.click("#g-guess");
+  const credentials = () => guest.evaluate(() => JSON.parse(sessionStorage.getItem("somewhere.group.rejoin.v1")));
+  const before = await credentials();
+  assert.equal(before.id, guestId);
+  await guest.reload();
+  await guest.waitForSelector("#g-invite");
+  assert.ok(await guest.isVisible("#g-rejoin"));
+  await host.getByText(/afwezig/).waitFor();
+  await host.click("#g-invite");
+  await host.waitForSelector("#g-code");
+  await guest.click("#g-join");
+  await guest.fill("#g-input", await host.inputValue("#g-code"));
+  await guest.click("#g-connect");
+  await guest.waitForSelector("#g-code");
+  await host.fill("#g-input", await guest.inputValue("#g-code"));
+  await host.click("#g-connect");
+  await guest.waitForSelector("#g-proposals button");
+  await host.getByText(/afwezig/).waitFor({ state: "detached" });
+  const after = await credentials();
+  assert.equal(after.id, guestId);
+  assert.notEqual(after.token, before.token);
+  assert.equal(await host.locator("#g-players > span").count(), 2);
+  assert.match(await guest.innerText("#g-players"), new RegExp(guestId + " · Gast \\(jij\\)"));
+  assert.ok(await guest.isHidden("#g-guess"));
+  assert.ok(await guest.isDisabled("#g-proposals button"));
+  assert.match(await guest.innerText("#g-status"), /Je kijkt toe/);
+  await host.click("#g-confirm");
+  for (const page of [host, guest]) {
+    await page.waitForSelector("#g-result li");
+    assert.match(await page.innerText("#g-result"), /Samen.*km/);
+  }
+  // Returning after the final reveal shows the scores so far.
+  await guest.reload();
+  await guest.waitForSelector("#g-invite");
+  await host.getByText(/afwezig/).waitFor();
+  await host.click("#g-invite");
+  await host.waitForSelector("#g-code");
+  await guest.click("#g-join");
+  await guest.fill("#g-input", await host.inputValue("#g-code"));
+  await guest.click("#g-connect");
+  await guest.waitForSelector("#g-code");
+  await host.fill("#g-input", await guest.inputValue("#g-code"));
+  await host.click("#g-connect");
+  await guest.waitForSelector("#g-standings li");
+  assert.match(await guest.innerText("#g-standings"), /Stand[\s\S]*Samen · Totaal .+ km/);
+
+  // Spectators watch without guessing or saving a result.
+  await host.click("#g-again");
+  await host.selectOption("#g-style", "versus");
+  await host.click("#g-players .g-role");
+  await guest.getByText(/toeschouwer/).waitFor();
+  const saved = await guest.evaluate(() => localStorage.length);
+  await host.click("#g-practice");
+  await guest.waitForSelector("#g-map svg");
+  assert.ok(await guest.isHidden("#g-guess"));
+  await host.click("#g-map svg");
+  await host.click("#g-guess");
+  await guest.waitForSelector("#g-result li");
+  assert.equal(await guest.locator("#g-result li").count(), 1);
+  assert.equal(await guest.evaluate(() => localStorage.length), saved);
+
+  // Teams keep their suggestions and team chat private.
+  await host.click("#g-again");
+  await host.click("#g-players .g-role");
+  await guest.getByText(/toeschouwer/).waitFor({ state: "detached" });
+  await host.selectOption("#g-style", "teams");
+  assert.match(await host.innerText("#g-players"), /Team 1[\s\S]*Team 2/);
+  await host.click("#g-practice");
+  await guest.waitForSelector("#g-map svg");
+  await guest.click("#g-chat summary");
+  await guest.check("#g-chat .chat-team input");
+  await guest.fill("#g-chat input:not([type=checkbox])", "Alleen voor B");
+  await guest.click("#g-chat button");
+  await guest.locator("#g-chat [role=log]").getByText("Alleen voor B").waitFor();
+  await host.click("#g-map svg");
+  await host.click("#g-guess");
+  await host.click("#g-confirm");
+  await guest.waitForFunction(() => /1 van 2 teams akkoord/.test(document.querySelector("#g-status").textContent));
+  assert.equal(await guest.locator("#g-proposals button").count(), 0);
+  await guest.click("#g-map svg", { position: { x: 150, y: 40 } });
+  await guest.click("#g-guess");
+  await guest.click("#g-confirm");
+  for (const page of [host, guest]) {
+    await page.waitForSelector("#g-result li");
+    assert.match(await page.innerText("#g-result"), /Team 1.*km[\s\S]*Team 2.*km/);
+  }
+  assert.doesNotMatch(await host.innerText("#g-chat [role=log]"), /Alleen voor B/);
+  assert.match(await guest.innerText("#g-result li:nth-child(2)"), /\(jij\)/);
+
+  // The guide sees the answer and does not play.
+  await host.click("#g-again");
+  await host.selectOption("#g-style", "versus");
+  await host.check("#g-guide");
+  const hostSaved = await host.evaluate(() => localStorage.length);
+  await host.click("#g-practice");
+  await host.waitForSelector("#g-map svg");
+  assert.ok(await host.isHidden("#g-guess"));
+  assert.match(await host.innerText("#g-status"), /Jij bent de gids/);
+  assert.equal(await host.locator("#g-map text", { hasText: "!" }).count(), 1);
+  assert.equal(await guest.locator("#g-map text", { hasText: "!" }).count(), 0);
+  await guest.click("#g-map svg");
+  await guest.click("#g-guess");
+  await host.waitForSelector("#g-result li");
+  assert.equal(await host.locator("#g-result li").count(), 1);
+  assert.equal(await host.evaluate(() => localStorage.length), hostSaved);
+  await host.click("#g-again");
+  await host.uncheck("#g-guide");
+
+  await host.fill("#g-chat input:not([type=checkbox])", "Unsent");
   await guest.click("#g-leave");
   await host.waitForSelector("#g-chat", { state: "hidden" });
   assert.equal(await host.textContent("#g-chat [role=log]"), "");
-  assert.equal(await host.inputValue("#g-chat input"), "");
+  assert.equal(await host.inputValue("#g-chat input:not([type=checkbox])"), "");
   assert.equal(await host.textContent("#g-chat .chat-unread"), "");
 
   const first = await player(1366, 768, true);
@@ -282,6 +396,64 @@ try {
     await page.waitForSelector("#g-round", { state: "hidden" });
     assert.equal(await page.locator("#g-street > div").count(), 0);
   }
+  // Exploration relay: one player moves at a time and the others follow.
+  const inert = page => page.evaluate(() => document.querySelector("#g-street").inert);
+  const later = page => page.evaluate(() => { const now = Date.now; Date.now = () => now() + 21000; });
+  // Each search returns its own point so the host finds a fresh start.
+  await first.evaluate(() => { window.useSearch = true; });
+  await first.selectOption("#g-style", "coop");
+  await first.selectOption("#g-relay", "20");
+  await first.click("#g-play");
+  await second.click("#g-accept");
+  for (const page of [first, second]) await page.waitForSelector("#g-relay-status:not([hidden])");
+  assert.equal(await inert(first), false);
+  assert.equal(await inert(second), true);
+  assert.equal(await second.locator("#g-players button").count(), 0);
+  await first.evaluate(() => window.mockStreet.setPov({ heading: 120, pitch: 2 }));
+  await second.waitForFunction(() => window.mockStreet.getPov().heading === 120);
+  await later(first);
+  await second.waitForFunction(() => !document.querySelector("#g-street").inert);
+  assert.equal(await inert(first), true);
+  await second.evaluate(() => window.mockStreet.setPov({ heading: 200, pitch: 0 }));
+  await first.waitForFunction(() => window.mockStreet.getPov().heading === 200);
+  await later(first);
+  await second.waitForFunction(() => document.querySelector("#g-street").inert);
+  assert.match(await first.innerText("#g-relay-status"), /verkenning is voorbij/);
+  assert(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await second.click("#g-google");
+  await second.click("#g-guess");
+  await first.click("#g-confirm");
+  await second.click("#g-confirm");
+  await second.waitForSelector("#g-result li");
+
+  // The guide chooses the World area, sees the answer and does not play.
+  await first.click("#g-again");
+  await first.selectOption("#g-relay", "0");
+  await first.selectOption("#g-style", "versus");
+  await first.check("#g-guide");
+  await first.selectOption("#g-country", "JP");
+  const chosen = await first.evaluate(async () => {
+    const { worldAreas } = await import("/src/game/locations.ts");
+    const select = document.querySelector("#g-area");
+    select.value = [...select.options].find(option => worldAreas[option.value].kind === "city").value;
+    return worldAreas[select.value];
+  });
+  const atlas = await first.evaluate(() => localStorage.length);
+  await first.evaluate(() => { window.calls.labels = []; window.calls.searches = []; });
+  await first.click("#g-play");
+  await second.click("#g-accept");
+  await second.waitForSelector("#g-street > div");
+  await first.waitForSelector("#g-street > div");
+  const search = await first.evaluate(() => window.calls.searches[0].location);
+  assert.ok(Math.abs(search.lat - chosen.lat) < 0.1 && Math.abs(search.lng - chosen.lng) < 0.1);
+  assert.ok(await first.isHidden("#g-guess"));
+  assert.ok(await first.evaluate(() => window.calls.labels.includes("!")));
+  await second.click("#g-google");
+  await second.click("#g-guess");
+  for (const page of [first, second]) await page.waitForSelector("#g-result li");
+  assert.equal(await first.locator("#g-result li").count(), 1);
+  assert.match(await first.innerText("#g-status"), new RegExp(chosen.title));
+  assert.equal(await first.evaluate(() => localStorage.length), atlas);
   assert.deepEqual(errors, []);
   console.log("Group play and simulated Street View via WebRTC OK");
 } finally {

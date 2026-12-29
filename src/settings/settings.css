@@ -1,0 +1,73 @@
+.preferences {
+  width: min(94vw, 650px);
+  margin: 0 auto 2rem;
+  padding: clamp(16px, 4vw, 36px);
+  border-radius: 22px;
+  background: #fffcf2f5;
+  overflow-wrap: anywhere;
+}
+.preferences h1 { font-size: clamp(38px, 7vw, 66px); }
+.preferences h2 { font: 30px Georgia, serif; margin: 24px 0 0; }
+.preferences p { max-width: none; margin: 10px 0 14px; font-size: 15px; }
+.preferences p:empty { display: none; }
+.preferences .choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+.preferences label { min-width: 0; padding: 10px 12px; }
+.preferences select, .preferences input[type=file] { min-width: 0; width: 100%; }
+.preferences input[type=file] { padding: 6px 0; font-size: 15px; }
+.preferences .tick { display: flex; align-items: center; gap: 10px; font-size: 16px; margin: 10px 0; }
+.preferences .tick input { margin: 0; flex: none; width: 20px; height: 20px; accent-color: #127064; }
+.preferences details { width: 100%; max-width: none; background: #e2eee8; }
+.preferences summary { font-weight: 600; padding: 4px 0; }
+.preferences a { color: inherit; }
+.preferences button { padding: 10px 16px; font-size: 15px; margin: 0 4px 10px 0; border-radius: 22px; }
+.preferences button:not(.action) { border: 1px solid currentColor; }
+.preferences button:disabled { opacity: .5; cursor: default; }
+.preferences .preview { margin-top: 18px; font-size: 15px; }
+.preferences ul { padding-left: 20px; }
+.preferences [role=alert] { color: #983b25; }
+
+html[data-theme=dark] {
+  color-scheme: dark;
+  --paper: #183c3b;
+  --ink: #fff8e9;
+  --surface: #264d4b;
+  --accent: #ffae88;
+}
+html[data-theme=dark] body {
+  color: var(--ink);
+  background: linear-gradient(110deg, #082523fa, #0b2f2cdb 52%, #09252294), url(/coast.svg) center bottom/cover fixed;
+}
+[data-theme=dark] :is(#panel, #language, #areas, #error:not(:empty), .preferences, .travel-log,
+  .group-panel, .streak, .menu-guide, body:has(#map svg.atlas) header) {
+  background: var(--paper);
+  color: var(--ink);
+}
+[data-theme=dark] :is(label, details, .preferences details, .travel-log select, .log-progress,
+  .challenge-maker :is(ol, .challenge-matches:not(:empty)), #g-proposals button:disabled,
+  .travel-log li [aria-current=true], #areas .chosen button, .group-panel .chat-box) {
+  background: var(--surface);
+  border-color: #fff8e947;
+}
+[data-theme=dark] :is(.preferences [role=alert], #menu nav a:hover, #menu .practice:hover,
+  #menu .active a:not(.action), .menu-guide p:nth-of-type(3), .hints a, .travel-log .log-status,
+  .travel-log .log-clear, #areas .remove, #areas .short, #areas .storage-warning, #areas .unavailable) {
+  color: var(--accent);
+}
+[data-theme=dark] :is(.chat-box .chat-notice, .hints button:disabled) { color: var(--ink); }
+[data-theme=dark] :is(#menu nav, #menu nav .menu-option, .log-actions button, .action) { border-color: #fff8e94d; }
+[data-theme=dark] .action { background: #11766b; }
+[data-theme=dark] :is(#areas button:hover, .travel-log li button:hover, .log-actions button:enabled:hover) {
+  background: #366360;
+  color: var(--ink);
+}
+@media (max-width: 900px) {
+  [data-theme=dark] #menu { background: var(--paper); }
+}
+@media (max-width: 900px), (hover: none) {
+  [data-theme=dark] .menu-option:not(.active) button { color: #153e3d; }
+}

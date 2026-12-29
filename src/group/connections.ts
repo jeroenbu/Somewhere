@@ -1,7 +1,8 @@
 import { t, translatedText, translateMarkup } from "../i18n/i18n.ts";
 import { catalogueVersion } from "../game/version.ts";
 
-const protocol = "somewhere-group-v3";
+// Version 4 adds roles, teams, the guide, the exploration relay and rejoining.
+export const protocol = "somewhere-group-v4";
 class IncompatibleVersion extends Error {}
 
 function mismatch() {
@@ -9,7 +10,7 @@ function mismatch() {
 }
 
 // Gather all ICE candidates so each player only needs one exchange.
-async function localCode(pc: RTCPeerConnection) {
+async function localCode(pc: RTCPeerConnection, game?: string) {
   await pc.setLocalDescription();
   if (pc.iceGatheringState !== "complete") {
     await new Promise<void>((resolve, reject) => {
@@ -22,16 +23,18 @@ async function localCode(pc: RTCPeerConnection) {
       };
     });
   }
-  return JSON.stringify({ protocol, catalogueVersion, description: pc.localDescription });
+  // Invitations name the game so a guest only offers a rejoin secret to that host.
+  return JSON.stringify({ protocol, catalogueVersion, ...(game && { game }), description: pc.localDescription });
 }
 
-function remoteCode(raw: string, type: "answer" | "offer"): RTCSessionDescriptionInit {
+function remoteCode(raw: string, type: "answer" | "offer"): RTCSessionDescriptionInit & { game?: string } {
   const code = JSON.parse(raw);
   if (typeof code?.protocol !== "string") throw new Error();
   if (code.protocol !== protocol || code.catalogueVersion !== catalogueVersion) throw new IncompatibleVersion();
   if (code.description?.type !== type ||
       typeof code.description.sdp !== "string") throw new Error();
-  return { type, sdp: code.description.sdp };
+  const game = type === "offer" && /^[0-9a-f]{32}$/.test(code.game) ? code.game as string : undefined;
+  return { type, sdp: code.description.sdp, game };
 }
 
 function serviceUrl(value: string) {
@@ -61,8 +64,9 @@ async function send(service: string, action: string, payload: object, signal?: A
 
 export function connections(
   root: HTMLElement,
-  onOpen: (id: number, channel: RTCDataChannel) => void,
+  onOpen: (id: number, channel: RTCDataChannel, game?: string) => void,
   onClose: (id: number) => void,
+  game?: string,
 ) {
   if (!window.RTCPeerConnection) {
     translatedText(root, () => t("Deze browser ondersteunt geen WebRTC."));
@@ -107,6 +111,7 @@ export function connections(
   let request: AbortController | undefined;
   let invitation: Invitation | undefined;
   let service = "";
+  let invitedGame: string | undefined;
 
   function lobby(message?: () => string) {
     el("link").hidden = true;
@@ -147,7 +152,7 @@ export function connections(
       request = undefined;
       peers.set(id, pc);
       lobby();
-      onOpen(id, channel);
+      onOpen(id, channel, id === 1 ? invitedGame : undefined);
     }
     if (channel.readyState === "open") opened();
     else channel.onopen = opened;
@@ -202,9 +207,11 @@ export function connections(
           ticket = response.ticket;
           offer = response.description;
         }
-        await pc.setRemoteDescription(remoteCode(offer, "offer"));
+        const { game: invited, ...remote } = remoteCode(offer, "offer");
+        invitedGame = invited;
+        await pc.setRemoteDescription(remote);
       }
-      const description = await localCode(pc);
+      const description = await localCode(pc, host ? game : undefined);
       if (pending !== pc) return;
       if (service) {
         if (host) await exchange(pc, description, signal);

@@ -201,7 +201,11 @@ export function searchPoint(area: WorldArea, random = Math.random): Point {
 
 // A reproducible stream per UTC day, independent of local history and language.
 export function dailyRandom(now = new Date()) {
-  let state = dailyIndex(2 ** 32, now);
+  return seededRandom(dailyIndex(2 ** 32, now));
+}
+
+export function seededRandom(seed: number) {
+  let state = seed;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
     let x = Math.imul(state ^ (state >>> 15), state | 1);

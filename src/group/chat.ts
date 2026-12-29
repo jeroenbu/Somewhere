@@ -10,6 +10,11 @@ export function playerColor(id: number) {
   return colors[(id - 1) % colors.length];
 }
 
+const teamColors = ["#a14a0b", "#4b3f99"];
+export function teamColor(team: number) {
+  return teamColors[(team - 1) % teamColors.length];
+}
+
 function clean(value: unknown, limit: number) {
   if (typeof value !== "string") return "";
   return value.slice(0, limit)
@@ -25,7 +30,7 @@ export function cleanMessage(text: unknown) {
   return clean(text, messageLimit);
 }
 
-export function chat(root: HTMLElement, send: (text: string) => void) {
+export function chat(root: HTMLElement, send: (text: string, team: boolean) => void) {
   root.innerHTML = `
     <details class="chat-box">
       <summary>Groepschat <span class="chat-unread" role="status"></span></summary>
@@ -34,6 +39,7 @@ export function chat(root: HTMLElement, send: (text: string) => void) {
         <input aria-label="Bericht aan de groep" placeholder="Typ een bericht"
           enterkeyhint="send" maxlength="${messageLimit}">
         <button class="action" disabled>Stuur</button>
+        <label class="chat-team" hidden><input type="checkbox"> Alleen aan mijn team</label>
       </form>
       <small>Alleen zichtbaar tijdens deze sessie.</small>
     </details>`;
@@ -43,6 +49,8 @@ export function chat(root: HTMLElement, send: (text: string) => void) {
   const log = root.querySelector<HTMLElement>('[role="log"]')!;
   const input = root.querySelector("input")!;
   const button = root.querySelector("button")!;
+  const teamOption = root.querySelector<HTMLElement>(".chat-team")!;
+  const teamOnly = teamOption.querySelector("input")!;
   let unread = 0;
   const unreadLabel = () => unread ? t("{count} nieuw", { count: unread }) : "";
   translatedText(badge, unreadLabel);
@@ -58,7 +66,7 @@ export function chat(root: HTMLElement, send: (text: string) => void) {
     event.preventDefault();
     const text = cleanMessage(input.value);
     if (!text) return;
-    send(text);
+    send(text, !teamOption.hidden && teamOnly.checked);
     input.value = "";
     button.disabled = true;
     input.focus();
@@ -88,10 +96,21 @@ export function chat(root: HTMLElement, send: (text: string) => void) {
       input.value = "";
       button.disabled = true;
       log.replaceChildren();
+      this.team(false);
     },
-    message(id: number, name: string, text: string) {
+    // Team messages reach only the author's team through the host.
+    team(enabled: boolean) {
+      // A private draft must never become a group message.
+      if (!enabled && teamOnly.checked) {
+        input.value = "";
+        button.disabled = true;
+      }
+      teamOption.hidden = !enabled;
+      if (!enabled) teamOnly.checked = false;
+    },
+    message(id: number, name: string, text: string, team = false) {
       const author = document.createElement("strong");
-      author.textContent = playerName(id, name);
+      author.textContent = playerName(id, name) + (team ? " · " + t("team") : "");
       author.style.color = playerColor(id);
       append(cleanMessage(text), author);
     },

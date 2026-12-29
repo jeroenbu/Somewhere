@@ -1,3 +1,4 @@
+import { startsKey } from "./settings/keys.ts";
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import { countryRoads, type ListArea, type Place, type WorldArea } from "./game/locations.ts";
 import { worldRoadPoint, freshStart, historyLimit, separationMetres, listPoint, insideArea, distance, searchPoint, type Point } from "./game/game.ts";
@@ -91,7 +92,6 @@ export function centreGuessMap(map: google.maps.Map, region = "Wereld") {
 
 type Target = Point | Place[] | string | ((tried: WorldArea[]) => WorldArea);
 
-const startsKey = "somewhere.starts.v1";
 let starts: Point[] = [];
 function loadStartHistory() {
   try {
@@ -174,7 +174,9 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
 // Each player must reserve locally, even when looking up a shared panorama ID.
 export async function prepareStreet(target: Target, withMap = false, random = Math.random, daily = false, checkCountry?: CheckCountry) {
   if (!hasStreet) throw new StreetError(t("Deze speler heeft geen lokale Street View-sleutel."));
-  await checkQuota(true);
+  const quota = await checkQuota(true);
+  const indicator = document.getElementById("quota-remaining");
+  if (indicator) translatedText(indicator, quota);
   const controller = new AbortController();
   waitingError = undefined;
   pendingLookups.add(controller);
@@ -209,7 +211,7 @@ const streetOptions: google.maps.StreetViewPanoramaOptions = {
 
 export type StreetView = { pano: string; heading: number; pitch: number; zoom: number };
 
-function trackSteps(street: google.maps.StreetViewPanorama, start: string, step: () => void, controls: HTMLElement) {
+function trackSteps(street: google.maps.StreetViewPanorama, start: string, step: () => void, controls: HTMLElement, heading: number) {
   const back = document.createElement("button");
   back.className = "return-start";
   back.type = "button";
@@ -220,7 +222,7 @@ function trackSteps(street: google.maps.StreetViewPanorama, start: string, step:
     previous = start;
     back.hidden = true;
     street.setPano(start);
-    street.setPov({ heading: 0, pitch: 0 });
+    street.setPov({ heading, pitch: 0 });
     street.setZoom(1);
   };
   let previous = start;
@@ -239,7 +241,7 @@ function trackSteps(street: google.maps.StreetViewPanorama, start: string, step:
 }
 
 export function showStreet(root: HTMLElement, pano: string, step = () => {}, controls?: HTMLElement,
-  onFailure?: AuthHandler, movement?: string) {
+  onFailure?: AuthHandler, movement?: string, heading = 0) {
   const container = document.createElement("div");
   container.style.height = movement ? "100%" : "clamp(240px, 42svh, 540px)";
   container.style.isolation = "isolate";
@@ -248,7 +250,7 @@ export function showStreet(root: HTMLElement, pano: string, step = () => {}, con
   const walk = !movement || movement === "walk";
   const street = new google.maps.StreetViewPanorama(container, {
     clickToGo: walk, linksControl: walk,
-    ...streetOptions, pano, pov: { heading: 0, pitch: 0 }, zoom: 1, visible: true,
+    ...streetOptions, pano, pov: { heading, pitch: 0 }, zoom: 1, visible: true,
   });
   const handler: AuthHandler = error => onFailure?.(error);
   viewerFailure = handler;
@@ -257,7 +259,7 @@ export function showStreet(root: HTMLElement, pano: string, step = () => {}, con
     waitingError = undefined;
     queueMicrotask(() => { if (viewerFailure === handler) handler(error); });
   }
-  const track = (id: string) => walk && controls ? trackSteps(street, id, step, controls) : undefined;
+  const track = (id: string) => walk && controls ? trackSteps(street, id, step, controls, heading) : undefined;
   let tracker = track(pano);
   function stopTracking() {
     tracker?.stop();
@@ -268,7 +270,7 @@ export function showStreet(root: HTMLElement, pano: string, step = () => {}, con
     restart(id: string) {
       stopTracking();
       street.setPano(id);
-      street.setPov({ heading: 0, pitch: 0 });
+      street.setPov({ heading, pitch: 0 });
       street.setZoom(1);
       tracker = track(id);
     },

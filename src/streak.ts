@@ -5,7 +5,7 @@ import { localize, locale, t, translateMarkup } from "./i18n/i18n.ts";
 import { hasStreet, prepareStreet, rememberStart, showStreet, StreetError } from "./panorama.ts";
 import "./streak.css";
 
-const recordKey = "somewhere.streak.best.v1";
+import { recordKey } from "./settings/keys.ts";
 
 export function openStreak(root: HTMLElement) {
   root.className = "streak";

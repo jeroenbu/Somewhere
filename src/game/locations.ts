@@ -89,9 +89,21 @@ for (const group of catalogue) {
   }
 }
 
+function themedCities(...cities: string[]) {
+  return cities.map(key => {
+    const found = worldAreas.find(p => (p.kind === "city" || p.kind === "town") && p.country + ":" + p.title === key);
+    if (!found) throw Error("Unknown journey anchor " + key);
+    return found;
+  });
+}
+
 export const pools: Record<string, Place[]> = {
   Wereld: worldAreas,
   Europa: [...eu, nl[0]],
+  "Vulkaanstreken": themedCities("IT:Catania", "JP:Kagoshima", "NZ:Rotorua", "PE:Arequipa", "IT:Naples", "NZ:Auckland"),
+  "Wijnstreken": themedCities("FR:Bordeaux", "PT:Porto", "AR:Mendoza", "FR:Reims", "AU:Adelaide", "IT:Florence", "ZA:Cape Town"),
+  "Wereldhavens": journey("Rotterdam", "Sydney", "Singapore", "Kaapstad", "San Francisco", "Den Helder", "New York"),
+  "Architectuur": journey("Rotterdam", "Rome", "Singapore", "Parijs", "Tokio", "Praag", "Berlijn"),
   "Aan zee": journey("Den Helder", "Harlingen", "Split", "Galway", "Kaapstad", "Sydney", "Faro"),
   "Tussen de bergen": journey("Interlaken", "Banff", "Queenstown", "Cusco", "Brașov", "Tromsø"),
   "Op eilanden": journey("Reykjavík", "Tokio", "Singapore", "Londen", "Galway", "Queenstown", "Kanazawa"),
@@ -142,7 +154,7 @@ export async function loadNetherlands() {
   return national;
 }
 
-export const mapNames = ["Wereld", "Europa", "Nederland", "Mijn gebieden", ...Object.keys(pools).slice(2)];
+export const mapNames = ["Wereld", "Europa", "Nederland", "Mijn gebieden", ...Object.keys(pools).slice(2), "Gericht oefenen", "Herken de plek"];
 
 export type Locality = Point & {
   id: string; name: string; municipality: string; province: string;

@@ -2,6 +2,12 @@ import { localize, t } from "./i18n/i18n.ts";
 import "./menu-guide.css";
 
 const guides: Record<string, string[]> = {
+  instellingen: [
+    "Instellingen", "Kies je taal, thema en spelvoorkeuren. Bewaar een kopie van je gegevens of zet die terug.",
+  ],
+  uitdaging: [
+    "Uitdagingen", "Kies plekken voor je vrienden of speel met een code. Vergelijk achteraf jullie afstanden.",
+  ],
   intro: [
     "Zo speel je",
     "Kijk rond en let op details zoals verkeersborden, huizen en het landschap.",

@@ -1,0 +1,52 @@
+# Settings and personal backups
+
+Open **Instellingen** from the menu. Preferences apply immediately and are local
+to this browser and origin. The system theme follows changes to the operating
+system. Round count and movement initialise the solo setup controls; each game
+can override them. The larger map can still be collapsed during play. The short
+interactive introduction leads to the illustrated practice round without using
+Street View. Language uses the existing header picker and its URL fallback.
+
+## Transfer
+
+Download a backup, keep the JSON private, then select it under settings in the
+destination browser. The file includes notes and coordinates in plain text.
+No file contents are sent to a server. The preview compares local and incoming
+counts and preferences. Check the replacement consent box and confirm to apply.
+Cancelling or selecting another file discards the preview and consent. A changed
+local snapshot requires a new preview.
+
+A full import **replaces** the supported records, including removing records
+absent from the backup. An original atlas-only JSON array is migrated to fresh
+round IDs and replaces just the atlas. Identical visits remain distinct.
+A backup is the way to undo a completed import. Save one before replacing data.
+
+## Format and recovery
+
+Version 1 has three fields: `format` ("somewhere"), `version` (1) and `data`
+(an object indexed by the recognised local storage keys). Values are decoded
+JSON, except the language which is already plain text. The allowlist in
+[src/settings/storage.ts](../src/settings/storage.ts) covers settings, language,
+atlas visits, place notes, quiz results, area lists, best streak, panorama
+starts and current catalogue selection history. Other origin data and the
+temporary recovery record are excluded. Unknown versions, keys and malformed
+records are rejected before writes. When damaged entries exist, you can explicitly opt into a partial download of readable entries. A partial backup still replaces all managed data on import. An import can
+still replace damaged records; the preview counts unreadable entries separately.
+
+Immediately before replacement, the browser saves and reads back a recovery
+journal containing the exact previous strings for changed keys and null for
+new keys. Insufficient space for that copy cancels the import. Removing the
+journal commits the replacement. On write failure or the next startup after
+interruption, recovery validates the entire list of unique managed keys and
+string/null values, releases space, restores the old bytes and removes the
+journal last. Earlier values can themselves be malformed. Startup reloads after
+recovery to refresh language and in-memory history. If recovery is blocked,
+the journal remains for another attempt and further transfers are blocked.
+Restore browser storage access and reopen the game to retry. Older versioned history keys are recognised during recovery. If a broken recovery record cannot be restored, Settings offers a last-resort option to discard it after confirmation. This leaves the current, potentially incomplete data in place.
+
+Import files are limited to 16 MiB before parsing. Local storage has no cross-tab transaction. Close other game tabs for a transfer.
+The snapshot check detects changes up to confirmation; concurrent writes during
+replacement and clearing browser storage are outside the recovery guarantee.
+
+Run `node --test tests/unit/settings.test.mjs` and
+`node tests/browser/settings.smoke.mjs` for focused checks.

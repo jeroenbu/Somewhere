@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+import { recoveryKey, settingsKey } from "../../src/settings/keys.ts";
+
+const server = await createServer({ mode: "demo", cacheDir: "node_modules/.vite-settings",
+  server: { port: 0, strictPort: false, hmr: false } });
+const browser = await chromium.launch({ channel: "msedge", headless: true });
+try {
+  await server.listen();
+  const url = server.resolvedUrls.local[0];
+  const errors = [];
+  for (const width of [1366, 360]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme: "light" });
+    page.setDefaultTimeout(6000);
+    page.on("pageerror", e => errors.push(e.message));
+    await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    await page.goto(url);
+    await page.click('#menu a[href="#instellingen"]');
+    await page.waitForSelector("#pref-theme");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForSelector('html[data-theme="dark"]');
+    await page.selectOption("#pref-theme", "light");
+    await page.selectOption("#pref-rounds", "3");
+    await page.selectOption("#pref-movement", "turn");
+    await page.check("#pref-large");
+    for (const [code, title] of [["de", "Einstellungen"], ["fr", "Réglages"], ["en", "Settings"]]) {
+      await page.selectOption("#pref-language", code);
+      assert.equal(await page.innerText(".preferences h1"), title);
+      assert.equal(await page.inputValue("#language"), code);
+    }
+    await page.reload();
+    await page.waitForSelector("#pref-theme");
+    assert.equal(await page.getAttribute("html", "data-theme"), "light");
+    assert.equal(await page.inputValue("#rounds"), "3");
+    assert.equal(await page.inputValue("#movement"), "turn");
+    assert.ok(await page.isChecked("#pref-large"));
+    await page.click(".preferences summary");
+    await page.click("#inland");
+    assert.ok(await page.isHidden('.preferences a[href="#oefenen"]'));
+    await page.click("#coast");
+    assert.ok(await page.isVisible('.preferences a[href="#oefenen"]'));
+    const download = page.waitForEvent("download");
+    await page.click("#backup-download");
+    const buffer = await readFile(await (await download).path());
+    await page.evaluate(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(16 * 1024 * 1024 + 1)], "large.json"));
+      const input = document.getElementById("backup-file");
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change"));
+    });
+    assert.match(await page.innerText(".preferences"), /16 MiB/);
+    const upload = bytes => page.setInputFiles("#backup-file", { name: "test.json", mimeType: "application/json", buffer: bytes });
+    await page.uncheck("#pref-large");
+    await upload(Buffer.from("{}"));
+    await page.waitForSelector('.preferences [role="status"]:not(:empty)');
+    assert.ok(await page.isHidden(".preview"));
+    await upload(buffer);
+    await page.waitForSelector(".preview");
+    assert.ok(await page.isDisabled("#backup-apply"));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.check(".preview input");
+    await page.click("#backup-cancel");
+    assert.ok(!await page.isChecked("#pref-large"));
+    await upload(buffer);
+    await page.waitForSelector(".preview");
+    assert.ok(await page.isDisabled("#backup-apply"));
+    await page.check(".preview input");
+    await page.click("#backup-apply");
+    assert.ok(await page.isChecked("#pref-large"));
+    assert.equal(await page.innerText('.preferences [role="status"]'), "Import complete.");
+    await page.evaluate(([journal, key]) => {
+      localStorage.setItem(journal, JSON.stringify([[key, localStorage.getItem(key)]]));
+      localStorage.removeItem(key);
+    }, [recoveryKey, settingsKey]);
+    await page.reload({ waitUntil: "commit" });
+    await page.waitForSelector("#pref-large:checked");
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), recoveryKey), null);
+    await page.click(".preferences summary");
+    await page.click("#coast");
+    await page.click('.preferences a[href="#oefenen"]');
+    await page.waitForSelector("#game:not([hidden]) #panel.expanded");
+    await page.click("svg.atlas");
+    await page.click("#extras summary");
+    await page.fill("#note", "Dunes");
+    await page.click("#guess");
+    await page.waitForSelector("#answer:not(:empty)");
+    await page.goto(url + "#instellingen");
+    await page.waitForSelector("#backup-download");
+    const second = page.waitForEvent("download");
+    await page.click("#backup-download");
+    const { data } = JSON.parse(await readFile(await (await second).path(), "utf8"));
+    assert.ok(Object.values(data).some(row => row.note === "Dunes"));
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log("Settings, onboarding and local backup passed on desktop and phone.");
+} finally {
+  await browser.close();
+  await server.close();
+}

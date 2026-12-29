@@ -1,0 +1,70 @@
+.challenge-maker {
+  width: min(540px, 88vw);
+  margin: 4vh 0 0 6vw;
+  padding-bottom: 60px;
+  overflow-wrap: anywhere;
+}
+.challenge-maker h1 {
+  font-size: clamp(42px, 6vw, 72px);
+}
+.challenge-maker :is(details, ol, .challenge-matches:not(:empty)) {
+  width: 100%;
+  max-width: none;
+  background: #fffcf2;
+  padding: 14px;
+  border-radius: 12px;
+}
+.challenge-maker ol {
+  padding-left: 40px;
+}
+.challenge-maker ol:empty {
+  display: none;
+}
+.challenge-maker :is(li, .challenge-matches) button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.challenge-maker button:hover:not(.action) {
+  text-decoration: underline;
+}
+.challenge-matches {
+  max-height: 30vh;
+  overflow: auto;
+}
+.challenge-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  text-align: left;
+}
+.challenge-field label {
+  flex: 1;
+  min-width: 0;
+}
+.challenge-field input {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.challenge-field button {
+  max-width: 34%;
+  min-height: 44px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.challenge-maker a.action {
+  display: inline-block;
+  text-decoration: none;
+}
+.challenge-results table {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

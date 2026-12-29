@@ -20,7 +20,7 @@ try {
   assert.equal(await page.inputValue("#language"), "nl");
   await page.setViewportSize({ width: 1366, height: 768 });
   const links = page.locator("#menu a");
-  assert.equal(await links.count(), 7);
+  assert.equal(await links.count(), 9);
   const intro = page.locator("#guide-intro");
   assert.ok(await intro.isVisible());
   for (const link of await links.all()) {

@@ -39,9 +39,9 @@ export function renderMap(
       const circle = geoCircle().center([center.lng, center.lat]).radius(radius / earthRadius * 180 / Math.PI)();
       return `<path d="${path(circle)}" fill="${color}" fill-opacity=".12" stroke="${color}" stroke-width="2"/>`;
     }).join("")}
-    ${pin ? dot(pin, "#124a46") : ""}
+    ${pin ? dot(pin, "#124a46", "?") : ""}
     ${others.map((p, i) => dot(p, p.color ?? "#384f87", String(p.number ?? i + 1))).join("")}
-    ${actual ? dot(actual, "#d5512f") : ""}
+    ${actual ? dot(actual, "#b63819", "!") : ""}
   </svg>`;
   const svg = root.querySelector("svg")!;
   localize(svg, () => svg.setAttribute("aria-label", t("Wereldkaart")));

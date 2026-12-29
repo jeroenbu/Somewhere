@@ -95,3 +95,114 @@ test("Bullseye accepts one valid probe per player, practice does not share views
   assert.equal(host.receive(2, probe, pin)[0].packet.circle.hit, true);
   assert.deepEqual(host.receive(2, probe, pin), []);
 });
+
+test("teams keep suggestions private and finish once every team agrees", () => {
+  const host = new HostRound([1, 2, 3, 4], { ...practice, teams: true }, { teams: [[1, 1], [2, 2], [3, 1], [4, 2]], watchers: [5] });
+  const team = (updates, id) => updates.find(update => update.recipients?.includes(id)).packet;
+  const first = host.receive(1, answer);
+  assert.deepEqual(team(first, 1).proposals, [[1, { pin }]]);
+  assert.deepEqual(team(first, 2).proposals, []);
+  assert.deepEqual(team(first, 5), { kind: "progress", done: [], proposals: [], revision: 0, finished: [] });
+  const foreign = host.receive(2, { kind: "select", id: 1 });
+  assert.equal(team(foreign, 2).selected, undefined);
+  assert.equal(team(foreign, 1).selected, 1);
+  host.receive(1, confirm(team(first, 1).revision));
+  const agreed = host.receive(3, confirm(team(first, 1).revision));
+  assert.deepEqual(team(agreed, 4).finished, [1]);
+  const other = { pin: { lat: 10, lng: 10 } };
+  const proposal = team(host.receive(4, { kind: "answer", answer: other }), 2);
+  host.receive(2, confirm(proposal.revision));
+  assert.deepEqual(host.receive(4, confirm(proposal.revision)), [{ packet: { kind: "results",
+    results: [[1, { pin }], [3, { pin }], [2, other], [4, other]] } }]);
+});
+
+test("a team whose members all leave no longer blocks the round", () => {
+  const host = new HostRound([1, 2], { ...practice, teams: true }, { teams: [[1, 1], [2, 2]] });
+  const proposal = host.receive(1, answer)[0].packet;
+  host.receive(1, confirm(proposal.revision));
+  assert.equal(host.leave(2).at(-1).packet.kind, "results");
+});
+
+test("watchers can follow and receive the state but never block or answer", () => {
+  const host = new HostRound([1, 2], { ...street, bullseye: true }, { watchers: [3, 2] });
+  assert.deepEqual(host.receive(3, { kind: "decline" }), []);
+  assert.deepEqual(host.receive(3, { kind: "failed" }), []);
+  assert.deepEqual(host.receive(3, ready), []);
+  host.receive(1, ready);
+  assert.deepEqual(host.receive(2, ready), [{ packet: { kind: "show" } }]);
+  assert.deepEqual(host.receive(3, answer), []);
+  host.receive(2, { kind: "probe", center: pin, radius: 250 }, pin);
+  assert.deepEqual(host.receive(3, { kind: "watch", target: 2 }), [{ recipients: [2], packet: { kind: "followers", ids: [3] } }]);
+  const view = { pano: "test", heading: 1, pitch: 0, zoom: 1 };
+  assert.deepEqual(host.receive(2, { kind: "view", view }), [{ recipients: [3], packet: { kind: "view", view, author: 2 } }]);
+  const state = host.receive(3, ready).map(update => update.packet.kind);
+  assert.deepEqual(state, ["show", "circle", "progress"]);
+  host.join(4);
+  assert.deepEqual(host.receive(4, answer), []);
+  assert.deepEqual(host.leave(3), [{ recipients: [2], packet: { kind: "followers", ids: [] } }]);
+  host.receive(1, answer);
+  host.receive(2, { kind: "answer", answer: { pin: { lat: 1, lng: 1 } } });
+  const revision = host.receive(1, { kind: "select", id: 1 })[0].packet.revision;
+  host.receive(1, confirm(revision));
+  assert.equal(host.receive(2, confirm(revision))[0].packet.kind, "results");
+});
+
+test("the exploration relay passes the view in turn and skips players who leave", () => {
+  let now = 0;
+  const host = new HostRound([3, 1, 2], { ...street, coop: false, relay: 20 }, { watchers: [4], clock: () => now });
+  const view = { pano: "test", heading: 1, pitch: 0, zoom: 1 };
+  host.receive(1, ready);
+  host.receive(2, ready);
+  assert.deepEqual(host.receive(3, ready), [{ packet: { kind: "show" } },
+    { packet: { kind: "relay", explorer: 1, turn: 0, turns: 3, remaining: 20000 } }]);
+  assert.deepEqual(host.receive(2, { kind: "view", view }), []);
+  assert.deepEqual(host.receive(1, { kind: "view", view }), [{ recipients: [3, 2, 4], packet: { kind: "view", view, author: 1 } }]);
+  assert.deepEqual(host.receive(4, { kind: "watch", target: 1 }), []);
+  now = 19999;
+  assert.deepEqual(host.tick(), []);
+  now = 20000;
+  assert.deepEqual(host.tick(), [{ packet: { kind: "relay", explorer: 2, turn: 1, turns: 3, remaining: 20000 } }]);
+  now = 25000;
+  assert.deepEqual(host.receive(4, ready).find(u => u.packet.kind === "relay").packet.remaining, 15000);
+  assert.deepEqual(host.leave(2)[0], { packet: { kind: "relay", explorer: 3, turn: 2, turns: 3, remaining: 20000 } });
+  now = 45000;
+  assert.deepEqual(host.tick(), [{ packet: { kind: "relay", explorer: 0, turn: 3, turns: 3, remaining: 0 } }]);
+  assert.deepEqual(host.tick(), []);
+  assert.deepEqual(host.receive(3, { kind: "view", view }), []);
+});
+
+test("the relay applies only to Street View rounds with an allowed turn length", () => {
+  const practiceRelay = new HostRound([1, 2], { ...practice, relay: 20 });
+  assert.deepEqual(practiceRelay.tick(), []);
+  const odd = new HostRound([1], { ...street, relay: 7 });
+  assert.deepEqual(odd.receive(1, ready), [{ packet: { kind: "show" } }]);
+});
+
+test("a confirmed versus answer still counts after its player leaves", () => {
+  const host = new HostRound([1, 2, 3], { ...practice, coop: false });
+  host.receive(2, answer);
+  host.leave(2);
+  host.receive(1, answer);
+  assert.deepEqual(host.receive(3, answer), [{ packet: { kind: "results", results: [[1, { pin }], [3, { pin }], [2, { pin }]] } }]);
+});
+
+test("rounds without players return to the lobby and newcomers get the current players", () => {
+  const host = new HostRound([2, 3], { ...practice, teams: true }, { teams: [[2, 1], [3, 2]], watchers: [1] });
+  host.leave(3);
+  host.join(3);
+  assert.deepEqual(host.current(), [2]);
+  assert.deepEqual(host.leave(2), [{ packet: { kind: "lobby" } }]);
+  assert.deepEqual(host.receive(1, ready), []);
+  const alone = new HostRound([2], practice);
+  assert.deepEqual(alone.leave(2), []);
+});
+
+test("an agreed team answer still counts after the whole team leaves", () => {
+  const host = new HostRound([1, 2], { ...practice, teams: true }, { teams: [[1, 1], [2, 2]] });
+  const other = { pin: { lat: 1, lng: 1 } };
+  const proposal = host.receive(2, { kind: "answer", answer: other }).find(u => u.recipients.includes(2)).packet;
+  host.receive(2, confirm(proposal.revision));
+  host.leave(2);
+  const mine = host.receive(1, answer).find(u => u.recipients.includes(1)).packet;
+  assert.deepEqual(host.receive(1, confirm(mine.revision)), [{ packet: { kind: "results", results: [[1, { pin }], [2, other]] } }]);
+});

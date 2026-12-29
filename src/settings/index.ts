@@ -1,0 +1,233 @@
+import { language, languageKey, localize, setLanguage } from "../i18n/i18n.ts";
+import { recoveryKey, settingsKey } from "./keys.ts";
+import { label } from "./labels.ts";
+import { choices, ConflictError, defaults, exportData, previewImport, recoverImport, RecoverySpaceError,
+  RollbackError, validPreferences, type Preferences } from "./storage.ts";
+import "./settings.css";
+
+// Check the file size before allocating a large string or parsing JSON.
+const maxImportBytes = 16 * 1024 * 1024;
+
+function readPreferences(): Preferences {
+  const raw = localStorage.getItem(settingsKey);
+  if (raw === null) return defaults;
+  const data = JSON.parse(raw);
+  if (!validPreferences(data)) throw Error("Invalid settings");
+  return data;
+}
+
+export function preferences(): Preferences {
+  try { return readPreferences(); } catch { return defaults; }
+}
+
+function applyPreferences() {
+  const settings = preferences();
+  applyTheme();
+  for (const id of ["rounds", "movement"] as const) {
+    const control = document.querySelector<HTMLSelectElement>("#" + id);
+    if (control) control.value = String(settings[id]);
+  }
+}
+
+export function initSettings(): void {
+  try {
+    if (recoverImport(localStorage)) {
+      // Refresh modules that read language and start history during evaluation.
+      location.reload();
+      return;
+    }
+  } catch {
+    // Keep solo play available when browser storage is disabled.
+    let pending = false;
+    try { pending = localStorage.getItem(recoveryKey) !== null; } catch { /* Storage blocked. */ }
+    if (pending) {
+      const warning = document.createElement("p");
+      warning.className = "log-warning";
+      warning.setAttribute("role", "alert");
+      localize(warning, () => { warning.textContent = label("rollback"); });
+      document.body.append(warning);
+    }
+  }
+  applyPreferences();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (preferences().theme === "system") applyTheme();
+  });
+}
+
+function applyTheme() {
+  const { theme } = preferences();
+  document.documentElement.dataset.theme = theme === "system"
+    ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : theme;
+}
+
+export function openSettings(root: HTMLElement): void {
+  const picker = document.querySelector<HTMLSelectElement>("#language")!;
+  localize(root, () => {
+    const settings = preferences();
+    const options = (values: readonly (Preferences["theme"] | Preferences["movement"])[]) =>
+      values.map(value => `<option value="${value}">${label(value)}</option>`).join("");
+    root.innerHTML = `<section class="preferences">
+      <h1>${label("title")}</h1>
+      <div class="choices">
+        <label>${label("language")}<select id="pref-language"></select></label>
+        <label>${label("theme")}<select id="pref-theme">${options(choices.theme)}</select></label>
+        <label>${label("rounds")}<select id="pref-rounds"></select></label>
+        <label>${label("movement")}<select id="pref-movement">${options(choices.movement)}</select></label>
+      </div>
+      <label class="tick"><input id="pref-large" type="checkbox">${label("large")}</label>
+      <p role="alert"></p>
+      <details><summary>${label("intro")}</summary>
+        <p>${label("clue")}</p>
+        <button id="coast">${label("coast")}</button>
+        <button id="inland">${label("inland")}</button>
+        <p aria-live="polite"></p><a href="#oefenen" hidden>${label("practice")} →</a>
+      </details>
+      <h2>${label("backup")}</h2>
+      <p>${label("privacy")}</p>
+      <button id="backup-download">${label("download")}</button>
+      <label>${label("upload")}<input type="file" id="backup-file" accept=".json,application/json"></label>
+      <p role="status"></p>
+      <div class="preview" hidden>
+        <strong>${label("compare")}</strong><ul></ul>
+        <label class="tick"><input type="checkbox"><span></span></label>
+        <button id="backup-apply" class="action" disabled>${label("apply")}</button>
+        <button id="backup-cancel">${label("cancel")}</button>
+      </div>
+    </section>`;
+    const get = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+    const select = (name: string) => get<HTMLSelectElement>("#pref-" + name);
+    const warning = get('[role="alert"]');
+    try { readPreferences(); } catch { warning.textContent = label("storage"); }
+    try {
+      const pending = localStorage.getItem(recoveryKey);
+      if (pending !== null) {
+        const discard = document.createElement("button");
+        discard.textContent = label("discard");
+        discard.onclick = () => {
+          if (!window.confirm(label("discardWarning"))) return;
+          try {
+            if (localStorage.getItem(recoveryKey) !== pending) throw new ConflictError();
+            localStorage.removeItem(recoveryKey);
+            location.reload();
+          } catch { warning.textContent = label("rollback"); }
+        };
+        warning.after(discard);
+        warning.textContent = label("rollback");
+      }
+    } catch { warning.textContent = label("storage"); }
+    const lang = select("language");
+    for (const option of picker.options) lang.add(option.cloneNode(true) as HTMLOptionElement);
+    lang.value = language;
+    lang.onchange = () => {
+      picker.value = lang.value;
+      picker.dispatchEvent(new Event("change"));
+      select("language").focus();
+    };
+    for (const n of choices.rounds) select("rounds").add(new Option(String(n), String(n)));
+    for (const key of ["theme", "rounds", "movement"] as const) select(key).value = String(settings[key]);
+    const large = get<HTMLInputElement>("#pref-large");
+    large.checked = settings.largeMap;
+    function save() {
+      const updated = { theme: select("theme").value, movement: select("movement").value,
+        rounds: Number(select("rounds").value), largeMap: large.checked };
+      if (!validPreferences(updated)) return;
+      try {
+        if (localStorage.getItem(recoveryKey) !== null) throw new RollbackError();
+        localStorage.setItem(settingsKey, JSON.stringify(updated));
+        applyPreferences();
+        warning.textContent = "";
+      } catch { warning.textContent = label("storage"); }
+    }
+    for (const key of ["theme", "rounds", "movement"]) select(key).onchange = save;
+    large.onchange = save;
+    for (const answer of ["coast", "inland"]) get("#" + answer).onclick = () => {
+      get("details p[aria-live]").textContent = label(answer === "coast" ? "next" : "retry");
+      get("details a").hidden = answer !== "coast";
+    };
+
+    const status = get('[role="status"]');
+    const input = get<HTMLInputElement>("#backup-file");
+    const preview = get(".preview");
+    const consent = get<HTMLInputElement>(".preview input");
+    const confirm = get<HTMLButtonElement>("#backup-apply");
+    consent.onchange = () => { confirm.disabled = !consent.checked; };
+    get("#backup-download").onclick = () => {
+      try {
+        let skipped = 0;
+        const json = exportData(localStorage, count => {
+          skipped = count;
+          return window.confirm(label("partial").replace("{n}", String(count)));
+        });
+        const file = new Blob([json], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(file);
+        link.download = skipped ? "somewhere-partial.json" : "somewhere.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        status.textContent = "";
+      } catch { status.textContent = label("storage"); }
+    };
+    function reset() {
+      preview.hidden = confirm.disabled = true;
+      consent.checked = false;
+      confirm.onclick = null;
+      status.textContent = "";
+    }
+    get("#backup-cancel").onclick = () => { reset(); input.value = ""; input.focus(); };
+    input.onchange = async () => {
+      reset();
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > maxImportBytes) {
+        input.value = "";
+        status.textContent = label("tooLarge");
+        return;
+      }
+      try {
+        const raw = await file.text();
+        if (input.files?.[0] !== file || !input.isConnected) return;
+        const { atlasOnly, before, after, apply } = previewImport(localStorage, raw);
+        const list = get(".preview ul");
+        list.replaceChildren();
+        function row(key: Parameters<typeof label>[0], from: string | number, to: string | number) {
+          const li = document.createElement("li");
+          li.textContent = `${label(key)} · ${from} → ${to}`;
+          list.append(li);
+        }
+        row("visits", before.visits, after.visits);
+        if (before.unreadable) row("unreadable", before.unreadable, after.unreadable);
+        if (!atlasOnly) {
+          for (const key of ["journal", "quiz", "lists", "best", "history", "language"] as const) row(key, before[key], after[key]);
+          for (const key of ["theme", "movement"] as const) row(key, label(before.settings[key]), label(after.settings[key]));
+          row("rounds", before.settings.rounds, after.settings.rounds);
+          row("large", before.settings.largeMap ? "✓" : "–", after.settings.largeMap ? "✓" : "–");
+        }
+        get(".preview span").textContent = label(atlasOnly ? "migrate" : "replace");
+        preview.hidden = false;
+        confirm.onclick = () => {
+          if (!consent.checked) return;
+          reset();
+          input.value = "";
+          try { apply(); } catch (error) {
+            status.textContent = label(error instanceof RollbackError ? "rollback" : error instanceof ConflictError ? "conflict"
+              : error instanceof RecoverySpaceError ? "space" : "failed");
+            return;
+          }
+          if (!atlasOnly) {
+            applyPreferences();
+            const url = new URL(location.href);
+            url.searchParams.delete("lang");
+            history.replaceState(null, "", url);
+            picker.value = localStorage.getItem(languageKey) ?? "nl";
+            setLanguage(picker.value);
+          }
+          get('[role="status"]').textContent = label("done");
+        };
+      } catch (error) {
+        if (input.files?.[0] !== file) return;
+        input.value = "";
+        status.textContent = label(error instanceof RollbackError ? "rollback" : error instanceof DOMException ? "storage" : "invalid");
+      }
+    };
+  });
+}

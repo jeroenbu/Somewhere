@@ -33,7 +33,7 @@
   max-width: 62ch;
   font-size: 15px;
 }
-.travel-log p:empty {
+.travel-log p:empty:not(.learn-status) {
   display: none;
 }
 .travel-log .log-status,
@@ -46,29 +46,29 @@
   gap: 24px;
   margin-top: 24px;
 }
-.travel-log svg {
+.log-rounds svg {
   display: block;
   width: 100%;
   background: #badbdd;
   border-radius: 12px;
 }
-.travel-log g path {
+.log-rounds g path {
   fill: none;
   stroke: #124a46;
   stroke-dasharray: 6 4;
   stroke-width: 2;
 }
-.travel-log circle {
+.log-rounds circle {
   stroke: #fff;
   stroke-width: 2;
 }
-.travel-log .start { fill: #cc4825; }
-.travel-log .guess { fill: #124a46; }
-.travel-log .other {
+.log-rounds .start { fill: #cc4825; }
+.log-rounds .guess { fill: #124a46; }
+.log-rounds .other {
   cursor: pointer;
   fill: #59799c;
 }
-.travel-log .other:hover { stroke: #153e3d; }
+.log-rounds .other:hover { stroke: #153e3d; }
 .log-key {
   display: flex;
   align-items: center;
@@ -95,7 +95,7 @@
   margin-top: 14px;
 }
 .log-actions button,
-.travel-log select {
+.log-rounds select {
   padding: 9px 13px;
   border-radius: 22px;
   border: 1px solid #153e3d44;
@@ -106,18 +106,18 @@
   background: #124a46;
 }
 .log-actions :disabled { opacity: .5; cursor: default; }
-.travel-log select {
+.log-rounds select {
   width: 100%;
   background: #fff;
 }
-.travel-log ol {
+.log-rounds ol {
   max-height: 46vh;
   overflow-y: auto;
   padding: 0;
   margin: 12px 0;
   list-style: none;
 }
-.travel-log li button {
+.log-rounds li button {
   width: 100%;
   text-align: left;
   padding: 12px;
@@ -125,12 +125,12 @@
   border-bottom: 1px solid #153e3d22;
   outline-offset: -3px;
 }
-.travel-log li button:hover,
+.log-rounds li button:hover,
 .log-actions button:enabled:hover {
   background-color: #124a4612;
   color: #153e3d;
 }
-.travel-log li [aria-current=true] {
+.log-rounds li [aria-current=true] {
   background: #e2efea;
   border-left: 4px solid #124a46;
 }
@@ -148,3 +148,24 @@
   border-radius: 12px;
 }
 .log-progress p { margin: 4px 0; font-variant-numeric: tabular-nums; }
+.log-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 16px 0 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid #153e3d33;
+}
+.log-tabs button {
+  flex: none;
+  padding: 10px 12px;
+  font-weight: 600;
+  font-size: 15px;
+  border-radius: 12px 12px 0 0;
+  border-bottom: 3px solid transparent;
+}
+.log-tabs button:hover { background: #124a4612; }
+.log-tabs [aria-selected=true] {
+  color: #124a46;
+  border-bottom-color: #124a46;
+  background: #e2efea;
+}

@@ -29,13 +29,14 @@ function hints(place?: Place, region?: string) {
     t("Je staat op een eiland in de Noordzee."),
     t("Nederland"), t("Noord-Holland"),
   ];
+  if (!place.country) return [t(place.clue)];
   const foreign = (place as ListArea).foreign;
   if (foreign) place = foreign;
   const result = [t("Let op de wegmarkeringen, de rijrichting en de taal op borden.")];
   if (region !== "Nederland") {
     if (region !== "Europa") {
       result.push(t(place.lat < 0 ? "Zuidelijk halfrond" : "Noordelijk halfrond"));
-      result.push(t(continent(place)));
+      if (!/^[A-Z]{2}$/.test(place.country) || "continent" in place) result.push(t(continent(place)));
     }
     result.push(areaName(place.country));
   }
@@ -61,6 +62,8 @@ export function startHints(root: HTMLElement, place?: Place, region?: string) {
   guide.innerHTML = `<summary></summary>
     <p>Vergelijk de kleur van de middenstreep met de kantstrepen. Kijk ook naar de vorm en de reflectoren van bermpaaltjes.</p>
     <p>Let op de dwarsbalken van elektriciteitspalen. Een zichtbaar dakrek of een onscherpe plek onder de camera kan iets zeggen over de opnameauto.</p>
+    <p>Vergelijk de kleur en vorm van kentekenplaten voor en achter. Kijk naar meerdere geparkeerde auto’s.</p>
+    <p>Let op de vegetatie buiten tuinen. Welke bomen, akkers of droge hellingen zie je op de achtergrond?</p>
     <p>Combineer meerdere aanwijzingen. Eén kenmerk is zelden uniek voor een land.</p>
     <a target="_blank" rel="noopener noreferrer" href="https://www.plonkit.net/beginners-guide">Plonk It ↗</a>
     <a target="_blank" rel="noopener noreferrer" href="https://geotips.net/">GeoTips ↗</a>`;

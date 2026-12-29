@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { FormatRound, attempts, totals, zoomQuestions } from "../../src/formats/rules.ts";
+import { points } from "../../src/game/game.ts";
+import { pools, worldAreas } from "../../src/game/locations.ts";
+
+const pin = lng => ({ lat: 0, lng });
+const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
+
+test("temperature compares consecutive guesses against the original start", () => {
+  const start = pin(0);
+  const round = new FormatRound("temperature", start);
+  start.lng = 90;
+  assert.equal(round.submit(pin(12)), false);
+  assert.equal(round.feedback, "first");
+  assert.equal(round.submit(pin(8)), false);
+  assert.equal(round.feedback, "warmer");
+  assert.equal(round.submit(pin(-8)), false);
+  assert.equal(round.feedback, "equal");
+  assert.equal(round.submit(pin(9)), true);
+  assert.equal(round.feedback, "colder");
+  assert.equal(round.submit(pin(1)), false);
+  assert.equal(round.guesses.length, attempts);
+});
+
+test("classic, invalid and perfect guesses", () => {
+  const round = new FormatRound("classic", pin(0));
+  assert.equal(round.submit(pin(181)), false);
+  assert.equal(round.submit(pin(70)), true);
+  assert.equal(new FormatRound("temperature", pin(0)).submit(pin(0)), true);
+});
+
+test("zoom covers catalogue codes and curated country names", () => {
+  for (const place of Object.values(pools).flat()) {
+    const questions = zoomQuestions(place, countries);
+    assert.equal(questions.length, place.province ? 3 : 2, place.country);
+  }
+  const questions = zoomQuestions({ country: "Nederland", province: "Fryslân" }, countries);
+  const round = new FormatRound("zoom", pin(0), questions);
+  assert.equal(round.submit(pin(0)), false);
+  assert.equal(round.choose(" "), false);
+  assert.equal(round.choose("Europe"), true);
+  assert.equal(round.choose("BE"), true);
+  assert.equal(round.choose("  frySLAN "), true);
+  assert.equal(round.correct, 2);
+  assert.equal(round.submit(pin(1)), true);
+});
+
+test("distance budget uses unrounded final distances and score includes steps", () => {
+  const rows = [{ km: 55.25, steps: 2, hints: 1 }, { km: 45, steps: 1, hints: 3 }];
+  assert.deepEqual(totals(rows, 100), {
+    km: 100.25, remaining: -0.25, hints: 4, score: points(55.25, 2) + points(45, 1),
+  });
+});
+
+test("missing a round fails the budget without awarding points or counting a distance", () => {
+  const rows = [{ km: 55, steps: 2, hints: 1 }, { km: 0, missed: true, steps: 0, hints: 3 }];
+  assert.deepEqual(totals(rows, 500), { km: 55, remaining: null, hints: 4, score: points(55, 2) });
+});
