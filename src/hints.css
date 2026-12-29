@@ -63,7 +63,7 @@
 @media (max-height: 480px) and (orientation: landscape) {
   .jump { left: auto; right: 14px; transform: none; }
   #panel:not(.expanded, .folded) { width: min(540px, calc(94vw - 175px)); }
-  #quota-remaining { display: none; }
+  #panel #quota-remaining { display: none; }
 }
 .jump p:empty { display: none; }
 .jump p {

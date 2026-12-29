@@ -105,6 +105,13 @@ try {
     await page.click("#region");
     assert.deepEqual(await favourites.allInnerTexts(), ["Gebieden laden…", "Wereld"]);
     assert.ok(await favourites.first().isDisabled());
+    // Erasing a search before the regions are in keeps the loading notice.
+    await pick("K:Europe");
+    await pick("C:IT");
+    await page.fill(".map-choice input", "a");
+    await page.fill(".map-choice input", "");
+    assert.equal(await page.innerText(".map-choice .choices"), "Gebieden laden…");
+    await page.locator(".map-choice .crumb").first().click();
     await page.focus('.map-choice .pick[data-key="K:Asia"]');
     release();
     await page.getByText("Antwerpen · België").waitFor();

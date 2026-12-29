@@ -194,6 +194,16 @@ export function mapChoice(button: HTMLButtonElement) {
     const found = make("p", "found");
     found.setAttribute("role", "status");
     function browse() {
+      if (path.startsWith("C:") && path !== "C:NL" && !regions) {
+        body.textContent = t("Gebieden laden…");
+        const waiting = () => current === path && search.isConnected && !search.value.trim();
+        load().then(() => {
+          if (!waiting()) return;
+          browse();
+          if (document.activeElement !== search) focus();
+        }).catch(() => { if (waiting()) body.textContent = t("De gebieden konden niet laden."); });
+        return;
+      }
       body.replaceChildren();
       for (const [title, rows] of sections(path)) {
         if (!rows.length) continue;
@@ -222,12 +232,8 @@ export function mapChoice(button: HTMLButtonElement) {
       };
       load().then(refresh, refresh);
     }
-    if (path.startsWith("C:") && path !== "C:NL" && !regions) {
-      body.textContent = t("Gebieden laden…");
-      load().then(() => { if (current === path && search.isConnected && !search.value) { browse(); focus(); } })
-        .catch(() => { if (search.isConnected) body.textContent = t("De gebieden konden niet laden."); });
-    } else browse();
     const focus = () => dialog.querySelector<HTMLElement>(".pick:enabled")?.focus();
+    browse();
     dialog.scrollTop = 0;
     focus();
   }
