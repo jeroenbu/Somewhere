@@ -1,6 +1,6 @@
-import { cityKey, regionKey, selectAreas, type Difficulty } from "./game/game.ts";
+import { cityKey, regionKey, selectedRoads, selectAreas, type Difficulty } from "./game/game.ts";
 import { areaName } from "./game/world.ts";
-import { listCatalogue } from "./game/locations.ts";
+import { countryRoads, listCatalogue } from "./game/locations.ts";
 import { language, localize, t, translateMarkup } from "./i18n/i18n.ts";
 import "./areas.css";
 
@@ -85,13 +85,20 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     lists = data;
   } catch { message = "Lijsten niet beschikbaar. Je kunt wel spelen."; }
 
-  function pool() {
-    if (!chosen.size && map.value === "Mijn gebieden") return [];
-    return selectAreas(catalogue, chosen, difficulty.value as Difficulty);
+  const level = () => difficulty.value as Difficulty;
+  const empty = () => !chosen.size && map.value === "Mijn gebieden";
+  async function pool() {
+    if (empty()) return [];
+    const { countries } = selectedRoads(catalogue.regions, chosen, level());
+    const packs = await Promise.all([...countries].map(countryRoads));
+    const roads = Object.assign({}, ...packs);
+    return selectAreas({ ...catalogue, roads }, chosen, level());
   }
   function coverage() {
     if (manage) return;
-    const count = pool().length;
+    // Show exact counts without downloading road geometry while editing a list.
+    const count = empty() ? 0 : selectAreas(catalogue, chosen, level()).length
+      + selectedRoads(catalogue.regions, chosen, level()).count;
     const label = find(".coverage");
     label.textContent = count === 1 ? t("1 startgebied op dit niveau") : t("{n} startgebieden op dit niveau", { n: count });
     if (count < Number(rounds.value)) label.textContent += " · " + t("Kies minder rondes, een ander niveau of meer gebieden.");

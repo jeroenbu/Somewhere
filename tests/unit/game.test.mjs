@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { interiorPoint, outline } from "../../scripts/neighbourhood.mjs";
-import { freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
+import { worldRoadPoint, selectedRoads, freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
 import { worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
@@ -233,6 +233,10 @@ const catalogue = { roads: shapes("../../data/roads.bin"), neighbourhoods: natio
   localities: shapes("../../data/localities.bin"), regions: shapes("../../data/regions.bin") };
 const selection = (...keys) => selectAreas(catalogue, new Set(keys), "mixed");
 
+for (const country of new Set(catalogue.regions.map(r => r.country))) {
+  Object.assign(catalogue.roads, shapes("../../data/roads/" + country + ".bin"));
+}
+
 test("Every BAG locality has an interior anchor and namesakes can be selected independently", () => {
   const { localities } = catalogue;
   const byCode = new Map(national.map(p => [p.code, p]));
@@ -324,4 +328,41 @@ test("Dutch roads stay within their neighbourhood and any selected BAG boundary"
   for (const p of selection(town.id)) {
     assert.ok(insideArea(town, listPoint({ ...p, localRoads: catalogue.roads[p.code] }, () => 0.9)));
   }
+});
+
+test("All country packs match the index and new regions get the right continent and difficulty", () => {
+  const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
+  const keys = new Set([...countries.keys()].map(c => "C:" + c));
+  const { count, countries: covered } = selectedRoads(catalogue.regions, keys, "mixed");
+  assert.deepEqual(covered, new Set([...countries.keys()].filter(c => c !== "NL")));
+  let total = 0;
+  for (const region of catalogue.regions) {
+    const roads = catalogue.roads[region.id] ?? [];
+    assert.equal(region.continent, countries.get(region.country));
+    assert.equal(region.segments, roads.length);
+    assert.equal(region.rural, roads.filter(p => p[4]).length);
+    total += roads.length;
+    if (roads.length) {
+      const [x, y] = roads[0];
+      assert.ok(insideArea(region, { lng: x / 1e5, lat: y / 1e5 }));
+    }
+  }
+  assert.equal(total, count);
+  for (const level of ["easy", "mixed", "hard"]) {
+    const keys = new Set(["NE:THA-5499"]);
+    const pool = selectAreas(catalogue, keys, level);
+    assert.equal(pool.length, selectedRoads(catalogue.regions, keys, level).count);
+    assert.equal(pool.length > 0, level !== "easy");
+    assert.ok(pool.every(p => p.foreign.continent === "Asia" && p.country === "TH"));
+  }
+});
+
+test("World road draws are repeatable for daily play and stay within the hint allowance", () => {
+  const area = { lat: 0, lng: 0, kind: "road" };
+  const pack = { A: [[2000, 0, 1700, 0, 1], [0, 0, 0, 0, 0], [8000, 0, 0, 0, 1]] };
+  assert.deepEqual(worldRoadPoint(area, pack, () => 0.5), { lat: 0, lng: 0.02 });
+  assert.ok(distance(area, worldRoadPoint(area, pack, () => 0.99)) <= 2.5);
+  const day = new Date("2026-03-01");
+  assert.deepEqual(worldRoadPoint(area, pack, dailyRandom(day)), worldRoadPoint(area, pack, dailyRandom(day)));
+  assert.deepEqual(worldRoadPoint(area, {}, () => 0.2), searchPoint(area, () => 0.2));
 });

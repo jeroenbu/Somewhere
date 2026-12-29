@@ -1,6 +1,6 @@
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
-import type { ListArea, Place, WorldArea } from "./game/locations.ts";
-import { freshStart, historyLimit, separationMetres, listPoint, insideArea, distance, searchPoint, type Point } from "./game/game.ts";
+import { countryRoads, type ListArea, type Place, type WorldArea } from "./game/locations.ts";
+import { worldRoadPoint, freshStart, historyLimit, separationMetres, listPoint, insideArea, distance, searchPoint, type Point } from "./game/game.ts";
 import { locale, t, translatedText } from "./i18n/i18n.ts";
 
 const key = import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim();
@@ -100,7 +100,9 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
     const place = Array.isArray(source) ? source[attempt] : undefined;
     const listed = place && "code" in place ? place as ListArea : undefined;
     const target = listed ? listPoint(listed, random) : Array.isArray(source) ? source[attempt]
+      : area?.kind === "road" ? worldRoadPoint(area, await countryRoads(area.country), random)
       : typeof source === "function" ? searchPoint(area!, random) : source;
+    signal.throwIfAborted();
     const radius = area ? 1500 : 800;
     if (area) tried.push(area);
     try {

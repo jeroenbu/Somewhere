@@ -1,4 +1,4 @@
-import type { Catalogue, Region, ListArea, Place, WorldArea } from "./locations.ts";
+import type { Road, Catalogue, Region, ListArea, Place, WorldArea } from "./locations.ts";
 
 export const earthRadius = 6371.0088;
 export type Point = { lat: number; lng: number };
@@ -234,13 +234,33 @@ export function insideArea(area: Pick<ListArea, "boundary" | "constraint">, poin
   return inside;
 }
 
+function roadPoint([x, y, dx, dy]: Road, random: () => number) {
+  const t = random() - 0.5;
+  return { lng: (x + t * dx) / 1e5, lat: (y + t * dy) / 1e5 };
+}
+
+// Preserve the shared scene ID, reference town and 4 km hint allowance.
+// Street View may return a panorama up to 1.5 km from the search point.
+export function worldRoadPoint(area: WorldArea, pack: Record<string, Road[]>, random = Math.random) {
+  const choices: Road[] = [];
+  for (const roads of Object.values(pack)) {
+    for (const road of roads) {
+      const [x, y, , , rural] = road;
+      if (!rural || Math.abs(y / 1e5 - area.lat) > 0.04) continue;
+      if (distance(area, { lat: y / 1e5, lng: x / 1e5 }) <= 2.5) choices.push(road);
+    }
+  }
+  if (!choices.length) return searchPoint(area, random);
+  const road = choices[Math.floor(random() * choices.length)];
+  const point = roadPoint(road, random);
+  return distance(area, point) <= 2.5 ? point : { lng: road[0] / 1e5, lat: road[1] / 1e5 };
+}
+
 export function listPoint(area: ListArea, random = Math.random): Point {
   const local = area.localRoads;
   const road = area.road ?? (local && local[Math.floor(random() * local.length)]);
   if (road) {
-    const [x, y, dx, dy] = road;
-    const t = random() - 0.5;
-    const point = { lng: (x + t * dx) / 1e5, lat: (y + t * dy) / 1e5 };
+    const point = roadPoint(road, random);
     if (insideArea(area, point)) return point;
     if (area.road) return { lat: area.lat, lng: area.lng };
   }
@@ -327,6 +347,26 @@ function cityZone(p: WorldArea) {
   return { boundary, anchors: [p, ...Array.from({ length: 4 }, (_, i) => offset(i * Math.PI / 2, 1.8))] };
 }
 
+export function selectedRegion(region: Region, keys: Set<string>) {
+  if (keys.has("C:" + region.country)) return region.country;
+  if (region.parent && keys.has(regionKey(region))) return regionKey(region);
+  if (keys.has(region.id)) return region.id;
+}
+
+export function selectedRoads(regions: Region[], keys: Set<string>, level: Difficulty) {
+  const countries = new Set<string>();
+  let count = 0;
+  if (level !== "easy") {
+    for (const region of regions) {
+      if (!selectedRegion(region, keys)) continue;
+      const size = level === "hard" ? region.rural : region.segments;
+      if (size) countries.add(region.country);
+      count += size;
+    }
+  }
+  return { count, countries };
+}
+
 export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficulty) {
   const domestic = selectDutch(data.neighbourhoods, keys, level);
   if (!keys.size) return domestic;
@@ -348,19 +388,16 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
     }
   }
   for (const region of data.regions) {
-    const parent = region.parent && keys.has(regionKey(region));
-    const whole = parent || keys.has(region.id) || keys.has("C:" + region.country);
-    const selectedGroup = keys.has("C:" + region.country) ? region.country
-      : parent ? regionKey(region) : region.id;
+    const whole = selectedRegion(region, keys);
     if (whole && level !== "easy") {
       for (const road of data.roads[region.id] ?? []) {
         const [x, y, , , rural] = road;
         if (level === "hard" && !rural) continue;
         const code = "road:" + x + ":" + y;
         const title = region.names[0];
-        const foreign: WorldArea = { id: -1, title, country: region.country, continent: "Europe",
+        const foreign: WorldArea = { id: -1, title, country: region.country, continent: region.continent,
           lat: y / 1e5, lng: x / 1e5, kind: rural ? "road" : "edge", clue: "weg" };
-        result.set(code, { ...foreign, code, road, foreign, province: title, group: selectedGroup,
+        result.set(code, { ...foreign, code, road, foreign, province: title, group: whole,
           municipality: title, neighbourhood: title, density: -1, boundary: region.boundary });
       }
     }
@@ -369,7 +406,7 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
       if (!whole && !keys.has(cityKey(area))) continue;
       if (level !== "mixed" && area.kind !== (level === "easy" ? "city" : "road")) continue;
       const zone = whole ? undefined : cityZone(area);
-      const group = whole ? selectedGroup : cityKey(area);
+      const group = whole ?? cityKey(area);
       for (const [i, point] of (zone?.anchors ?? [area]).entries()) {
         const code = "W:" + id + ":" + i;
         const candidate: ListArea = {

@@ -43,11 +43,12 @@ async function regions() {
   const url = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson";
   const data = await read(url);
   const regions = [];
+  const continents = new Map(worldAreas.map(p => [p.country, p.continent]));
   const remaining = new Set(worldAreas.filter(p => p.country !== "NL"));
   for (const { properties: p, geometry } of data.features) {
     const country = p.iso_a2;
     const candidates = [...remaining].filter(q => q.country === country);
-    if (!candidates.length) continue;
+    if (country === "NL" || !continents.has(country)) continue;
     const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
     const boundary = polygons.flat().map(outline).filter(r => r.length >= 6);
     const ids = [];
@@ -56,13 +57,14 @@ async function regions() {
       ids.push(area.id);
       remaining.delete(area);
     }
-    if (!ids.length) continue;
+    if (!boundary.length) continue;
     const names = [p.name, p.name_nl, p.name_en, p.name_de, p.name_fr];
     const parent = ["FR", "IT", "BE"].includes(country) ? p.region : null;
-    regions.push({ id: "NE:" + p.adm1_code, country, names, parent, ids, boundary });
+    regions.push({ id: "NE:" + p.adm1_code, country, continent: continents.get(country), names, parent, ids, boundary });
   }
   if (regions.length < 500 || regions.length !== new Set(regions.map(p => p.id)).size) throw Error("Incomplete regions");
   console.log("Unmatched anchors", remaining.size);
   await save("regions.bin", regions);
 }
-await Promise.all([localities(), regions()]);
+if (process.argv.includes("--regions-only")) await regions();
+else await Promise.all([localities(), regions()]);

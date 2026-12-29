@@ -243,7 +243,9 @@ play.onclick = async () => {
       const region = select("region");
       const custom = usesLists(region);
       const selection = custom ? await loadLists() : undefined;
-      if (selection) listPool = selection.pool();
+      if (selection) listPool = await selection.pool().catch(() => {
+        throw new StreetError(t("De gebieden konden niet laden."));
+      });
       const province = custom && listPool.every(p => !p.foreign);
       askProvince = province;
       const pool = custom ? listPool : pools[region];

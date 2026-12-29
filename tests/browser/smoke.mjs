@@ -170,6 +170,39 @@ async function checkStart(server, deniedRound, status) {
   console.log("Reservation", deniedRound, status, "OK");
 }
 
+async function internationalRoads(server) {
+  let reservations = 0;
+  const page = await newPage(server, { width: 390, height: 844 }, route => {
+    if (route.request().method() === "POST") reservations++;
+    return route.fulfill({ json: { allowed: true, remaining: 5, limit: 6 } });
+  });
+  const packs = [];
+  page.on("request", request => {
+    if (request.resourceType() === "fetch" && request.url().includes("/data/roads/")) packs.push(new URL(request.url()).pathname);
+  });
+  await page.click('a[href="#waar"]');
+  await page.selectOption("#region", "Mijn gebieden");
+  await page.fill(".search", "Bueng Kan");
+  await page.click('.matches [data-key="NE:THA-5499"]');
+  await page.selectOption("#difficulty select", "easy");
+  await page.click("#play");
+  await page.waitForSelector("#error:not(:empty)");
+  assert.equal(reservations, 0);
+  await page.selectOption("#difficulty select", "hard");
+  assert.deepEqual(packs, []);
+  await page.click("#play");
+  await page.waitForSelector("#game");
+  assert.deepEqual(packs, ["/data/roads/TH.bin"]);
+  assert.equal(reservations, 1);
+  for (let i = 0; i < 3; i++) await page.click("#hints button");
+  assert.equal(await page.innerText("#hints span"), "Azië");
+  await page.click("#map");
+  await page.click("#guess");
+  assert.match(await page.innerText("#answer"), /Bueng Kan.*Thailand/);
+  await page.close();
+  console.log("New road-only region, lazy country loading and Asian hints OK");
+}
+
 async function mixedSelection(server) {
   let reservations = 0;
   const page = await newPage(server, { width: 360, height: 800 }, route => {
@@ -462,6 +495,7 @@ try {
     await walking(mock);
     await worldGame(mock);
     await sharedStreet(mock);
+    await internationalRoads(mock);
     await mixedSelection(mock);
     await areaSelection(mock);
     await regionalHistory(mock);

@@ -150,6 +150,7 @@ export type Locality = Point & {
 export type Road = [number, number, number, number, number];
 export type Region = {
   id: string; country: string; parent: string | null; names: string[];
+  continent: string; segments: number; rural: number;
   ids: number[]; boundary: number[][];
 };
 
@@ -159,14 +160,31 @@ async function readShapes<T>(url: URL): Promise<T> {
   return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
 }
 
+const packs = new Map<string, Promise<Record<string, Road[]>>>();
+export function countryRoads(country: string) {
+  if (!packs.has(country)) {
+    const files = import.meta.glob<string>("../../data/roads/*.bin", { query: "?url", import: "default" });
+    const load = async () => {
+      const url = country === "NL" ? new URL("../../data/roads.bin", import.meta.url)
+        : new URL(await files["../../data/roads/" + country + ".bin"](), import.meta.url);
+      return readShapes<Record<string, Road[]>>(url);
+    };
+    packs.set(country, load().catch(error => {
+      packs.delete(country);
+      throw error;
+    }));
+  }
+  return packs.get(country)!;
+}
+
 export async function listCatalogue() {
   const [neighbourhoods, localities, regions, roads] = await Promise.all([
     loadNetherlands(),
     readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)),
     readShapes<Region[]>(new URL("../../data/regions.bin", import.meta.url)),
-    readShapes<Record<string, Road[]>>(new URL("../../data/roads.bin", import.meta.url)),
+    countryRoads("NL"),
   ]);
   for (const p of neighbourhoods) p.localRoads = roads[p.code];
-  return { neighbourhoods, localities, regions, worldAreas, roads };
+  return { neighbourhoods, localities, regions: regions.filter(r => r.ids.length || r.segments), worldAreas, roads };
 }
 export type Catalogue = Awaited<ReturnType<typeof listCatalogue>>;
