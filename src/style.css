@@ -313,7 +313,7 @@ input {
   }
 }
 @media (min-width: 901px) {
-  body:has(#menu:not([hidden]), #start:not([hidden])) {
+  body:has(:where(#menu, #start):not([hidden])) {
     background-image: linear-gradient(90deg, #faf3e3ed, #faf3e3c9 38%, transparent 64%), url(/coast.svg);
   }
 }

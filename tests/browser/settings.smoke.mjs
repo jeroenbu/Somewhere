@@ -19,6 +19,25 @@ try {
     page.on("pageerror", e => errors.push(e.message));
     await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     await page.goto(url);
+    await page.waitForSelector('#menu:not([hidden])');
+    const palette = () => page.evaluate(() => ({
+      text: getComputedStyle(document.querySelector("#home")).color,
+      backdrop: getComputedStyle(document.body).backgroundImage,
+    }));
+    const light = await palette();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForSelector('html[data-theme="dark"]');
+    const dark = await palette();
+    assert.notEqual(dark.text, light.text);
+    assert.notEqual(dark.backdrop, light.backdrop, "Dark menu needs a dark backdrop behind its light text");
+    await page.click('#menu a[href="#waar"]');
+    await page.waitForSelector("#start:not([hidden])");
+    assert.deepEqual(await palette(), dark);
+    await page.goto(url);
+    await page.waitForSelector('#menu:not([hidden])');
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.waitForSelector('html[data-theme="light"]');
+    assert.deepEqual(await palette(), light);
     await page.click('#menu a[href="#instellingen"]');
     await page.waitForSelector("#pref-theme");
     await page.emulateMedia({ colorScheme: "dark" });
