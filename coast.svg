@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f9f1df"/><stop offset="1" stop-color="#ffdda8"/></linearGradient>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#78b8b4"/><stop offset="1" stop-color="#256a70"/></linearGradient>
+<filter id="grain"><feTurbulence baseFrequency=".52" numOctaves="3" stitchTiles="stitch"/></filter>
+<path id="gull" d="M0 0q16 -5 26 6q10 -16 30 -12q-19 2 -29 18Q16 2 0 0" fill="#204547"/>
+<path id="grass" d="M0 0l-16 -57 19 43 -2 -67 9 61 19 -39 -16 59Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h1600v960H0z"/>
+<circle cx="1170" cy="403" r="205" fill="#f3a268"/>
+<path fill="#fff3cd" d="M1300 355l300 -36v36zm-456 105 145 -23 154 23zm-83 28 102 -12 54 12z"/>
+<use href="#gull" x="901" y="292"/><use href="#gull" transform="translate(960 253) scale(.7)"/><use href="#gull" transform="translate(850 248) scale(.56)"/>
+<path fill="url(#sea)" d="M0 617h1600v343H0z"/>
+<path fill="#f9e6bb" d="M0 648l583 5H0zm289 34 442 -12 -80 9zm419 -39 239 -7 -50 7zM120 790l499 -22 -74 12zm683 -68 255 -7 -70 9zM0 854l445 -26 -74 12z"/>
+<path fill="#438485" d="M0 587l128 19 84 -3 170 15H0z"/>
+<g transform="translate(1190 600)">
+<path fill="#fcf1d8" d="M-65 0l28 -304h74L65 0Z"/>
+<path fill="#c74a30" d="M-60 -55l20 -218h80L60 -55Z"/>
+<path fill="#82352b" opacity=".55" d="M16 -304h21L65 0H19Z"/>
+<path fill="#163e41" d="M-50 -304h100v16H-50zM-36 -313v-46l36 -25 36 25v46zM-8 -240h12v24H-8zm0 69h12v24H-8zm0 69h12v24H-8zM-13 0v-41h26V0z"/>
+<path stroke="#163e41" stroke-width="4" fill="none" d="M-51 -304v-22H51v22M0 -373v-34"/>
+<path fill="#ffda88" d="M-28 -352h14v26h-14zm20 0H7v26H-8zm21 0h14v26H13z"/>
+<path fill="#fff1d3" d="M-166 0v-51h114V0Z"/>
+<path fill="#92382b" d="M-179 -50l27 -36h99l-5 36z"/>
+<path fill="#22464a" d="M-146 -38h14v20h-14zm32 0h14v20h-14z"/>
+</g>
+<path fill="#a2a568" d="M560 817Q940 529 1260 587T1600 476V960H560Z"/>
+<path fill="#4a7961" d="M183 960Q653 675 902 725T1600 534V960Z"/>
+<path fill="#edc58b" d="M1120 592Q819 683 1087 708T718 960H390Q1211 763 998 726T1120 592"/>
+<path fill="#184e48" d="M0 922Q400 790 628 912L775 960H0ZM833 960Q1100 749 1350 757L1600 652V960Z"/>
+<g fill="#184e48"><use href="#grass" x="1320" y="797"/><use href="#grass" x="1280" y="801"/><use href="#grass" x="360" y="902"/><use href="#grass" x="1100" y="854"/></g>
+<path filter="url(#grain)" opacity=".115" d="M0 0h1600v960H0z"/>
+</svg>
