@@ -1,4 +1,4 @@
-import { language, languageKey, localize, setLanguage } from "../i18n/i18n.ts";
+import { language, languageKey, localize, preferredLanguage, setLanguage } from "../i18n/i18n.ts";
 import { recoveryKey, settingsKey } from "./keys.ts";
 import { label } from "./labels.ts";
 import { choices, ConflictError, defaults, exportData, previewImport, recoverImport, RecoverySpaceError,
@@ -36,15 +36,10 @@ function applyPreferences() {
   }
 }
 
-async function resumeImport() {
+async function resumeImport(refreshHistory: () => void) {
   try {
     if (localStorage.getItem(recoveryKey) === null) return;
     await withBackupLock(() => recoverImport(localStorage));
-    // Another tab may have committed or recovered while this one waited.
-    // Refresh modules that read language and history during evaluation.
-    location.reload();
-    // Do not initialise the old document while the replacement is loading.
-    await new Promise(resolve => window.addEventListener("pagehide", resolve, { once: true }));
   } catch {
     // Keep solo play available when browser storage is disabled.
     let pending = false;
@@ -56,11 +51,18 @@ async function resumeImport() {
       localize(warning, () => { warning.textContent = label("rollback"); });
       document.body.append(warning);
     }
+    return;
   }
+  // The writer may have committed while we waited. Refresh the two values
+  // read at module evaluation before opening the route, without a second navigation.
+  const picker = document.querySelector<HTMLSelectElement>("#language")!;
+  picker.value = preferredLanguage();
+  setLanguage(picker.value);
+  refreshHistory();
 }
 
-export async function initSettings() {
-  await resumeImport();
+export async function initSettings(refreshHistory: () => void) {
+  await resumeImport(refreshHistory);
   applyPreferences();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (preferences().theme === "system") applyTheme();

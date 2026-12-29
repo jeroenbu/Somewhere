@@ -8,7 +8,7 @@ import { streetStrings } from "./street-strings.ts";
 const locales = { nl: "nl-NL", en: "en-GB", de: "de-DE", fr: "fr-FR" };
 type Language = keyof typeof locales;
 export const languageKey = "somewhere.language";
-function preference(): Language {
+export function preferredLanguage(): Language {
   try {
     const saved = new URLSearchParams(location.search).get("lang") ?? localStorage.getItem(languageKey);
     if (saved && Object.hasOwn(locales, saved)) return saved as Language;
@@ -18,7 +18,7 @@ function preference(): Language {
   return "nl";
 }
 
-export let language = preference();
+export let language = preferredLanguage();
 export let locale = locales[language];
 
 export const dictionaries = [uiStrings, archiveStrings, placeStrings, groupStrings, listStrings, streetStrings];

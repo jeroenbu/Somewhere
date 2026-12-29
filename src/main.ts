@@ -1,7 +1,7 @@
 import { answerOptions, blind, soloOptions, usesLists } from "./solo-setup.ts";
 import { menuGuide } from "./menu-guide.ts";
 import { scoreLabel } from "./score.ts";
-import { rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
+import { loadStartHistory, rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
 import { curatedKey } from "./game/version.ts";
 import { startHints } from "./hints.ts";
 import { dailyRandom, seededRandom, pickWorld, distance, curatedOrder, listBounds, historyLimit, listCandidates, withinRadius, type Difficulty, type Point } from "./game/game.ts";
@@ -25,7 +25,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   if (document.readyState === "complete") register();
   else window.addEventListener("load", register, { once: true });
 }
-await initSettings();
+await initSettings(loadStartHistory);
 const [route, query] = location.hash.slice(1).split("?");
 const challenge = route === "waar" ? new URLSearchParams(query).get("challenge") : null;
 let shared: WorldArea[] | undefined;

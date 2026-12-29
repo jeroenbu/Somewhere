@@ -93,7 +93,7 @@ export function centreGuessMap(map: google.maps.Map, region = "Wereld") {
 type Target = Point | Place[] | string | ((tried: WorldArea[]) => WorldArea);
 
 let starts: Point[] = [];
-function loadStartHistory() {
+export function loadStartHistory() {
   try {
     const saved = JSON.parse(localStorage.getItem(startsKey) ?? "[]");
     if (Array.isArray(saved)) starts = saved.filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)).slice(-historyLimit);

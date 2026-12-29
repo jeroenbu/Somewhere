@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
+import { languageKey } from "../../src/i18n/i18n.ts";
 import { recoveryKey, settingsKey } from "../../src/settings/keys.ts";
 
 const server = await createServer({ mode: "demo", cacheDir: "node_modules/.vite-settings",
@@ -112,21 +113,25 @@ try {
     await page.reload();
     await other.waitForFunction(async key => (await navigator.locks.query()).pending.some(lock => lock.name === key), recoveryKey);
     assert.equal(await page.locator("#pref-large").count(), 0);
-    const refreshed = page.waitForEvent("framenavigated");
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
     await other.evaluate(key => {
       localStorage.removeItem(key);
       window.releaseBackup();
     }, recoveryKey);
-    await refreshed;
-    await page.waitForSelector("#pref-large:checked");
+    await page.waitForSelector("#pref-large");
+    assert.equal(await page.evaluate(() => performance.timeOrigin), documentStart);
+    assert.ok(await page.isChecked("#pref-large"), "The waiting tab must keep the committed settings");
     assert.ok(await other.evaluate(key => localStorage.getItem(key), settingsKey));
     await other.close();
-    await page.evaluate(([journal, key]) => {
-      localStorage.setItem(journal, JSON.stringify([[key, localStorage.getItem(key)]]));
+    await page.evaluate(([journal, key, lang]) => {
+      localStorage.setItem(journal, JSON.stringify([[key, localStorage.getItem(key)], [lang, "en"]]));
+      localStorage.setItem(lang, "de");
       localStorage.removeItem(key);
-    }, [recoveryKey, settingsKey]);
+    }, [recoveryKey, settingsKey, languageKey]);
     await page.reload({ waitUntil: "commit" });
     await page.waitForSelector("#pref-large:checked");
+    assert.equal(await page.inputValue("#language"), "en");
+    assert.equal(await page.innerText(".preferences h1"), "Settings");
     assert.equal(await page.evaluate(key => localStorage.getItem(key), recoveryKey), null);
     await page.click(".preferences summary");
     await page.click("#coast");

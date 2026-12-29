@@ -39,8 +39,7 @@ new keys. Insufficient space for that copy cancels the import. Removing the
 journal commits the replacement. On write failure or the next startup after
 interruption, recovery validates the entire list of unique managed keys and
 string/null values, releases space, restores the old bytes and removes the
-journal last. Earlier values can themselves be malformed. Startup reloads after
-recovery to refresh language and in-memory history. If recovery is blocked,
+journal last. Earlier values can themselves be malformed. Startup refreshes language and in-memory history after recovery without reloading the page. If recovery is blocked,
 the journal remains for another attempt and further transfers are blocked.
 Restore browser storage access and reopen the game to retry. Older versioned history keys are recognised during recovery. If a broken recovery record cannot be restored, Settings offers a last-resort option to discard it after confirmation. This leaves the current, potentially incomplete data in place.
 
