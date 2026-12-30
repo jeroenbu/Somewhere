@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { build } from "vite";
 import { worldAreas } from "../../src/game/locations.ts";
+import { parentNames } from "../../src/lists.ts";
+import { distinctNames } from "../../scripts/region-names.mjs";
 
 // Regression checks for the offline catalogues in data/ and for stable
 // size budgets. Budgets are byte counts, never timings, so they cannot flake.
@@ -136,6 +138,35 @@ test("Every playable country and continent is reachable through the region index
   assert.ok(uncovered <= nonDutch / 100, "too many unreachable world areas: " + uncovered);
   const regionContinents = new Set(regions.map(region => region.continent));
   for (const group of world) assert.ok(regionContinents.has(group.continent) || group.country === "NL");
+});
+
+test("Every region has a name of its own within its country in every language", () => {
+  for (const [i, code] of ["nl", "en", "de", "fr"].entries()) {
+    const language = i + 1;
+    const owners = new Map(index.regions.filter(region => region.parent).map(({ country, parent }) =>
+      [country + "|" + (parentNames[parent]?.[language] ?? parent), parent]));
+    for (const region of index.regions) {
+      const name = region.country + "|" + region.names[language];
+      assert.ok(region.names[language], region.id + " has no name in " + code);
+      assert.ok(!owners.has(name), code + " " + name + " names both " + owners.get(name) + " and " + region.id);
+      owners.set(name, region.id);
+    }
+  }
+});
+
+test("Repeated region names gain a city label or fall back to the catalogue name", () => {
+  const names = distinctNames([
+    { code: "A", country: "IE", type: "County", names: ["Cork", "Cork", "Cork", "Cork", "Cork"] },
+    { code: "B", country: "IE", type: "City", names: ["Cork", "Cork", "Cork", "Cork", null] },
+    { code: "C", country: "LV", type: "Municipality", names: ["Apes", "Valmiera", "Valmiera", "Apes", "Valmiera"] },
+    { code: "D", country: "LV", type: "Municipality", names: ["Raunas", "Valmiera", "Valmiera", "Raunas", "Valmiera"] },
+    { code: "E", country: "ES", type: "City", names: ["Cork", "Cork", "Cork", "Cork", "Cork"] },
+    { code: "GBR-2108", country: "GB", names: ["Halton", "Halton", "Halton", "Halton", "Halton"] },
+  ]);
+  assert.deepEqual(names, [
+    Array(5).fill("Cork"), ["Cork", "Cork (stad)", "Cork (city)", "Cork (Stadt)", "Cork (ville)"],
+    Array(5).fill("Apes"), Array(5).fill("Raunas"), Array(5).fill("Cork"), Array(5).fill("Wirral"),
+  ]);
 });
 
 test("Search data stays within its size and entry budget", () => {

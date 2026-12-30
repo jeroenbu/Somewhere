@@ -46,6 +46,21 @@ try {
     assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
     await page.evaluate(() => finish(false));
     assert.match(await page.innerText(".format-results"), /3\/3.*47 km/);
+    // A map that gives everything away leaves only the pin and no count.
+    await page.evaluate(() => formats.begin({ country: "NL", province: "Zeeland" }, { lat: 0, lng: 0 }, () => {}, "region"));
+    assert.equal(await page.locator(".format-round select, .format-round input").count(), 0);
+    assert.match(await page.innerText(".format-round"), /Kies nu de exacte plek/);
+    assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
+    await page.evaluate(() => { finish(true); });
+    assert.doesNotMatch(await page.innerText(".format-results"), /Inzoomen 0/);
+    await page.evaluate(() => { begin(); });
+    for (const value of ["Europe", "NL"]) {
+      await page.selectOption(".format-round select", value);
+      await page.click(".format-round button");
+    }
+    await page.fill(".format-round input", "Zeeland");
+    await page.click(".format-round button");
+    await page.evaluate(() => { formats.submit({ lat: 0, lng: 1 }); finish(false); });
     await page.selectOption("#format-mode", "temperature");
     await page.selectOption("#format-timer", "30");
     await page.evaluate(() => {

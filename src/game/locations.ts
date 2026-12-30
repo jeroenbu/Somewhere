@@ -117,7 +117,8 @@ export type ListArea = Place & {
   group?: string;
   foreign?: WorldArea;
   road?: Road;
-  roadGroup?: { id: string; rural: boolean; count: number };
+  // Without rural, the group covers all of the region's segments.
+  roadGroup?: { id: string; rural?: boolean; count: number };
   localRoads?: Road[];
   boundary: number[][];
   municipality: string;

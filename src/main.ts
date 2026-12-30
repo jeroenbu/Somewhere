@@ -1,6 +1,6 @@
 import { soloOptions } from "./solo-setup.ts";
 import { savedLists } from "./map-choice/index.ts";
-import { areaKeys, choiceBounds, continentAreas, everywhere, isTheme, knownLevel, myAreas } from "./map-choice/choice.ts";
+import { areaKeys, choiceBounds, continentAreas, everywhere, isTheme, knownLevel, myAreas, poolLevel, type Level } from "./map-choice/choice.ts";
 import { menuGuide } from "./menu-guide.ts";
 import { showUpdates } from "./updates.ts";
 import { scoreLabel } from "./score.ts";
@@ -60,8 +60,8 @@ comparison.id = "comparison";
 guess.before(comparison);
 let curated: Place[] = [];
 
-// Everything in the chosen areas lies in one country, so hints can skip it.
-let oneCountry = false;
+// What the chosen map gives away, so hints and zoom questions can skip it.
+let known: Level = "world";
 // Starting areas of the chosen country, region or list. Undefined for other maps.
 let listPool: ListArea[] | undefined;
 let bounds: ReturnType<typeof listBounds> | undefined;
@@ -273,8 +273,7 @@ async function next() {
     }
   }
   map.start(bounds);
-  const known = knownLevel(select("region"));
-  usage = startHints(el("hints"), targets[round], known === "world" && oneCountry ? "country" : known);
+  usage = startHints(el("hints"), targets[round], known);
   if (start) {
     if (street) street.restart(start.pano);
     else street = showStreet(el("street"), start.pano, cost => usage.step(cost), el("hints"), viewerFailed, select("movement"));
@@ -282,7 +281,7 @@ async function next() {
   phase = "guess";
   if (!daily && !shared) formats.begin(targets[round] ?? {
     ...texel, country: "Nederland", province: "Noord-Holland", title: "Texel", clue: "",
-  }, actual, () => submit(true));
+  }, actual, () => submit(true), known);
 }
 play.onclick = async () => {
   formats.prepareClock();
@@ -302,7 +301,8 @@ play.onclick = async () => {
         : keys ? loadSelection(keys, level) : undefined)?.catch(() => {
         throw new StreetError(t("De gebieden konden niet laden."));
       });
-      oneCountry = !!listPool && new Set(listPool.map(p => p.foreign?.country ?? "NL")).size === 1;
+      known = shared || daily ? "world" : knownLevel(region);
+      if (known === "world" && listPool) known = poolLevel(listPool);
       const personal = region === weakest;
       if (personal) {
         const { practiceCountries } = await loadLearning();

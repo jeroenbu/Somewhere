@@ -1,9 +1,10 @@
 import { distance, points, validAnswer, type Point } from "../game/game.ts";
 import type { Place } from "../game/locations.ts";
+import { levels, type Level as Known } from "../map-choice/choice.ts";
 
 export type Mode = "classic" | "temperature" | "zoom";
 export const attempts = 4;
-type Level = "continent" | "country" | "region";
+type Level = Exclude<Known, "world">;
 type Question = { level: Level; answer: string };
 export type Result = { title: string; km: number; hints: number; steps: number; jumpCost?: number; last: boolean; missed?: boolean };
 
@@ -12,14 +13,15 @@ export function countryCode(place: Place, countries: Map<string, string>) {
   return [...countries.keys()].find(code => code === place.country || names.of(code) === place.country);
 }
 
-export function zoomQuestions(place: Place, countries: Map<string, string>): Question[] {
+// Ask from the widest stage down, without those the chosen map already gives away.
+export function zoomQuestions(place: Place, countries: Map<string, string>, known: Known = "world"): Question[] {
   const country = countryCode(place, countries);
   const questions: Question[] = [];
   if (country) {
     questions.push({ level: "continent", answer: countries.get(country)! }, { level: "country", answer: country });
   }
   if (place.province) questions.push({ level: "region", answer: place.province });
-  return questions;
+  return questions.filter(question => levels.indexOf(question.level) > levels.indexOf(known));
 }
 
 function normalize(name: string) {

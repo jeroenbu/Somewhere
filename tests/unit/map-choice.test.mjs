@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaKeys, choiceBounds, continentAreas, continentOf, countriesIn, knownChoice, knownLevel, provinces, readFavourites, toggleFavourite } from "../../src/map-choice/choice.ts";
+import { areaKeys, choiceBounds, continentAreas, continentOf, countriesIn, knownChoice, knownLevel, poolLevel, provinces, readFavourites, toggleFavourite } from "../../src/map-choice/choice.ts";
 import { continents, dutchAreas, worldAreas } from "../../src/game/locations.ts";
 
 const read = name => readFileSync(new URL("../../data/" + name, import.meta.url));
@@ -28,8 +28,18 @@ test("A choice gives its area keys and what the player already knows", () => {
   assert.deepEqual(areaKeys("R:IT:Toscana", []), new Set(["R:IT:Toscana"]));
   assert.deepEqual(areaKeys("L:one", lists), new Set(["C:BE", "P:Zeeland"]));
   for (const choice of ["Wereld", "K:Europe", "Wijnstreken", "L:gone"]) assert.equal(areaKeys(choice, lists), undefined);
-  assert.deepEqual(["Wereld", "K:Asia", "C:FR", "P:Zeeland", "NE:BEL-3480", "L:one", "Aan zee"].map(knownLevel),
-    ["world", "continent", "country", "region", "region", "world", "world"]);
+  assert.deepEqual(["Wereld", "K:Asia", "C:FR", "P:Zeeland", "NE:BEL-3480", "R:IT:Toscana", "L:one", "Aan zee"].map(knownLevel),
+    ["world", "continent", "country", "region", "region", "country", "world", "world"]);
+});
+
+test("A saved area gives away what all of its places share", () => {
+  const abroad = (country, province, continent = "Europe") => ({ province, foreign: { country, continent } });
+  const zeeland = { province: "Zeeland" };
+  assert.equal(poolLevel([]), "world");
+  assert.equal(poolLevel([zeeland, zeeland]), "region");
+  assert.equal(poolLevel([zeeland, { province: "Utrecht" }]), "country");
+  assert.equal(poolLevel([zeeland, abroad("BE", "Antwerp")]), "continent");
+  assert.equal(poolLevel([abroad("AR", "Córdoba", "SouthAmerica"), abroad("ES", "Córdoba")]), "world");
 });
 
 test("A continent keeps one pool and frames its starting areas", () => {

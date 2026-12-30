@@ -130,31 +130,47 @@ try {
     await closed();
 
     // Every kind of choice starts a round inside the chosen area.
-    const play = async (choice, keys) => {
+    const play = async (choice, keys, { level = "mixed", mode = "classic" } = {}) => {
       await page.goto("about:blank");
       await page.goto(url + "#waar");
       await page.click("#region");
       for (const key of keys) await pick(key);
       await closed();
       await page.selectOption("#rounds", "1");
+      await page.selectOption("#difficulty select", level);
+      await page.selectOption("#format-mode", mode);
       await page.evaluate(() => { window.useSearch = true; });
       await page.click("#play");
       await page.waitForSelector("#game:not([hidden])");
+      const question = await page.locator(".format-round label span").allInnerTexts();
       const hints = [];
       while (await page.isEnabled("#hints button")) {
         await page.click("#hints button");
         hints.push(await page.innerText("#hints span"));
       }
-      return { choice, hints, start: await page.evaluate(() => window.calls.searches.at(-1).location) };
+      return { choice, hints, question, start: await page.evaluate(() => window.calls.searches.at(-1).location) };
     };
     const asia = await play("Asia", ["K:Asia"].concat("K:Asia"));
     assert.ok(asia.start.lng > 25 && !asia.hints.includes("Azië"), JSON.stringify(asia));
     const france = await play("France", ["K:Europe", "C:FR", "C:FR"]);
     assert.ok(france.start.lat > 41 && france.start.lat < 52 && !france.hints.includes("Frankrijk"), JSON.stringify(france));
     const list = await play("List", ["Mijn gebieden", "L:trip"]);
-    assert.ok(list.start.lat > 51 && list.start.lat < 52 && list.hints.includes("Zeeland"), JSON.stringify(list));
+    assert.ok(list.start.lat > 51 && list.start.lat < 52 && !list.hints.includes("Zeeland"), JSON.stringify(list));
     const province = await play("Province", ["K:Europe", "C:NL", "P:Zeeland"]);
     assert.ok(province.start.lat > 51 && province.start.lat < 52 && !province.hints.includes("Zeeland"), JSON.stringify(province));
+    // Zoom only asks what the map leaves open, down to nothing but the pin.
+    for (const [keys, expected] of [
+      [["Wereld"], ["Werelddeel"]], [["K:Asia", "K:Asia"], ["Land"]],
+      [["K:Europe", "C:IT", "R:IT:Toscana"], ["Regio of provincie"]],
+      [["K:Europe", "C:NL", "P:Zeeland"], []], [["Mijn gebieden", "L:trip"], []],
+    ]) assert.deepEqual((await play("Zoom", keys, { mode: "zoom" })).question, expected, keys.join());
+    assert.match(await page.innerText(".format-round"), /Kies nu de exacte plek/);
+    // Iceland has no city and Smiltenes only roads. Easy still finds a start.
+    const iceland = await play("Iceland", ["K:Europe", "C:IS", "C:IS"], { level: "easy" });
+    assert.ok(iceland.start.lat > 63 && iceland.start.lng < -13, JSON.stringify(iceland));
+    const latvia = await play("Smiltenes", ["K:Europe", "C:LV", "NE:LVA-5798"], { level: "easy" });
+    assert.ok(latvia.start.lat > 57 && latvia.start.lat < 58, JSON.stringify(latvia));
+
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`Map choice, favourites and search ${viewport.width} OK`);

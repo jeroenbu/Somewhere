@@ -6,6 +6,7 @@ import { areaName } from "../game/world.ts";
 import { locale, localize, t, translatedText } from "../i18n/i18n.ts";
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
+import type { Level } from "../map-choice/choice.ts";
 import { attempts, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
 import "./style.css";
 
@@ -128,7 +129,7 @@ export function createFormats() {
     zoom.append(field, next);
   }
 
-  function begin(target: Place, actual: Point, timeout: () => void) {
+  function begin(target: Place, actual: Point, timeout: () => void, known: Level = "world") {
     if (!panel.isConnected) setup(document.getElementById("settings")!);
     dispose();
     expired = false;
@@ -137,7 +138,7 @@ export function createFormats() {
     function start() {
       panel.replaceChildren(status, zoom);
       round = new FormatRound(mode.value as Mode, actual, mode.value === "zoom"
-        ? zoomQuestions(target, countries) : []);
+        ? zoomQuestions(target, countries, known) : []);
       ask();
       if (+timer.value) {
         (document.querySelector(".round-info") ?? panel).append(clock.root);
@@ -204,7 +205,7 @@ export function createFormats() {
     const report = () => {
       const parts = timedOut ? [label("expired")] : [];
       if (played.mode === "temperature" && played.guesses.length) parts.push(label("temperature") + " · " + played.guesses.map(km).join(" → "));
-      if (played.mode === "zoom") {
+      if (played.questions.length) {
         parts.push(label("zoom") + " " + played.correct + "/" + played.questions.length);
         played.questions.forEach(({ level, answer }, i) => {
           const choice = played.choices[i];

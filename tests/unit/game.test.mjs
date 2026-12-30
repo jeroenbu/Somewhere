@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { interiorPoint, outline } from "../../scripts/neighbourhood.mjs";
-import { Bullseye, countryGuess, worldRoadPoint, sampleRoad, freshStart, selectAreas, cityKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
+import { Bullseye, countryGuess, worldRoadPoint, sampleRoad, freshStart, selectAreas, cityKey, regionKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
 import { boundedLoader, worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
@@ -367,11 +367,43 @@ test("All country packs match the index and new regions get the right continent 
     const pool = selectAreas(catalogue, keys, level);
     assert.ok(pool.length <= 1);
     const roads = catalogue.roads["NE:THA-5499"];
-    const expected = level === "easy" ? 0 : roads.filter(r => level === "mixed" || r[4]).length;
-    assert.equal(pool.reduce((n, p) => n + p.roadGroup.count, 0), expected);
-    assert.equal(pool.length > 0, level !== "easy");
+    // Bueng Kan only has remote roads, so every level draws from those.
+    assert.ok(roads.length && roads.every(road => road[4]));
+    assert.equal(pool.reduce((n, p) => n + p.roadGroup.count, 0), roads.length);
     assert.ok(pool.every(p => p.foreign.continent === "Asia" && p.country === "TH"));
   }
+});
+
+test("Every region and country can be played on every level and keeps to that level where it can", () => {
+  // Boundaries are checked elsewhere. The index holds the same counts.
+  const { regions } = shapes("../../data/area-index.bin");
+  const byKey = Map.groupBy(regions, region => region.parent ? regionKey(region) : region.id);
+  for (const [country, rows] of Map.groupBy(regions, region => region.country)) byKey.set("C:" + country, rows);
+  const allowed = { easy: ["city"], hard: ["road"] };
+  let fallbacks = 0;
+  for (const [key, rows] of byKey) {
+    const places = rows.flatMap(region => region.ids.map(id => worldAreas[id].kind));
+    const rural = rows.some(region => region.rural), near = rows.some(region => region.segments > region.rural);
+    for (const level of ["easy", "hard"]) {
+      const pool = selectAreas({ neighbourhoods: [], localities: [], regions: rows, worldAreas }, new Set([key]), level);
+      assert.ok(pool.length, key + " " + level);
+      assert.ok(pool.every(area => !area.roadGroup || area.roadGroup.count > 0), key);
+      const kinds = new Set(pool.map(area => area.roadGroup ? area.roadGroup.rural ? "road" : "edge" : area.foreign.kind));
+      if (places.includes(allowed[level][0]) || level === "hard" && rural) assert.deepEqual([...kinds], allowed[level], key + " " + level);
+      else {
+        fallbacks++;
+        const small = places.includes("town") || places.includes("edge") || near;
+        assert.ok([...kinds].every(kind => small ? kind === "town" || kind === "edge" : kind === (level === "easy" ? "road" : "city")), key + " " + level);
+      }
+    }
+  }
+  assert.ok(fallbacks > 1000);
+  const roads = [[0, 0, 0, 0, 1], [1, 0, 0, 0, 0], [2, 0, 0, 0, 1], [3, 0, 0, 0, 0]];
+  const group = rural => ({ code: "roads:x", roadGroup: { id: "x", rural, count: rural === undefined ? 4 : 2 } });
+  const drawn = rural => [0, 0.3, 0.6, 0.9].map(random => sampleRoad(group(rural), roads, new Set(), () => random).road[0]);
+  assert.deepEqual(drawn(undefined), [0, 1, 2, 3]);
+  assert.deepEqual(drawn(true), [0, 0, 2, 2]);
+  assert.deepEqual(drawn(false), [1, 1, 3, 3]);
 });
 
 test("World road draws are repeatable for daily play and stay within the hint allowance", () => {

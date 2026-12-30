@@ -493,6 +493,29 @@ export function selectedRegion(region: Region, keys: Set<string>) {
   if (keys.has(region.id)) return region.id;
 }
 
+// Not every region has a city or a remote road. Per level, the settings to
+// draw from in order of preference: each next step only serves when the last is empty.
+const settings: Record<Exclude<Difficulty, "mixed">, WorldArea["kind"][][]> = {
+  easy: [["city"], ["town", "edge"], ["road"]],
+  hard: [["road"], ["edge", "town"], ["city"]],
+};
+function regionKinds(data: Catalogue, keys: Set<string>, level: Difficulty) {
+  const chosen = new Map<string, Set<WorldArea["kind"]>>();
+  if (level === "mixed") return chosen;
+  for (const region of data.regions) {
+    const whole = selectedRegion(region, keys);
+    if (!whole) continue;
+    if (!chosen.has(whole)) chosen.set(whole, new Set());
+    const present = chosen.get(whole)!;
+    for (const id of region.ids) present.add(data.worldAreas[id].kind);
+    if (region.rural) present.add("road");
+    if (region.segments > region.rural) present.add("edge");
+  }
+  for (const [key, present] of chosen)
+    chosen.set(key, new Set(settings[level].find(kinds => kinds.some(kind => present.has(kind)))));
+  return chosen;
+}
+
 export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficulty) {
   const domestic = selectDutch(data.neighbourhoods, keys, level);
   if (!keys.size) return domestic;
@@ -513,10 +536,14 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
       }
     }
   }
+  const kinds = regionKinds(data, keys, level);
   for (const region of data.regions) {
     const whole = selectedRegion(region, keys);
-    if (whole && level !== "easy") {
-      const count = level === "hard" ? region.rural : region.segments;
+    const drawn = whole ? kinds.get(whole) : undefined;
+    if (whole) {
+      // Mixed draws from every segment, the other levels from one setting.
+      const rural = drawn?.has("road") ? true : drawn?.has("edge") ? false : undefined;
+      const count = !drawn ? region.segments : rural === undefined ? 0 : rural ? region.rural : region.segments - region.rural;
       if (count) {
         const code = "roads:" + region.id;
         const title = region.names[0];
@@ -524,14 +551,14 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
         const foreign: WorldArea = { id: -1, title, country: region.country, continent: region.continent,
           lat: 0, lng: 0, kind: "road", clue: "weg" };
         result.set(code, { ...foreign, code, foreign, province: title, group: whole,
-          roadGroup: { id: region.id, rural: level === "hard", count },
+          roadGroup: { id: region.id, rural, count },
           municipality: title, neighbourhood: title, density: -1, boundary: region.boundary });
       }
     }
     for (const id of region.ids) {
       const area = data.worldAreas[id];
       if (!whole && !keys.has(cityKey(area))) continue;
-      if (level !== "mixed" && area.kind !== (level === "easy" ? "city" : "road")) continue;
+      if (drawn ? !drawn.has(area.kind) : level !== "mixed" && area.kind !== (level === "easy" ? "city" : "road")) continue;
       const zone = whole ? undefined : cityZone(area);
       const group = whole ?? cityKey(area);
       for (const [i, point] of (zone?.anchors ?? [area]).entries()) {
@@ -553,16 +580,17 @@ export function sampleRoad(candidate: ListArea, roads: Road[], used: Set<string>
   const group = candidate.roadGroup!;
   // Draw a uniform eligible segment without creating a filtered array.
   let start = Math.floor(random() * group.count);
-  if (group.rural) {
+  const eligible = (road: Road) => group.rural === undefined || !!road[4] === group.rural;
+  if (group.rural !== undefined) {
     let rank = start;
-    start = roads.findIndex(road => !!road[4] && rank-- === 0);
+    start = roads.findIndex(road => eligible(road) && rank-- === 0);
     if (start < 0) throw Error("Road counts do not match index");
   }
   let fallback: ListArea | undefined;
   for (let i = 0; i < roads.length; i++) {
     const road = roads[(start + i) % roads.length];
     const [x, y, , , rural] = road;
-    if (group.rural && !rural) continue;
+    if (!eligible(road)) continue;
     const segment = "road:" + x + ":" + y;
     const code = candidate.code + "|" + segment;
     const foreign: WorldArea = { ...candidate.foreign!, lat: y / 1e5, lng: x / 1e5, kind: rural ? "road" : "edge" };

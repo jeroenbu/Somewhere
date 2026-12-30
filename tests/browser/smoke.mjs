@@ -393,11 +393,10 @@ async function internationalRoads(server) {
   await editAreas(page);
   await page.fill(".search", "Bueng Kan");
   await page.click('.matches [data-key="NE:THA-5499"]');
+  // Without cities or villages, Easy counts and plays the roads it does have.
   await page.selectOption("#difficulty select", "easy");
-  await page.click("#play");
-  await page.waitForSelector("#error:not(:empty)");
+  assert.match(await page.innerText("#areas .coverage"), /^112 startgebieden/);
   assert.equal(reservations, 0);
-  await page.selectOption("#difficulty select", "hard");
   assert.deepEqual(packs, []);
   await page.click("#play");
   await page.waitForSelector("#game");

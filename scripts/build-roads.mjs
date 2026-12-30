@@ -4,13 +4,18 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { distance, insideArea, listBounds } from "../src/game/game.ts";
 import { dutchAreas, worldAreas } from "../src/game/locations.ts";
 
+// A region across the date line, such as Alaska, has its west above its east.
+function bounds(region) {
+  const box = listBounds([region]);
+  return box.west > box.east ? { ...box, west: -180, east: 180 } : box;
+}
 const regions = JSON.parse(gunzipSync(await readFile(new URL("../data/regions.bin", import.meta.url))));
 const countries = [...new Set(regions.map(r => r.country))].sort();
 const byCountry = new Map(countries.map(code => [code,
-  regions.filter(r => r.country === code).map(r => ({ ...r, ...listBounds([r]) }))]));
+  regions.filter(r => r.country === code).map(r => ({ ...r, ...bounds(r) }))]));
 const dutch = dutchAreas(JSON.parse(await readFile(new URL("../data/netherlands.json", import.meta.url))),
   JSON.parse(gunzipSync(await readFile(new URL("../data/nl-boundaries.bin", import.meta.url)))));
-byCountry.set("NL", dutch.map(p => ({ id: p.code, boundary: p.boundary, ...listBounds([p]) })));
+byCountry.set("NL", dutch.map(p => ({ id: p.code, boundary: p.boundary, ...bounds(p) })));
 
 // Limit polygon checks to regions crossing the same half-degree tile.
 const grid = new Map();

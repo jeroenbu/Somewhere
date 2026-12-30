@@ -46,6 +46,17 @@ test("zoom covers catalogue codes and curated country names", () => {
   assert.equal(round.submit(pin(1)), true);
 });
 
+test("zoom skips the stages that the chosen map gives away", () => {
+  const place = { country: "FR", province: "Finistère" };
+  const asked = known => zoomQuestions(place, countries, known).map(question => question.level);
+  assert.deepEqual(asked("world"), ["continent", "country", "region"]);
+  assert.deepEqual(asked("continent"), ["country", "region"]);
+  assert.deepEqual(asked("country"), ["region"]);
+  assert.deepEqual(asked("region"), []);
+  const round = new FormatRound("zoom", pin(0), zoomQuestions(place, countries, "region"));
+  assert.equal(round.submit(pin(1)), true);
+});
+
 test("distance budget uses unrounded final distances and score includes steps", () => {
   const rows = [{ km: 55.25, steps: 2, hints: 1 }, { km: 45, steps: 1, hints: 3 }];
   assert.deepEqual(totals(rows, 100), {

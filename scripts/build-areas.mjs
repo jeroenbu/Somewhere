@@ -4,6 +4,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { dutchAreas, worldAreas } from "../src/game/locations.ts";
 import { insideArea } from "../src/game/game.ts";
 import { interiorPoint, outline } from "./neighbourhood.mjs";
+import { distinctNames } from "./region-names.mjs";
 
 async function read(url) {
   const response = await fetch(url);
@@ -42,7 +43,7 @@ async function localities() {
 async function regions() {
   const url = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson";
   const data = await read(url);
-  const regions = [];
+  const regions = [], sources = [];
   const continents = new Map(worldAreas.map(p => [p.country, p.continent]));
   const remaining = new Set(worldAreas.filter(p => p.country !== "NL"));
   for (const { properties: p, geometry } of data.features) {
@@ -58,10 +59,12 @@ async function regions() {
       remaining.delete(area);
     }
     if (!boundary.length) continue;
-    const names = [p.name, p.name_nl, p.name_en, p.name_de, p.name_fr];
+    sources.push({ code: p.adm1_code, country, type: p.type_en,
+      names: [p.name, p.name_nl, p.name_en, p.name_de, p.name_fr] });
     const parent = ["FR", "IT", "BE"].includes(country) ? p.region : null;
-    regions.push({ id: "NE:" + p.adm1_code, country, continent: continents.get(country), names, parent, ids, boundary });
+    regions.push({ id: "NE:" + p.adm1_code, country, continent: continents.get(country), names: [], parent, ids, boundary });
   }
+  distinctNames(sources).forEach((names, i) => { regions[i].names = names; });
   if (regions.length < 500 || regions.length !== new Set(regions.map(p => p.id)).size) throw Error("Incomplete regions");
   console.log("Unmatched anchors", remaining.size);
   await save("regions.bin", regions);
