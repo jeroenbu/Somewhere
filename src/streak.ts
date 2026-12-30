@@ -7,6 +7,7 @@ import { googleGuessMap, mapControls, type GuessMap } from "./guess-map.ts";
 import { explainChoice, movementHelp } from "./choice-help.ts";
 import { recordKey } from "./settings/keys.ts";
 import { saveVisit } from "./atlas.ts";
+import { hideRecap, showStreakRecap } from "./recap.ts";
 import type { GameSettings } from "./scores/games.ts";
 
 export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boolean) {
@@ -107,6 +108,7 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
     viewer?.close();
     viewer = undefined;
     phase = "start";
+    hideRecap();
     el("game").hidden = true;
     start.hidden = false;
     settings.inert = play.disabled = false;
@@ -127,6 +129,7 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
           : boundaries.some(area => area.country === code && insideArea(area, point)));
       start.hidden = true;
       el("game").hidden = false;
+      hideRecap();
       country.value = "";
       pin = undefined;
       map ??= googleGuessMap(el("map"), place);
@@ -157,6 +160,7 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
     }
     if (phase !== "guess" || !country.value) return;
     const result = countryGuess(run, best, country.value, target.country);
+    const area = target, answer = country.value;
     saveVisit({
       title: worldTitle(target), world: { place: target.title, country: target.country }, actual, guess: pin,
       correct: result.correct, answer: country.value, pano, clue: target.clue, province: target.province, regionNames: target.regionNames, game: { ...game, round: run + 1 },
@@ -173,6 +177,7 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
     map.reveal(actual, pin);
     unfold();
     render();
+    showStreakRecap(() => worldTitle(area), result.correct, result.length, () => areaName(answer));
   };
   localize(el("status"), render);
 }

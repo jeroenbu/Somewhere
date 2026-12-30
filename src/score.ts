@@ -1,6 +1,12 @@
 import { points } from "./game/game.ts";
 import { locale, t } from "./i18n/i18n.ts";
 
+// A cheer for a share of the maximum score.
+export function verdict(share: number) {
+  return share >= .95 ? "Voltreffer!" : share >= .75 ? "Heel dichtbij!" : share >= .5 ? "Goed gezien!"
+    : share >= .25 ? "Op de goede weg" : "Ver van huis";
+}
+
 export function hintCount(count: number) {
   return count === 1 ? t("1 hint") : t("{n} hints", { n: count });
 }

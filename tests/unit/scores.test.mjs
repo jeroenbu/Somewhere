@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { budgetLeft, groupGames, missed, roundPoints, sortGames, streetViewLink, validGame } from "../../src/scores/games.ts";
 import { nearestPlace, points } from "../../src/game/game.ts";
+import { inEveryLanguage } from "../../src/i18n/i18n.ts";
+import { verdict } from "../../src/score.ts";
 
 const at = minute => `2026-01-01T10:${String(minute).padStart(2, "0")}:00.000Z`;
 const solo = { id: "a", kind: "solo", rounds: 3 };
@@ -87,4 +89,11 @@ test("the nearest catalogued place skips roads and gives the direction from that
   assert.equal(near.area.title, "South");
   assert.equal(near.direction, "noorden");
   assert.ok(Math.abs(near.km - 111) < 1);
+});
+
+test("the round summary cheers by share of the maximum score", () => {
+  assert.deepEqual([1, .95, .94, .75, .74, .5, .49, .25, .24, 0].map(verdict), ["Voltreffer!", "Voltreffer!", "Heel dichtbij!", "Heel dichtbij!",
+    "Goed gezien!", "Goed gezien!", "Op de goede weg", "Op de goede weg", "Ver van huis", "Ver van huis"]);
+  // The texts pass through a variable, so check their translations here.
+  for (const share of [1, .8, .6, .3, 0]) assert.equal(inEveryLanguage(verdict(share)).length, 4);
 });

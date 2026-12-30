@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+import { launch } from "./browser.mjs";
+
+const server = await createServer({
+  mode: "demo", cacheDir: "node_modules/.vite-recap", server: { port: 0, strictPort: false, hmr: false },
+  define: { "import.meta.env.VITE_GOOGLE_MAPS_KEY": JSON.stringify("test") },
+  resolve: { alias: { "@googlemaps/js-api-loader": fileURLToPath(new URL("./maps.mock.mjs", import.meta.url)) } },
+});
+await server.listen();
+const url = server.resolvedUrls.local[0];
+const browser = await launch();
+const shots = process.env.RECAP_SHOTS;
+try {
+  for (const [width, height, reducedMotion] of [[1366, 768, "no-preference"], [390, 844, "reduce"], [360, 640, "reduce"]]) {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion, locale: "nl-NL" });
+    page.setDefaultTimeout(5000);
+    const problems = [];
+    page.on("pageerror", error => problems.push(error.message));
+    await page.route("**/*", route => {
+      const target = route.request().url();
+      if (target === url + "api/quota") return route.fulfill({ json: { allowed: true, remaining: 50, limit: 60 } });
+      if (target.startsWith(url)) return route.continue();
+      problems.push("Unexpected request: " + target);
+      return route.abort();
+    });
+    const card = page.locator(".recap-card");
+    const shot = name => shots && page.screenshot({ path: `${shots}/recap-${width}-${name}.png` });
+    // The map and its button may never disappear behind the card.
+    const clear = async () => {
+      // The card follows the panel one frame after it grows.
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const [a, b] = [await card.boundingBox(), await page.locator("#panel").boundingBox()];
+      assert.ok(a.x >= b.x + b.width || a.y + a.height <= b.y + 1, JSON.stringify([a, b]));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    };
+
+    await page.goto(url + "#waar");
+    await page.waitForSelector("#play");
+    await page.selectOption("#rounds", "3");
+    await page.click("#play");
+    const guesses = [[{ lat: 52, lng: 4 }, { lat: 52.1, lng: 4 }], [{ lat: 48, lng: 11 }, { lat: 46, lng: 11 }], [{ lat: -33, lng: 151 }, { lat: 10, lng: 100 }]];
+    for (const [i, [actual, guess]] of guesses.entries()) {
+      await page.waitForFunction(n => document.querySelector("#status").textContent.includes(n + " / 3"), i + 1);
+      await page.waitForFunction(() => !document.querySelector("#hints").hidden);
+      assert.equal(await card.count(), 0);
+      await page.evaluate(point => { window.testMapClick = point; }, guess);
+      await page.click("#map");
+      // The next start is looked up right after this round.
+      await page.evaluate(point => { window.testActual = point; }, guesses[i + 1]?.[0]);
+      await page.click("#guess");
+      await card.waitFor();
+      if (reducedMotion === "no-preference") {
+        await page.waitForTimeout(250);
+        if (!i) await shot("flash");
+        await page.waitForTimeout(1200);
+      }
+      const text = await card.innerText();
+      if (width > 760) assert.match(text, new RegExp(`Ronde ${i + 1} / 3`));
+      await clear();
+      // Points, distance and total show without scrolling, also on a small phone.
+      const bottom = (await card.boundingBox()).y + (await card.boundingBox()).height;
+      const sum = await page.locator(".recap-total").boundingBox();
+      // The place is random. Allow for the rare name that needs a third line.
+      if ((await page.locator(".recap-place").boundingBox()).height < 60) assert.ok(sum.y + sum.height <= bottom + 1, JSON.stringify([sum, bottom]));
+      await shot(i + 1);
+      const saved = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("somewhere.atlas.v1."))
+        .map(key => JSON.parse(localStorage.getItem(key))).sort((a, b) => a.game.round - b.game.round));
+      const scores = await page.evaluate(async rows => {
+        const { points } = await import("/src/game/game.ts");
+        return rows.map(row => points(row.km, row.steps, row.jumpCost));
+      }, saved);
+      const total = scores.reduce((a, b) => a + b, 0).toLocaleString("nl-NL");
+      assert.ok(text.includes(scores.at(-1).toLocaleString("nl-NL")) && text.includes("van 1.000 punten"), text);
+      const { km } = saved.at(-1);
+      assert.ok(text.includes(km.toLocaleString("nl-NL", { maximumFractionDigits: km < 100 ? 1 : 0 }) + " km"), text);
+      assert.match(text, /ernaast · ten /);
+      assert.match(text, i < 2 ? /Tussenstand/ : /Eindscore/);
+      assert.ok(text.includes(total), text);
+      assert.equal(await page.locator(".recap-bars i").count(), 3);
+      assert.equal(await page.locator(".recap-rounds li").count(), i < 2 ? 0 : 3);
+      if (i < 2) await page.click("#guess");
+    }
+    await page.selectOption("#language", "en");
+    assert.match(await card.innerText(), /Final score[\s\S]*of 3,000 points/);
+    await page.selectOption("#language", "nl");
+    await page.keyboard.press("Escape");
+    assert.equal(await card.count(), 0);
+    assert.match(await page.innerText("#answer"), /km ernaast/);
+
+    await page.goto("about:blank");
+    await page.goto(url + "#reeks");
+    await page.waitForSelector("#play");
+    await page.evaluate(() => { window.useSearch = true; });
+    await page.click("#play");
+    for (const right of [true, false]) {
+      await page.waitForFunction(() => /Bevestig/.test(document.querySelector("#guess").textContent));
+      assert.equal(await card.count(), 0);
+      const country = await page.evaluate(async () => {
+        const { worldAreas } = await import("/src/game/locations.ts");
+        return worldAreas[JSON.parse(localStorage.getItem("somewhere.world.recent.v1")).at(-1)].country;
+      });
+      await page.selectOption("#country", right ? country : country === "FR" ? "DE" : "FR");
+      await page.click("#guess");
+      await card.waitFor();
+      if (reducedMotion === "no-preference") await page.waitForTimeout(1300);
+      assert.match(await card.innerText(), right ? /Goed geraden[\s\S]*1\s+land geraden/ : /Reeks voorbij[\s\S]*1\s+land geraden[\s\S]*Jouw gok: /);
+      await clear();
+      await shot(right ? "right" : "wrong");
+      if (right) await page.click("#guess");
+    }
+    await page.click(".recap-close");
+    assert.equal(await card.count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "guess");
+    assert.deepEqual(problems, []);
+    await page.close();
+    console.log("Round summary", width, "OK");
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}

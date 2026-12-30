@@ -4,6 +4,7 @@ import { areaKeys, choiceBounds, continentAreas, everywhere, isTheme, knownLevel
 import { menuGuide } from "./menu-guide.ts";
 import { showUpdates } from "./updates.ts";
 import { scoreLabel } from "./score.ts";
+import { hideRecap, showRecap, type RecapRound } from "./recap.ts";
 import { loadStartHistory, rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
 import { curatedKey } from "./game/version.ts";
 import { startHints } from "./hints.ts";
@@ -34,6 +35,7 @@ const [route, query] = location.hash.slice(1).split("?");
 const challenge = route === "waar" ? new URLSearchParams(query).get("challenge") : null;
 let shared: WorldArea[] | undefined;
 const distances: number[] = [];
+const played: RecapRound[] = [];
 let today = new Date();
 let focus = worldAreas;
 const formats = createFormats();
@@ -249,6 +251,7 @@ async function next() {
   const start = useStreet ? await prepareStreet(target, true, random, daily || !!shared) : undefined;
   // Keep the previous answer and its inputs intact until the next lookup succeeds.
   pin = undefined;
+  hideRecap();
   comparison.replaceChildren();
   translatedText(guess, () => t("Kies een plek op de kaart"));
   translatedText(el("answer"), () => "");
@@ -292,7 +295,7 @@ async function next() {
 play.onclick = async () => {
   formats.prepareClock();
   today = new Date();
-  distances.length = 0;
+  distances.length = played.length = 0;
   targets = new Array(1);
   play.disabled = true;
   el("settings").inert = true;
@@ -366,6 +369,10 @@ function submit(expired: boolean) {
   });
   unfold();
   map.reveal(actual, pin, expired);
+  played.push({ title: () => t(title()), actual, pin, km: pin && km, ...help });
+  const current = round;
+  showRecap(played, targets.length, () => !useStreet ? t("Oefenronde") : daily ? t("De plek van vandaag")
+    : t("Ronde {round} / {total}", { round: current, total: targets.length }));
   const last = round === targets.length;
   const result = { title: title(), km, hints: help.hints, steps: help.steps, jumpCost: help.jumpCost, last, missed: !pin };
   if (!daily && !shared) formats.finish(result);
