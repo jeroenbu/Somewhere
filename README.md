@@ -144,4 +144,4 @@ The code and documentation are available under the [MIT licence](./LICENSE). It 
 
 The practice map uses public domain country boundaries from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) at a scale of 1:110 million, distributed via [world-atlas](https://github.com/topojson/world-atlas) under the [ISC licence](https://github.com/topojson/world-atlas/blob/master/LICENSE).
 
-The coastal illustration [coast.svg](./public/coast.svg) has been in this repository since the first version of the game. No separate source or licence is recorded for it. Check the rights before reusing it outside this project.
+The coastal illustration [coast.svg](./public/coast.svg) is an original drawing made for this project. No separate licence is recorded for it, so ask before reusing it elsewhere.
