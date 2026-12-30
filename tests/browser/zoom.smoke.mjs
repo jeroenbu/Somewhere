@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { launch } from "./browser.mjs";
 
-// The zoom challenge in a real round: every stage is a pin on the map.
+// The game modes with large feedback in a real round. In the zoom challenge every stage is a pin on the map.
 const server = await createServer({
   mode: "demo", cacheDir: "node_modules/.vite-zoom", server: { port: 0, strictPort: false, hmr: false },
   define: { "import.meta.env.VITE_GOOGLE_MAPS_KEY": JSON.stringify("test") },
@@ -51,7 +51,7 @@ try {
       await page.evaluate(name => { window.testMapClick = window[name]; }, name);
       await page.locator("#map").click({ position: { x: 30, y: 30 } });
     };
-    const guess = page.locator("#guess"), banner = page.locator(".zoom-banner");
+    const guess = page.locator("#guess"), banner = page.locator(".format-banner");
     assert.ok(await guess.isDisabled());
     assert.equal(await page.locator("#panel select, #panel input").count(), 0);
     await page.evaluate(() => { window.ocean = { lat: 30, lng: -40 }; });
@@ -87,6 +87,33 @@ try {
     const saved = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("somewhere.atlas.v1."))
       .map(key => JSON.parse(localStorage.getItem(key))));
     assert.deepEqual(saved.map(row => row.stages), [[1, 2]]);
+
+    // Warmer or colder: every guess gets an answer on the screen, the first one too.
+    await page.goto(url + "?again#waar");
+    await page.waitForSelector("#play");
+    await page.selectOption("#rounds", "1");
+    await page.selectOption("#format-mode", "temperature");
+    await page.evaluate(() => { window.useSearch = true; });
+    await page.click("#play");
+    await page.waitForFunction(() => !document.querySelector("#game").hidden && !document.querySelector("#hints").hidden);
+    await page.evaluate(() => {
+      const { location } = window.calls.searches.at(-1);
+      const { lat, lng } = location.toJSON?.() ?? location;
+      const off = degrees => ({ lat: lat + (lat > 0 ? -degrees : degrees), lng });
+      Object.assign(window, { far: off(30), near: off(2), farther: off(12) });
+    });
+    for (const [name, text] of [["far", /^IJskoud\s+Verplaats je speld/], ["near", /^Warmer!\s+Nu: warm/], ["farther", /^Kouder!\s+Nu: koud/]]) {
+      await pin(name);
+      assert.equal(await banner.count(), 0);
+      await guess.click();
+      assert.match(await banner.innerText(), text);
+      const box = await banner.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width, JSON.stringify(box));
+      // The panel keeps the feedback in view above the button.
+      const [kept, button] = [await page.locator(".format-stage strong").boundingBox(), await guess.boundingBox()];
+      assert.ok(kept.height > 10 && kept.y + kept.height <= button.y + 1, JSON.stringify([kept, button]));
+      if (shots) await page.screenshot({ path: `${shots}/heat-${width}-${name}.png` });
+    }
     assert.deepEqual(problems, []);
     await page.close();
     console.log("Zoom challenge", width, "OK");

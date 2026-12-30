@@ -8,7 +8,7 @@ import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
 import type { Level } from "../map-choice/choice.ts";
 import { hasOutlines, loadOutlines, placeOf, stageBounds, type PinPlace } from "./pin-place.ts";
-import { budgetFor, countryCode, regionLabel, attempts, FormatRound, rightAnswer, totals, zoomQuestions, type Result, type Mode, type Stage } from "./rules.ts";
+import { budgetFor, countryCode, regionLabel, attempts, FormatRound, heat, rightAnswer, totals, zoomQuestions, type Result, type Mode, type Stage } from "./rules.ts";
 import "./style.css";
 
 const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
@@ -85,16 +85,17 @@ export function createFormats() {
   }
   const status = document.createElement("span");
   status.setAttribute("role", "status");
-  const zoom = document.createElement("div");
-  zoom.className = "zoom-stage";
+  // What the player needs to know now, in large letters above the button.
+  const stage = document.createElement("div");
+  stage.className = "format-stage";
   const banner = document.createElement("div");
-  banner.className = "zoom-banner";
+  banner.className = "format-banner";
   // The panel announces the same text.
   banner.setAttribute("aria-hidden", "true");
   let pin: Point | undefined, under: PinPlace = {}, solution: PinPlace = {};
   let view: StageMap | undefined;
   let loading = false, turn = 0, hide: number | undefined;
-  zoom.setAttribute("aria-live", "polite");
+  stage.setAttribute("aria-live", "polite");
   const rows: Result[] = [];
   const details: (() => string)[] = [];
   let round: FormatRound | undefined;
@@ -125,7 +126,7 @@ export function createFormats() {
   function renderStatus() {
     const parts = [balance()];
     if (round?.mode === "temperature") {
-      parts.push(label("attempts") + " " + (round.guesses.length + 1) + "/" + attempts, label(round.feedback));
+      parts.push(label("attempts") + " " + (round.guesses.length + 1) + "/" + attempts, label("first"));
     }
     if (loading) parts.push(label("loading"));
     if (round?.mode === "zoom") {
@@ -164,8 +165,9 @@ export function createFormats() {
   }
 
   function ask() {
-    zoom.replaceChildren();
-    zoom.classList.toggle("found", !!round?.current && ready());
+    stage.replaceChildren();
+    stage.classList.toggle("found", !!round?.current && ready());
+    stage.classList.remove("heat");
     renderStatus();
     const question = round?.current;
     if (!question) return;
@@ -173,7 +175,36 @@ export function createFormats() {
     const caption = document.createElement("small"), value = document.createElement("strong");
     translatedText(caption, () => stageName(question));
     translatedText(value, () => ready() ? placeName(level, under) : prompt(level));
-    zoom.append(caption, value);
+    stage.append(caption, value);
+  }
+
+  // Large on the screen for a moment. The panel keeps the same news.
+  function announce(kind: string, title: () => string, detail: () => string) {
+    const heading = document.createElement("b"), note = document.createElement("span");
+    translatedText(heading, title);
+    translatedText(note, detail);
+    banner.className = "format-banner " + kind;
+    banner.replaceChildren(heading, note);
+    // Start the animation again when the next message follows quickly.
+    banner.remove();
+    document.getElementById("game")?.append(banner);
+    window.clearTimeout(hide);
+    hide = window.setTimeout(() => banner.remove(), 3500);
+  }
+
+  // The first guess has nothing to compare with, so it only tells how warm it is.
+  function showTemperature() {
+    const { feedback, guesses } = round!;
+    const warmth = heat(guesses.at(-1)!, halfScore), count = guesses.length;
+    const first = feedback === "first";
+    announce(first ? warmth : feedback,
+      () => first ? label(warmth) : label(feedback) + (feedback === "equal" ? "" : "!"),
+      () => first ? label("again") : label("now", label(warmth).toLocaleLowerCase(locale)));
+    const caption = document.createElement("small"), value = document.createElement("strong");
+    translatedText(caption, () => label("attempts") + " " + count);
+    translatedText(value, () => first ? label(warmth) : label(feedback) + " · " + label(warmth).toLocaleLowerCase(locale));
+    stage.classList.add("found", "heat");
+    stage.replaceChildren(caption, value);
   }
 
   function place(point: Point) {
@@ -191,16 +222,8 @@ export function createFormats() {
     if (!round!.choose(guess[level]!)) return;
     chosen[i] = guess;
     const right = isRight(i);
-    const heading = document.createElement("b"), note = document.createElement("span");
-    translatedText(heading, () => stageName({ level }) + ": " + placeName(level, solution));
-    translatedText(note, () => (right ? "✓ " : "✗ ") + (right ? label("right") : label("wrong", placeName(level, guess))));
-    banner.className = "zoom-banner " + (right ? "right" : "wrong");
-    banner.replaceChildren(heading, note);
-    // Start the animation again when the next stage follows quickly.
-    banner.remove();
-    document.getElementById("game")?.append(banner);
-    window.clearTimeout(hide);
-    hide = window.setTimeout(() => banner.remove(), 3500);
+    announce(right ? "right" : "wrong", () => stageName({ level }) + ": " + placeName(level, solution),
+      () => (right ? "✓ " : "✗ ") + (right ? label("right") : label("wrong", placeName(level, guess))));
     if (!right) pin = undefined;
     view?.zoom(stageBounds(level, solution), right);
     ask();
@@ -218,7 +241,7 @@ export function createFormats() {
     results.classList.remove("time-up");
     localize(results, () => results.replaceChildren());
     function start() {
-      panel.replaceChildren(status, zoom);
+      panel.replaceChildren(status, stage);
       const zooming = mode.value === "zoom";
       // Without outlines a pin finds its country but no region.
       const questions = zooming ? zoomQuestions(target, countries, known).filter(({ level }) => level !== "region" || hasOutlines()) : [];
@@ -290,7 +313,10 @@ export function createFormats() {
       return false;
     }
     const done = round.submit(point);
-    if (!done) renderStatus();
+    if (!done) {
+      renderStatus();
+      if (round.guesses.length) showTemperature();
+    }
     return done;
   }
 

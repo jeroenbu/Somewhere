@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FormatRound, attempts, budgetFor, regionLabel, totals, zoomQuestions } from "../../src/formats/rules.ts";
+import { FormatRound, attempts, budgetFor, heat, regionLabel, totals, zoomQuestions } from "../../src/formats/rules.ts";
 import { points } from "../../src/game/game.ts";
 import { pools, worldAreas } from "../../src/game/locations.ts";
 
@@ -23,6 +23,13 @@ test("temperature compares consecutive guesses against the original start", () =
   assert.equal(round.feedback, "colder");
   assert.equal(round.submit(pin(1)), false);
   assert.equal(round.guesses.length, attempts);
+});
+
+test("warmth follows the distance and the size of the map", () => {
+  const km = [0, 100, 250, 700, 2000, 9000];
+  const words = ["blazing", "hot", "warm", "lukewarm", "cold", "freezing"];
+  assert.deepEqual(km.map(km => heat(km, 250)), words);
+  assert.deepEqual(km.map(km => heat(km / 50, 5)), words);
 });
 
 test("classic, invalid and perfect guesses", () => {

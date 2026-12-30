@@ -76,6 +76,14 @@ export class FormatRound {
   }
 }
 
+// How warm a guess is, in words. It follows the points, so it suits the size of the map.
+export type Heat = "blazing" | "hot" | "warm" | "lukewarm" | "cold" | "freezing";
+export function heat(km: number, halfScore: number): Heat {
+  const score = points(km, 0, 0, halfScore);
+  return score >= 900 ? "blazing" : score >= 700 ? "hot" : score >= 500 ? "warm"
+    : score >= 250 ? "lukewarm" : score >= 100 ? "cold" : "freezing";
+}
+
 // Budgets are named after their distance on the World map. Smaller maps get the same
 // share of their own scale, rounded to a distance that reads easily.
 export function budgetFor(worldKm: number, halfScore: number) {

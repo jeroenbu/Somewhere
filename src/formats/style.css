@@ -6,15 +6,21 @@
 #settings > .formats label:last-of-type { margin-bottom: 0; }
 .formats select { min-width: 0; width: 100%; font-size: 16px; }
 .format-round, .format-results { font-size: 14px; overflow-wrap: anywhere; }
-.zoom-stage.found { margin-top: 6px; }
-.zoom-stage small { display: block; font-size: 14px; }
-.zoom-stage strong { display: block; font: normal 26px/1.2 Georgia, serif; }
-/* The button shows the same text. Screen readers hear it from here. */
-.zoom-stage:not(.found) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.format-stage.found { margin-top: 6px; }
+.format-stage small { display: block; font-size: 14px; }
+.format-stage strong { display: block; font: normal 26px/1.2 Georgia, serif; }
+/* Without an answer yet, the button shows the same text. Screen readers hear it from here. */
+.format-stage:not(.found) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-height: 480px) and (orientation: landscape) {
-  .zoom-stage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .format-stage:not(.heat) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* The last feedback takes the line of the keyboard shortcuts, the only one in view. */
+  .format-round:has(.heat) { display: flex; flex-direction: column; }
+  .format-stage.heat { order: -1; margin: 0; }
+  .format-stage.heat :is(small, strong) { display: inline; font: inherit; font-weight: 600; }
+  .format-stage.heat small { margin-right: 6px; }
+  #panel:has(.format-stage.heat) #shortcuts { display: none; }
 }
-.zoom-banner {
+.format-banner {
   position: absolute;
   z-index: 2;
   top: 24px;
@@ -31,13 +37,15 @@
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-.zoom-banner b { display: block; font: normal clamp(30px, 5vw, 56px)/1.1 Georgia, serif; letter-spacing: -.03em; }
-.zoom-banner span { display: block; margin-top: 4px; font-size: 18px; font-weight: 600; }
-.zoom-banner.right span { color: #8fd6c4; }
-.zoom-banner.wrong span { color: #ffc09f; }
+.format-banner b { display: block; font: normal clamp(30px, 5vw, 56px)/1.1 Georgia, serif; letter-spacing: -.03em; }
+.format-banner span { display: block; margin-top: 4px; font-size: 18px; font-weight: 600; }
+.format-banner.right span { color: #8fd6c4; }
+.format-banner.wrong span { color: #ffc09f; }
+.format-banner:is(.warmer, .warm, .hot, .blazing) { background: #8a2b12; }
+.format-banner:is(.colder, .cold, .freezing) { background: #174a7c; }
 @keyframes zoom-in { from { opacity: 0; transform: scale(.6); } }
 @media (prefers-reduced-motion: no-preference) {
-  .zoom-banner { animation: zoom-in .45s cubic-bezier(.2, 1.5, .4, 1); }
+  .format-banner { animation: zoom-in .45s cubic-bezier(.2, 1.5, .4, 1); }
 }
 .format-round .action { padding: 9px 16px; margin: 5px 0; }
 .format-results ol { margin: 6px 0; padding-left: 24px; }

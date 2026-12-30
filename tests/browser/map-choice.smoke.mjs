@@ -142,7 +142,7 @@ try {
       await page.evaluate(() => { window.useSearch = true; });
       await page.click("#play");
       await page.waitForSelector("#game:not([hidden])");
-      const question = await page.locator(".zoom-stage small").allInnerTexts();
+      const question = await page.locator(".format-stage small").allInnerTexts();
       const hints = [];
       while (await page.isEnabled("#hints button")) {
         await page.click("#hints button");

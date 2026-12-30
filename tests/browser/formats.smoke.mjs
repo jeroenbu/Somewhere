@@ -14,7 +14,7 @@ try {
     await page.route("**/*", route => {
       const target = route.request().url();
       if (target === url) return route.fulfill({ contentType: "text/html",
-        body: '<!doctype html><div id="settings"></div><div id="panel"><div id="answer"></div></div>' });
+        body: '<!doctype html><div id="game"><div id="settings"></div><div id="panel"><div id="answer"></div></div></div>' });
       return target.startsWith(url) ? route.continue() : route.abort();
     });
     await page.goto(url);
@@ -48,7 +48,7 @@ try {
     await page.evaluate(() => begin());
     // One pin can answer every stage. Each step names what it locks in.
     assert.deepEqual(await page.evaluate(() => stage("sea")), [false, "Zet je speld in het juiste werelddeel", false]);
-    assert.match(await page.innerText(".zoom-stage"), /Werelddeel\s+Zet je speld in het juiste werelddeel/);
+    assert.match(await page.innerText(".format-stage"), /Werelddeel\s+Zet je speld in het juiste werelddeel/);
     for (const name of ["Europa", "Nederland", "Noord-Holland"])
       assert.deepEqual(await page.evaluate(() => stage("NH")), [true, "Bevestig " + name, false]);
     assert.deepEqual(await page.evaluate(() => zooms.splice(0)), [true, true, true]);
@@ -58,7 +58,7 @@ try {
     assert.match(await page.innerText(".format-results"), /3\/3.*47 km/);
     // A map that gives everything away leaves only the pin and no count.
     await page.evaluate(() => formats.begin({ country: "NL", province: "Zeeland" }, { lat: 0, lng: 0 }, () => {}, "region"));
-    assert.equal(await page.locator(".zoom-stage *").count(), 0);
+    assert.equal(await page.locator(".format-stage *").count(), 0);
     assert.match(await page.innerText(".format-round"), /Kies nu de exacte plek/);
     assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
     await page.evaluate(() => { finish(true); });
@@ -67,9 +67,9 @@ try {
     await page.evaluate(() => { begin(); stage("FR"); stage("FR"); });
     assert.deepEqual(await page.evaluate(() => zooms.splice(0)), [true, false]);
     assert.match(await page.innerText(".format-round"), /✓ Werelddeel: Europa · ✗ Land: Nederland/);
-    assert.match(await page.innerText(".zoom-stage"), /Provincie\s+Zet je speld in de juiste streek/);
+    assert.match(await page.innerText(".format-stage"), /Provincie\s+Zet je speld in de juiste streek/);
     assert.deepEqual(await page.evaluate(() => stage("DE")), [false, "Zet je speld in Nederland", false]);
-    assert.match(await page.innerText(".zoom-stage"), /Zet je speld in Nederland/);
+    assert.match(await page.innerText(".format-stage"), /Zet je speld in Nederland/);
     assert.deepEqual(await page.evaluate(() => stage("ZE")), [true, "Bevestig Zeeland", false]);
     assert.match(await page.innerText(".format-round"), /✗ Provincie: Noord-Holland · Kies nu/);
     await page.evaluate(() => { formats.submit({ lat: 0, lng: 1 }); finish(false); });
@@ -79,11 +79,21 @@ try {
     await page.evaluate(() => {
       formats.prepareClock();
       begin();
-      formats.submit({ lat: 0, lng: 3 });
-      formats.submit({ lat: 0, lng: 2 });
+      formats.submit({ lat: 0, lng: 60 });
     });
-    assert.match(await page.innerText(".format-round"), /Warmer/);
-    assert.doesNotMatch(await page.innerText(".format-round [role=status]"), /Warmer.*km/);
+    // The first guess already says how warm it is.
+    const banner = page.locator(".format-banner");
+    assert.match(await banner.innerText(), /IJskoud\s+Verplaats je speld: warmer of kouder\?/);
+    assert.match(await page.innerText(".format-stage"), /Gok 1\s+IJskoud/);
+    await page.evaluate(() => formats.submit({ lat: 0, lng: 2 }));
+    assert.match(await banner.innerText(), /Warmer!\s+Nu: warm/);
+    assert.match(await page.innerText(".format-round"), /Gok 3\/4 · De laatste gok telt\s+Gok 2\s+Warmer · warm/);
+    await page.evaluate(() => formats.place({ lat: 0, lng: 9 }));
+    assert.equal(await banner.count(), 0);
+    assert.match(await page.innerText(".format-stage"), /Warmer · warm/);
+    await page.evaluate(() => formats.submit({ lat: 0, lng: 9 }));
+    assert.match(await banner.innerText(), /Kouder!\s+Nu: koud/);
+    assert.doesNotMatch(await page.innerText(".format-stage"), /km/);
     await page.evaluate(async () => (await import("/src/i18n/i18n.ts")).setLanguage("en"));
     assert.equal(await page.innerText(".format-results"), "");
     const timer = page.locator(".countdown");
