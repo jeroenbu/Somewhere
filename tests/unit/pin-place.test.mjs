@@ -55,9 +55,11 @@ test("a pin in a border town counts for the right side", async () => {
   assert.ok(border.length > 50);
   assert.deepEqual(wrong.map(area => area.title), []);
   // Where simplified outlines overlap, the place that is asked for wins.
-  const aachen = { lat: 50.88205, lng: 6.07418 };
-  const german = placeOf(aachen, { country: "DE" });
-  assert.equal(german.country, "DE");
+  const kerkrade = { lat: 50.88205, lng: 6.07418 };
+  assert.equal(placeOf(kerkrade, { country: "DE" }).country, "DE");
+  // Piedras Negras lies in the simplified outline of Texas, but the atlas knows better.
+  const start = { lat: 28.7099, lng: -100.4707 };
+  assert.equal(placeOf(start, { country: "MX" }).country, "MX");
 });
 
 test("each stage has a view of its own", async () => {

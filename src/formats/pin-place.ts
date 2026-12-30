@@ -57,7 +57,7 @@ export function placeOf(point: Point, expected: PinPlace = {}): PinPlace {
   const local = regions.filter(area => area.country === expected.country);
   let region: Region | undefined = local.find(area => area.names.includes(expected.region!)) ?? local[0];
   let dutch = region ? undefined : dutchAreas.find(area => area.province === expected.region) ?? dutchAreas[0];
-  if (!dutch) region ??= regions[0];
+  if (!dutch && (!expected.country || !regions[0] || countryAt(point) !== expected.country)) region ??= regions[0];
   const country = region?.country ?? (dutch ? "NL" : countryAt(point));
   if (!country) return { continent: continentNear(point) };
   if (!region && !dutch && outlines) {

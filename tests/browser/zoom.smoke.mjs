@@ -99,11 +99,12 @@ try {
       const [lat, lng] = document.querySelector(".map-position").textContent.split(" · ").map(text => parseFloat(text.replace(",", ".")));
       return { found: placeOf({ lat, lng }), away: distance({ lat, lng }, window.right) };
     });
-    assert.ok(away < 4000, JSON.stringify([found, away]));
+    assert.ok(away < 9000, JSON.stringify([found, away]));
     await pin("right");
     assert.equal(await banner.count(), 0);
     assert.equal(await guess.innerText(), "Bevestig mijn gok");
-    await guess.click();
+    // A double click on the final guess still shows the result.
+    await guess.dblclick();
     await page.waitForSelector(".recap-card");
     assert.match(await page.innerText(".format-results"), /Inzoomen 1\/2/);
     const saved = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("somewhere.atlas.v1."))

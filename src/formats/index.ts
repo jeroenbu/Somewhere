@@ -257,7 +257,8 @@ export function createFormats() {
     results.classList.remove("time-up");
     localize(results, () => results.replaceChildren());
     function start() {
-      news.replaceChildren();
+      // Also forget how to translate the last result: it would name the new answer.
+      translatedText(news, () => "");
       panel.replaceChildren(status, stage, news);
       const zooming = mode.value === "zoom";
       // Without outlines a pin finds its country but no region.

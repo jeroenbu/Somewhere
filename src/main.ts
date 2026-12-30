@@ -251,7 +251,7 @@ function viewerFailed(error: StreetError) {
 const equator = { lat: 0, lng: 0 };
 let origin: Point = equator;
 let dropped: Point | undefined;
-// A right pin stays, so the button works again at once. A double click may not answer the next stage too.
+// The button works again at once after an answer. A second click may not answer the next stage too.
 let settled = 0;
 guess.addEventListener("keydown", event => { if (event.repeat && event.key === "Enter") event.preventDefault(); });
 function place(p: Point) {
@@ -265,7 +265,10 @@ function place(p: Point) {
 }
 function refreshGuess() {
   if (phase !== "guess") return;
-  guess.disabled = !pin || !formats.ready();
+  const disabled = !pin || !formats.ready();
+  // Switching off the button would leave the keyboard nowhere.
+  if (disabled && document.activeElement === guess) el("map").focus({ preventScroll: true });
+  guess.disabled = disabled;
   translatedText(guess, () => formats.action() ?? t(guess.disabled ? "Kies een plek op de kaart" : "Bevestig mijn gok"));
 }
 async function next() {
@@ -334,8 +337,6 @@ async function next() {
         map.mark(undefined);
         if (area) origin = { lat: (area.south + area.north) / 2,
           lng: ((area.west + (area.east - area.west + 360) % 360 / 2 + 540) % 360) - 180 };
-        // The button switches off, which would leave the keyboard nowhere.
-        if (document.activeElement === guess) el("map").focus({ preventScroll: true });
       }
       if (area) map.zoom(area, keepPin);
     },
@@ -390,7 +391,8 @@ play.onclick = async () => {
     fail(error);
   }
 };
-guess.onclick = () => submit(false);
+// The second half of a double click on the final guess would skip the result.
+guess.onclick = event => { if (phase !== "answer" || event.detail < 2) submit(false); };
 function submit(expired: boolean) {
   if (expired && phase !== "guess") return;
   if (phase === "answer") {

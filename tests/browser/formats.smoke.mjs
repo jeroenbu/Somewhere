@@ -56,6 +56,16 @@ try {
     assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
     await page.evaluate(() => finish(false));
     assert.match(await page.innerText(".format-results"), /3\/3.*47 km/);
+    // A new round forgets the last result, also when the language changes.
+    await page.evaluate(async () => {
+      begin();
+      const { setLanguage } = await import("/src/i18n/i18n.ts");
+      setLanguage("en");
+      window.leak = document.querySelector(".format-news").textContent;
+      setLanguage("nl");
+      formats.dispose();
+    });
+    assert.equal(await page.evaluate(() => leak), "");
     // A map that gives everything away leaves only the pin and no count.
     await page.evaluate(() => formats.begin({ country: "NL", province: "Zeeland" }, { lat: 0, lng: 0 }, () => {}, "region"));
     assert.equal(await page.locator(".format-stage *").count(), 0);
