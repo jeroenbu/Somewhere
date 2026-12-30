@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FormatRound, attempts, totals, zoomQuestions } from "../../src/formats/rules.ts";
+import { FormatRound, attempts, regionLabel, totals, zoomQuestions } from "../../src/formats/rules.ts";
 import { points } from "../../src/game/game.ts";
 import { pools, worldAreas } from "../../src/game/locations.ts";
 
@@ -55,6 +57,13 @@ test("zoom skips the stages that the chosen map gives away", () => {
   assert.deepEqual(asked("region"), []);
   const round = new FormatRound("zoom", pin(0), zoomQuestions(place, countries, "region"));
   assert.equal(round.submit(pin(1)), true);
+});
+
+test("zoom names the level it wants where a wider region exists", () => {
+  const { regions } = JSON.parse(gunzipSync(readFileSync("data/area-index.bin")));
+  for (const country of new Set(regions.filter(region => region.parent).map(region => region.country)))
+    assert.notEqual(regionLabel(country), "region", country);
+  assert.deepEqual(["FR", "IT", "NL", "DE", undefined].map(regionLabel), ["department", "province", "province", "region", "region"]);
 });
 
 test("zoom accepts a region under every name the interface shows", () => {

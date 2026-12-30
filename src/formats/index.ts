@@ -7,7 +7,7 @@ import { locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
 import type { Level } from "../map-choice/choice.ts";
-import { attempts, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
+import { countryCode, regionLabel, attempts, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
 import "./style.css";
 
 const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
@@ -105,7 +105,10 @@ export function createFormats() {
     if (!question) return;
     const field = document.createElement("label");
     const caption = document.createElement("span");
-    translatedText(caption, () => label(question.level));
+    // Follow the country the player chose: the right one would give the answer away.
+    const stage = round!.questions.findIndex(({ level }) => level === "country");
+    const country = stage < 0 ? countryCode(place!, countries) : round!.choices[stage];
+    translatedText(caption, () => label(question.level === "region" ? regionLabel(country) : question.level));
     const input = document.createElement(question.level === "region" ? "input" : "select");
     if (input instanceof HTMLSelectElement) {
       const keys = question.level === "country" ? [...countries.keys()] : Object.keys(continents);
@@ -204,7 +207,8 @@ export function createFormats() {
     const timedOut = expired;
     dispose();
     rows.push(result);
-    const region = place?.regionNames;
+    const target = place;
+    const region = target?.regionNames;
     const report = () => {
       const parts = timedOut ? [label("expired")] : [];
       if (played.mode === "temperature" && played.guesses.length) parts.push(label("temperature") + " · " + played.guesses.map(km).join(" → "));
@@ -215,7 +219,7 @@ export function createFormats() {
           // A typed region stays as the player wrote it.
           const correct = level !== "region" ? name(answer)
             : regionName(region) ?? t(answer);
-          parts.push(label(level) + " · " + (choice ? level === "region" ? choice : name(choice) : "—") + " → " + correct);
+          parts.push(label(level === "region" ? regionLabel(countryCode(target!, countries)) : level) + " · " + (choice ? level === "region" ? choice : name(choice) : "—") + " → " + correct);
         });
       }
       return parts.join(" · ");

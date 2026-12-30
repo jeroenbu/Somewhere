@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 
 const server = await createServer({
@@ -8,7 +8,7 @@ const server = await createServer({
   define: { "import.meta.env.VITE_GOOGLE_MAPS_KEY": JSON.stringify("test") },
   resolve: { alias: { "@googlemaps/js-api-loader": fileURLToPath(new URL("./maps.mock.mjs", import.meta.url)) } },
 });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 try {
   await server.listen();
   const url = server.resolvedUrls.local[0];
@@ -161,7 +161,7 @@ try {
     // Zoom only asks what the map leaves open, down to nothing but the pin.
     for (const [keys, expected] of [
       [["Wereld"], ["Werelddeel"]], [["K:Asia", "K:Asia"], ["Land"]],
-      [["K:Europe", "C:IT", "R:IT:Toscana"], ["Regio of provincie"]],
+      [["K:Europe", "C:IT", "R:IT:Toscana"], ["Provincie"]],
       [["K:Europe", "C:BE", "R:BE:Capital Region"], []],
       [["K:Europe", "C:NL", "P:Zeeland"], []], [["Mijn gebieden", "L:trip"], []],
     ]) assert.deepEqual((await play("Zoom", keys, { mode: "zoom" })).question, expected, keys.join());

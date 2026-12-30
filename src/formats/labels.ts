@@ -16,6 +16,8 @@ const labels = {
   continent: ["Werelddeel", "Continent", "Kontinent", "Continent"],
   country: ["Land", "Country", "Land", "Pays"],
   region: ["Regio of provincie", "Region or province", "Region oder Provinz", "Région ou province"],
+  province: ["Provincie", "Province", "Provinz", "Province"],
+  department: ["Departement", "Department", "Departement", "Département"],
   exact: ["Kies nu de exacte plek", "Now pin the exact spot", "Jetzt den genauen Ort markieren", "Indiquez le lieu exact"],
   next: ["Verder", "Next", "Weiter", "Suivant"],
   remaining: ["Over", "Remaining", "Übrig", "Restant"],

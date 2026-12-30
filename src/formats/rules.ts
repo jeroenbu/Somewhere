@@ -28,6 +28,10 @@ export function zoomQuestions(place: Place, countries: Map<string, string>, know
   return questions.filter(question => levels.indexOf(question.level) > levels.indexOf(known));
 }
 
+// Some countries have a wider region above the one that counts, such as Toscana above Siena.
+export const regionLabel = (country?: string) => country === "FR" ? "department"
+  : ["BE", "IT", "NL"].includes(country!) ? "province" : "region";
+
 // "Cork (city)" is also answered by "Cork".
 const spellings = (name: string) => [normalize(name), normalize(name.replace(/\(.*\)/, ""))];
 export function rightAnswer({ answer, names }: Question, choice: string) {

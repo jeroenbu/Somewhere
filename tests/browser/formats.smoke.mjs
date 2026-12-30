@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
 
@@ -6,7 +6,7 @@ const server = await createServer({ mode: "demo", cacheDir: "node_modules/.vite-
   server: { port: 0, hmr: false } });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 try {
   for (const width of [360, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 780 } });
@@ -53,6 +53,15 @@ try {
     assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
     await page.evaluate(() => { finish(true); });
     assert.doesNotMatch(await page.innerText(".format-results"), /Inzoomen 0/);
+    // The question names the level of the chosen country and never hints at the right one.
+    for (const [chosen, caption] of [["FR", "Departement"], ["DE", "Regio of provincie"]]) {
+      await page.evaluate(() => begin());
+      for (const value of ["Europe", chosen]) {
+        await page.selectOption(".format-round select", value);
+        await page.click(".format-round button");
+      }
+      assert.equal(await page.innerText(".format-round label span"), caption);
+    }
     await page.evaluate(() => { begin(); });
     for (const value of ["Europe", "NL"]) {
       await page.selectOption(".format-round select", value);
