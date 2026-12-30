@@ -8,6 +8,16 @@ const server = await createServer({ mode: "demo", cacheDir: "node_modules/.vite-
   server: { port: 0, strictPort: false, hmr: false } });
 const browser = await launch();
 
+// Answer until one is wrong, so the right and the wrong option both show their colours.
+async function answerWrong(page) {
+  for (let i = 0; i < 30; i++) {
+    await page.locator(".quiz-options button").first().click();
+    if (await page.locator(".quiz-options .wrong").count()) return;
+    await page.click(".quiz-next");
+  }
+  assert.fail("Every quiz answer was right");
+}
+
 const views = [
   ["menu", "", []],
   ["where", "waar", []],
@@ -30,6 +40,7 @@ const views = [
     page => page.locator("#module select").last().selectOption({ index: 3 })]],
   ["atlas journal", "atlas", [page => page.click('[data-view="journal"]')]],
   ["atlas quiz", "atlas", [page => page.click('[data-view="quiz"]')]],
+  ["atlas quiz answered", "atlas", [page => page.click('[data-view="quiz"]'), page => answerWrong(page)]],
   ["group", "groep", []],
   ["challenges", "uitdaging", []],
   ["settings", "instellingen", []],
@@ -91,7 +102,8 @@ function audit() {
     const size = parseFloat(style.fontSize);
     const large = size >= 24 || (size >= 18.6 && Number(style.fontWeight) >= 700);
     const value = ratio(shown, colour);
-    const disabled = element.closest(":disabled, [aria-disabled=true]");
+    // An answered quiz disables its options, but they still have to be read.
+    const disabled = element.closest(":disabled, [aria-disabled=true]") && !element.closest(".quiz-options");
     if (!disabled && value < (large ? 3 : 4.5)) {
       problems.push(`${value.toFixed(2)} ${element.tagName.toLowerCase()}${element.id ? "#" + element.id : ""}${element.className && typeof element.className === "string" ? "." + element.className.split(" ")[0] : ""} "${text.textContent.trim().slice(0, 40)}"`);
     }

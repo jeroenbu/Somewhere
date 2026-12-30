@@ -236,7 +236,8 @@
 [data-theme=dark] .learn-hint { background: var(--surface); }
 [data-theme=dark] .learn-places [aria-current=true] { background: var(--surface); }
 [data-theme=dark] .learn-compare-list .differs { background: #4a3a30; }
-[data-theme=dark] :is(.quiz-options .correct, .quiz-options .wrong) { color: #153e3d; }
+[data-theme=dark] .learn .quiz-options .correct { color: #153e3d; background: #d8ecdf; border-color: #8fd6c4; }
+[data-theme=dark] .learn .quiz-options .wrong { color: #153e3d; background: #fbe3dc; border-color: var(--accent); }
 [data-theme=dark] .log-tabs { border-color: #fff8e947; }
 [data-theme=dark] .log-tabs button { color: var(--ink); }
 [data-theme=dark] .log-tabs [aria-selected=true] { color: var(--paper); background: var(--ink); border-bottom-color: var(--accent); }
