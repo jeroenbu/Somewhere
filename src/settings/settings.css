@@ -46,6 +46,7 @@ html[data-theme=dark] body {
   background: var(--paper);
   color: var(--ink);
 }
+[data-theme=dark] #panel #guess:disabled { background: #1b5e56; color: #fff8e9a6; }
 [data-theme=dark] .menu-options::before { background: var(--paper); }
 [data-theme=dark] :is(.menu-guide, #menu .menu-tools) { color: var(--ink); }
 [data-theme=dark] #menu .menu-tools .menu-option:last-of-type a { border-color: #fff8e94d; }

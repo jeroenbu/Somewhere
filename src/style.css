@@ -410,6 +410,8 @@ input {
 #panel.expanded { width: 94vw; }
 #panel.expanded #map { height: min(58dvh, calc(100dvh - 320px)); min-height: 120px; }
 #panel #guess { position: sticky; bottom: 0; z-index: 1; }
+/* Opaque, because the panel scrolls below it. */
+#panel #guess:disabled { opacity: 1; background: #7f9b98; }
 :root { --focus: #c4482a; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A field inside a card marks the card instead of drawing a box within it. */

@@ -8,7 +8,7 @@ export type PinPlace = { continent?: string; country?: string; region?: string; 
 
 // Countries outside the game still have a continent when a pin lands there.
 const elsewhere = {
-  Europe: "AD AL AX BA BY CY FO GG GI IM JE LI LU MC MD ME MK MT RU SM UA VA XK",
+  Europe: "AD AL AX BA BY CY FO GG GI IM JE LI LU MC MD ME MK MT RU SM UA VA",
   Asia: "AE AF AM AZ BD BH BN BT CN GE HK IL IO IQ IR JO KG KH KP KR KW KZ LA LB LK MM MN MO MV NP OM PK PS QA SA SY TJ TL TM TR UZ VN YE",
   Africa: "AO BF BI BJ CD CF CG CI CM CV DJ DZ EG EH ER ET GA GM GN GQ GW KM LR LY MA MG ML MR MU MW MZ NA NE RW SC SD SH SL SO SS ST TD TG TN TZ UG ZM ZW",
   NorthAmerica: "AG AI AW BB BL BM BS BZ CR CU CW DM DO GD GL HN HT JM KN KY LC MF MS NI PM PR SV SX TC TT VC VG VI",
@@ -29,26 +29,41 @@ export async function loadOutlines() {
 export const hasOutlines = () => !!outlines;
 
 // Outlines are simplified, so a pin on the coast can fall just outside its region.
-function nearestRegion(country: string, point: Point) {
+function nearest<T extends { boundary: number[][] }>(areas: T[], point: Point) {
   const near = .3, wide = Math.cos(point.lat * Math.PI / 180);
-  let best: Region | undefined, least = near * near;
-  for (const region of outlines!.regions) {
-    if (region.country !== country) continue;
-    for (const ring of region.boundary) for (let i = 0; i < ring.length; i += 2) {
-      const gap = ((ring[i] / 1e5 - point.lng) * wide) ** 2 + (ring[i + 1] / 1e5 - point.lat) ** 2;
-      if (gap < least) { least = gap; best = region; }
-    }
+  let best: T | undefined, least = near * near;
+  for (const area of areas) for (const ring of area.boundary) for (let i = 0; i < ring.length; i += 2) {
+    const gap = ((ring[i] / 1e5 - point.lng) * wide) ** 2 + (ring[i + 1] / 1e5 - point.lat) ** 2;
+    if (gap < least) { least = gap; best = area; }
   }
   return best;
 }
 
-export function placeOf(point: Point): PinPlace {
-  let region = outlines?.regions.find(area => insideArea(area, point));
+// The maps leave a few places without a country, such as Kosovo and the centre of Istanbul.
+// Their surroundings still tell the continent.
+function continentNear({ lat, lng }: Point) {
+  for (const gap of [.15, .3, .6]) for (const [dy, dx] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+    const country = countryAt({ lat: lat + dy * gap, lng: lng + dx * gap });
+    if (country) return continents.get(country);
+  }
+}
+
+// Simplified outlines overlap along a border. There the expected place wins, so a pin on
+// the right spot is never wrong. Otherwise the Dutch outlines go first: they have more detail.
+export function placeOf(point: Point, expected: PinPlace = {}): PinPlace {
+  const regions = outlines?.regions.filter(area => insideArea(area, point)) ?? [];
   const near = point.lat > 50.7 && point.lat < 53.7 && point.lng > 3.2 && point.lng < 7.3;
-  const dutch = region || !near ? undefined : outlines?.dutch.find(area => insideArea(area, point));
+  const dutchAreas = near ? outlines?.dutch.filter(area => insideArea(area, point)) ?? [] : [];
+  const local = regions.filter(area => area.country === expected.country);
+  let region: Region | undefined = local.find(area => area.names.includes(expected.region!)) ?? local[0];
+  let dutch = region ? undefined : dutchAreas.find(area => area.province === expected.region) ?? dutchAreas[0];
+  if (!dutch) region ??= regions[0];
   const country = region?.country ?? (dutch ? "NL" : countryAt(point));
-  if (!country) return {};
-  if (!region && !dutch && outlines) region = nearestRegion(country, point);
+  if (!country) return { continent: continentNear(point) };
+  if (!region && !dutch && outlines) {
+    if (country === "NL") dutch = nearest(outlines.dutch, point);
+    else region = nearest(outlines.regions.filter(area => area.country === country), point);
+  }
   return { country, region: region?.names[0] ?? dutch?.province, regionNames: region?.names,
     // Most of Russia lies beyond the Urals.
     continent: country === "RU" && (point.lng > 60 || point.lng < 0) ? "Asia" : continents.get(country) };

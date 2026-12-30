@@ -154,7 +154,7 @@ async function openPage() {
     return;
   }
   if (daily || route === "waar" || route === "oefenen") {
-    unfold = mapControls(preferences().largeMap, place, () => pin);
+    unfold = mapControls(preferences().largeMap, place, () => pin, () => origin);
     if (challenge !== null) {
       el("settings").hidden = true;
       translatedText(el("start").querySelector("h1")!, () => t("Gedeelde reis"));
@@ -246,9 +246,19 @@ function viewerFailed(error: StreetError) {
   if (phase === "guess") retry(error);
   else retryNotice.textContent = error.message;
 }
+// A wrong stage takes the pin away. The arrow keys then start in the area just shown, and
+// the pin still counts when time runs out.
+const equator = { lat: 0, lng: 0 };
+let origin: Point = equator;
+let dropped: Point | undefined;
+// A right pin stays, so the button works again at once. A double click may not answer the next stage too.
+let settled = 0;
+guess.addEventListener("keydown", event => { if (event.repeat && event.key === "Enter") event.preventDefault(); });
 function place(p: Point) {
   if (phase !== "guess") return;
   pin = p;
+  dropped = undefined;
+  settled = 0;
   map.mark(p);
   formats.place(p);
   refreshGuess();
@@ -274,7 +284,8 @@ async function next() {
   if (!daily && !shared) await formats.prepare();
   const start = useStreet ? await prepareStreet(target, true, random, daily || !!shared, undefined, separationOf(halfScore)) : undefined;
   // Keep the previous answer and its inputs intact until the next lookup succeeds.
-  pin = undefined;
+  pin = dropped = undefined;
+  origin = equator;
   hideRecap();
   comparison.replaceChildren();
   translatedText(guess, () => t("Kies een plek op de kaart"));
@@ -318,10 +329,15 @@ async function next() {
     refresh: refreshGuess,
     zoom(area, keepPin) {
       if (!keepPin) {
+        dropped = pin;
         pin = undefined;
         map.mark(undefined);
+        if (area) origin = { lat: (area.south + area.north) / 2,
+          lng: ((area.west + (area.east - area.west + 360) % 360 / 2 + 540) % 360) - 180 };
+        // The button switches off, which would leave the keyboard nowhere.
+        if (document.activeElement === guess) el("map").focus({ preventScroll: true });
       }
-      if (area) map.zoom(area);
+      if (area) map.zoom(area, keepPin);
     },
   });
 }
@@ -382,7 +398,12 @@ function submit(expired: boolean) {
     else next().catch(retry);
     return;
   }
-  if (phase !== "guess" || (!expired && (!pin || (!daily && !shared && !formats.submit(pin))))) return;
+  if (phase !== "guess" || !expired && (!pin || performance.now() < settled)) return;
+  if (!expired && !daily && !shared && !formats.submit(pin!)) {
+    settled = performance.now() + 500;
+    return;
+  }
+  if (!pin && dropped) map.mark(pin = dropped);
   el("hints").hidden = true;
   street?.stopTracking();
   phase = "answer";

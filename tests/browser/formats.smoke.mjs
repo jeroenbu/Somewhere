@@ -68,8 +68,8 @@ try {
     assert.deepEqual(await page.evaluate(() => zooms.splice(0)), [true, false]);
     assert.match(await page.innerText(".format-round"), /✓ Werelddeel: Europa · ✗ Land: Nederland/);
     assert.match(await page.innerText(".format-stage"), /Provincie\s+Zet je speld in de juiste streek/);
-    assert.deepEqual(await page.evaluate(() => stage("DE")), [false, "Zet je speld in Nederland", false]);
-    assert.match(await page.innerText(".format-stage"), /Zet je speld in Nederland/);
+    assert.deepEqual(await page.evaluate(() => stage("DE")), [false, "Zet je speld hier: Nederland", false]);
+    assert.match(await page.innerText(".format-stage"), /Zet je speld hier: Nederland/);
     assert.deepEqual(await page.evaluate(() => stage("ZE")), [true, "Bevestig Zeeland", false]);
     assert.match(await page.innerText(".format-round"), /✗ Provincie: Noord-Holland · Kies nu/);
     await page.evaluate(() => { formats.submit({ lat: 0, lng: 1 }); finish(false); });

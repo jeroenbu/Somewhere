@@ -6,8 +6,8 @@ import { t, translatedText, localize, locale } from "./i18n/i18n.ts";
 type Bounds = { west: number; east: number; north: number; south: number };
 export interface GuessMap {
   start(bounds?: Bounds): void;
-  // Closer in on a part of the map, unless the player already looks closer.
-  zoom(bounds: Bounds): void;
+  // Closer in on a part of the map. With keep, players who already look closer keep their view.
+  zoom(bounds: Bounds, keep: boolean): void;
   mark(pin: Point | undefined): void;
   reveal(actual: Point, pin?: Point, overview?: boolean): void;
 }
@@ -39,10 +39,10 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
       if (bounds) map.fitBounds(bounds, 28);
       else centreGuessMap(map);
     },
-    zoom(bounds) {
+    zoom(bounds, keep) {
       const view = map.getBounds()?.toJSON();
       const span = ({ west, east }: Bounds) => (east - west + 360) % 360;
-      const inside = view && view.south >= bounds.south && view.north <= bounds.north
+      const inside = keep && view && view.south >= bounds.south && view.north <= bounds.north
         && (view.west - bounds.west + 360) % 360 + span(view) <= span(bounds);
       if (!inside) map.fitBounds(bounds, 28);
     },
@@ -78,7 +78,8 @@ export function illustratedGuessMap(root: HTMLElement, place: (point: Point) => 
   };
 }
 
-export function mapControls(large: boolean, place: (point: Point) => void, current: () => Point | undefined) {
+export function mapControls(large: boolean, place: (point: Point) => void, current: () => Point | undefined,
+  origin: () => Point = () => ({ lat: 0, lng: 0 })) {
   const root = document.getElementById("map")!;
   root.tabIndex = 0;
   root.setAttribute("role", "group");
@@ -99,7 +100,7 @@ export function mapControls(large: boolean, place: (point: Point) => void, curre
     const dy = Number(event.key === "ArrowUp") - Number(event.key === "ArrowDown");
     if (!dx && !dy) return;
     event.preventDefault();
-    const pin = current() ?? { lat: 0, lng: 0 };
+    const pin = current() ?? origin();
     place({ lat: Math.max(-90, Math.min(90, pin.lat + dy * step)), lng: ((pin.lng + dx * step + 540) % 360) - 180 });
     const point = current();
     if (point) translatedText(coordinates, () => [point.lat, point.lng]

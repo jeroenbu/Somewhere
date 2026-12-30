@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { worldAreas } from "../../src/game/locations.ts";
+import { loadNetherlands, worldAreas } from "../../src/game/locations.ts";
 import { countryShapes } from "../../src/learning/countries.ts";
 import { hasOutlines, loadOutlines, placeOf, stageBounds } from "../../src/formats/pin-place.ts";
 
@@ -34,10 +34,30 @@ test("outlines add the region and settle the border", async () => {
   assert.deepEqual(spot(50.93, 5.34).slice(0, 2), ["Europe", "BE"]);
   assert.deepEqual(spot(43.318, 11.331), ["Europe", "IT", "Siena"]);
   assert.deepEqual(spot(30, -40), [undefined, undefined, undefined]);
+  // Kosovo is not on the maps as a country, but it does lie in Europe.
+  assert.deepEqual(spot(42.6, 21.1), ["Europe", undefined, undefined]);
+  // On the water the nearest province counts.
+  assert.deepEqual(spot(52.6, 5.2), ["Europe", "NL", "Noord-Holland"]);
   // Nearly every catalogued place lies in the country it belongs to.
   const sample = worldAreas.filter((_, i) => i % 12 === 0);
   const wrong = sample.filter(area => placeOf(area).country !== area.country);
   assert.ok(wrong.length <= sample.length / 100, wrong.map(area => area.country + " " + area.title).join());
+});
+
+test("a pin in a border town counts for the right side", async () => {
+  await load();
+  assert.deepEqual(spot(50.88205, 6.07418), ["Europe", "NL", "Limburg"]);
+  const real = globalThis.fetch;
+  globalThis.fetch = async url => new Response(readFileSync(url));
+  const areas = await loadNetherlands().finally(() => { globalThis.fetch = real; });
+  const border = areas.filter(area => area.lng > 5.98 && area.lat < 50.95);
+  const wrong = border.filter(area => placeOf(area).country !== "NL");
+  assert.ok(border.length > 50);
+  assert.deepEqual(wrong.map(area => area.title), []);
+  // Where simplified outlines overlap, the place that is asked for wins.
+  const aachen = { lat: 50.88205, lng: 6.07418 };
+  const german = placeOf(aachen, { country: "DE" });
+  assert.equal(german.country, "DE");
 });
 
 test("each stage has a view of its own", async () => {

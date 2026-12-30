@@ -76,26 +76,31 @@ export function createFormats() {
   const results = document.createElement("div");
   results.className = "format-results";
   const clock = countdown();
-  // Load the outlines before the clock starts to run.
+  // Load the outlines before the clock starts to run. The detailed atlas knows the small countries.
   async function prepare() {
-    if (mode.value === "zoom" && !hasOutlines()) await loadOutlines().catch(() => { /* The coarse map then serves. */ });
+    if (mode.value !== "zoom") return;
+    await Promise.all([
+      !hasOutlines() && loadOutlines().catch(() => { /* The coarse map then serves. */ }),
+      import("../learning/detail.ts").then(({ prepareAtlas }) => prepareAtlas()).catch(() => {}),
+    ]);
   }
   function prepareClock() {
     if (+timer.value) clock.prepare();
   }
   const status = document.createElement("span");
-  status.setAttribute("role", "status");
+  // For screen readers: each result once and in words. The visible texts repeat it.
+  const news = document.createElement("div");
+  news.className = "format-news";
+  news.setAttribute("role", "status");
   // What the player needs to know now, in large letters above the button.
   const stage = document.createElement("div");
   stage.className = "format-stage";
   const banner = document.createElement("div");
   banner.className = "format-banner";
-  // The panel announces the same text.
   banner.setAttribute("aria-hidden", "true");
   let pin: Point | undefined, under: PinPlace = {}, solution: PinPlace = {};
   let view: StageMap | undefined;
   let loading = false, turn = 0, hide: number | undefined;
-  stage.setAttribute("aria-live", "polite");
   const rows: Result[] = [];
   const details: (() => string)[] = [];
   let round: FormatRound | undefined;
@@ -134,6 +139,7 @@ export function createFormats() {
       if (!round.current) parts.push(label("exact"));
     }
     status.textContent = parts.filter(Boolean).join(" · ");
+    if (loading) news.textContent = label("loading");
   }
   localize(status, renderStatus);
 
@@ -160,16 +166,21 @@ export function createFormats() {
 
   function prompt(level: Stage) {
     // Outside the known part of the map, say where to look.
-    if (pin && level !== "continent" && under.country) return label("pinWithin", placeName(level === "country" ? "continent" : "country", solution));
+    const inside = under.country === solution.country || level === "country" && under.continent === solution.continent;
+    if (pin && level !== "continent" && under.country && !inside) return label("pinWithin", placeName(level === "country" ? "continent" : "country", solution));
     return label(level === "continent" ? "pinContinent" : level === "country" ? "pinCountry" : "pinRegion");
   }
 
   function ask() {
-    stage.replaceChildren();
-    stage.classList.toggle("found", !!round?.current && ready());
-    stage.classList.remove("heat");
     renderStatus();
     const question = round?.current;
+    const text = question && [stageName(question), ready() ? placeName(question.level, under) : prompt(question.level)];
+    // Rewriting the same text would make a screen reader repeat it for every step of the pin.
+    if (text && text.join() === Array.from(stage.children, row => row.textContent).join()) return;
+    stage.replaceChildren();
+    stage.classList.toggle("found", !!question && ready());
+    stage.classList.remove("heat");
+    stage.setAttribute("aria-live", "polite");
     if (!question) return;
     const { level } = question;
     const caption = document.createElement("small"), value = document.createElement("strong");
@@ -178,11 +189,12 @@ export function createFormats() {
     stage.append(caption, value);
   }
 
-  // Large on the screen for a moment. The panel keeps the same news.
-  function announce(kind: string, title: () => string, detail: () => string) {
+  // Large on the screen for a moment, and in words for screen readers.
+  function announce(kind: string, title: () => string, detail: () => string, spoken: () => string) {
     const heading = document.createElement("b"), note = document.createElement("span");
     translatedText(heading, title);
     translatedText(note, detail);
+    translatedText(news, spoken);
     banner.className = "format-banner " + kind;
     banner.replaceChildren(heading, note);
     // Start the animation again when the next message follows quickly.
@@ -197,13 +209,15 @@ export function createFormats() {
     const { feedback, guesses } = round!;
     const warmth = heat(guesses.at(-1)!, halfScore), count = guesses.length;
     const first = feedback === "first";
-    announce(first ? warmth : feedback,
-      () => first ? label(warmth) : label(feedback) + (feedback === "equal" ? "" : "!"),
-      () => first ? label("again") : label("now", label(warmth).toLocaleLowerCase(locale)));
+    const title = () => first ? label(warmth) : label(feedback) + (feedback === "equal" ? "" : "!");
+    const detail = () => first ? label("again") : label("now", label(warmth).toLocaleLowerCase(locale));
+    // The number keeps two equal results apart.
+    announce(first ? warmth : feedback, title, detail, () => label("attempts") + " " + count + ". " + title() + " " + detail());
     const caption = document.createElement("small"), value = document.createElement("strong");
     translatedText(caption, () => label("attempts") + " " + count);
     translatedText(value, () => first ? label(warmth) : label(feedback) + " · " + label(warmth).toLocaleLowerCase(locale));
     stage.classList.add("found", "heat");
+    stage.removeAttribute("aria-live");
     stage.replaceChildren(caption, value);
   }
 
@@ -211,7 +225,7 @@ export function createFormats() {
     pin = point;
     banner.remove();
     if (!round?.current) return;
-    under = placeOf(point);
+    under = placeOf(point, solution);
     ask();
   }
 
@@ -221,9 +235,11 @@ export function createFormats() {
     const guess = under, i = round!.choices.length;
     if (!round!.choose(guess[level]!)) return;
     chosen[i] = guess;
-    const right = isRight(i);
+    const right = isRight(i), last = !round!.current;
     announce(right ? "right" : "wrong", () => stageName({ level }) + ": " + placeName(level, solution),
-      () => (right ? "✓ " : "✗ ") + (right ? label("right") : label("wrong", placeName(level, guess))));
+      () => (right ? "✓ " : "✗ ") + (right ? label("right") : label("wrong", placeName(level, guess))),
+      () => [stageName({ level }) + ": " + placeName(level, solution) + ".", right ? label("right") : label("wrong", placeName(level, guess)) + ".",
+        last && label("exact")].filter(Boolean).join(" "));
     if (!right) pin = undefined;
     view?.zoom(stageBounds(level, solution), right);
     ask();
@@ -241,7 +257,8 @@ export function createFormats() {
     results.classList.remove("time-up");
     localize(results, () => results.replaceChildren());
     function start() {
-      panel.replaceChildren(status, stage);
+      news.replaceChildren();
+      panel.replaceChildren(status, stage, news);
       const zooming = mode.value === "zoom";
       // Without outlines a pin finds its country but no region.
       const questions = zooming ? zoomQuestions(target, countries, known).filter(({ level }) => level !== "region" || hasOutlines()) : [];
@@ -249,7 +266,7 @@ export function createFormats() {
       chosen.length = 0;
       const country = zooming ? countryCode(target, countries) : undefined;
       solution = { country, continent: country && countries.get(country), region: target.province, regionNames: target.regionNames };
-      if (pin && round.current) under = placeOf(pin);
+      if (pin && round.current) under = placeOf(pin, solution);
       ask();
       view?.refresh();
       if (+timer.value) {
@@ -283,7 +300,7 @@ export function createFormats() {
       dispose();
       const own = turn;
       loading = true;
-      panel.append(status);
+      panel.append(status, news);
       renderStatus();
       view?.refresh();
       void prepare().then(() => {

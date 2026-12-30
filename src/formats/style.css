@@ -11,6 +11,7 @@
 .format-stage strong { display: block; font: normal 26px/1.2 Georgia, serif; }
 /* Without an answer yet, the button shows the same text. Screen readers hear it from here. */
 .format-stage:not(.found) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.format-news { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-height: 480px) and (orientation: landscape) {
   .format-stage:not(.heat) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* The last feedback takes the line of the keyboard shortcuts, the only one in view. */

@@ -31,7 +31,7 @@ const labels = {
   pinContinent: ["Zet je speld in het juiste werelddeel", "Place your pin on the right continent", "Setze die Markierung auf den richtigen Kontinent", "Place ton repère sur le bon continent"],
   pinCountry: ["Zet je speld in het juiste land", "Place your pin in the right country", "Setze die Markierung in das richtige Land", "Place ton repère dans le bon pays"],
   pinRegion: ["Zet je speld in de juiste streek", "Place your pin in the right region", "Setze die Markierung in die richtige Region", "Place ton repère dans la bonne région"],
-  pinWithin: ["Zet je speld in {place}", "Place your pin in {place}", "Setze die Markierung in {place}", "Place ton repère ici : {place}"],
+  pinWithin: ["Zet je speld hier: {place}", "Place your pin here: {place}", "Setze die Markierung hier: {place}", "Place ton repère ici : {place}"],
   exact: ["Kies nu de exacte plek", "Now pin the exact spot", "Jetzt den genauen Ort markieren", "Indiquez le lieu exact"],
   loading: ["Landen laden…", "Loading countries…", "Länder werden geladen…", "Chargement des pays…"],
   right: ["Goed!", "Correct!", "Richtig!", "Exact !"],

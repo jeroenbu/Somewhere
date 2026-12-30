@@ -51,6 +51,9 @@ try {
       await page.evaluate(name => { window.testMapClick = window[name]; }, name);
       await page.locator("#map").click({ position: { x: 30, y: 30 } });
     };
+    // A second confirmation has to wait a moment, see the double click below.
+    const settle = () => page.waitForTimeout(550);
+    const news = page.locator(".format-news");
     const guess = page.locator("#guess"), banner = page.locator(".format-banner");
     assert.ok(await guess.isDisabled());
     assert.equal(await page.locator("#panel select, #panel input").count(), 0);
@@ -63,13 +66,22 @@ try {
     await pin("wrong");
     assert.equal(await guess.innerText(), "Bevestig " + continent);
     const fits = await page.evaluate(() => window.calls.fits);
-    await guess.click();
+    // A double click answers one stage, not two.
+    await guess.dblclick();
+    assert.equal(await news.innerText(), `Werelddeel: ${continent}. Goed!`);
     assert.match(await banner.innerText(), new RegExp(`Werelddeel: ${continent}\\s+✓ Goed!`));
     assert.equal(await page.evaluate(() => window.calls.fits), fits + 1);
     assert.equal(await guess.innerText(), "Bevestig " + title);
     if (shots) await page.screenshot({ path: `${shots}/zoom-${width}-right.png` });
 
-    await guess.click();
+    await settle();
+    // The map moves to the right country, also when the player already looks closer.
+    await page.evaluate(() => { window.testView = { west: window.right.lng, east: window.right.lng + .1, south: window.right.lat, north: window.right.lat + .1 }; });
+    await guess.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => window.calls.fits), fits + 2);
+    await page.evaluate(() => { window.testView = undefined; });
+    assert.equal(await news.innerText(), `Land: ${country}. Helaas, niet ${title}. Kies nu de exacte plek`);
     assert.match(await banner.innerText(), new RegExp(`Land: ${country}\\s+✗ Helaas, niet ${title}`));
     const [area, box] = [await page.locator("#game").boundingBox(), await banner.boundingBox()];
     assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= area.y, JSON.stringify(box));
@@ -78,6 +90,16 @@ try {
     assert.ok(await guess.isDisabled());
     assert.match(await page.innerText(".format-round"), new RegExp(`✗ Land: ${country} · Kies nu de exacte plek`));
     if (shots) await page.screenshot({ path: `${shots}/zoom-${width}-wrong.png` });
+    // The keyboard goes on from there.
+    assert.equal(await page.evaluate(() => document.activeElement.id), "map");
+    await page.keyboard.press("Shift+ArrowUp");
+    const { found, away } = await page.evaluate(async () => {
+      const { placeOf } = await import("/src/formats/pin-place.ts");
+      const { distance } = await import("/src/game/game.ts");
+      const [lat, lng] = document.querySelector(".map-position").textContent.split(" · ").map(text => parseFloat(text.replace(",", ".")));
+      return { found: placeOf({ lat, lng }), away: distance({ lat, lng }, window.right) };
+    });
+    assert.ok(away < 4000, JSON.stringify([found, away]));
     await pin("right");
     assert.equal(await banner.count(), 0);
     assert.equal(await guess.innerText(), "Bevestig mijn gok");
@@ -113,6 +135,34 @@ try {
       const [kept, button] = [await page.locator(".format-stage strong").boundingBox(), await guess.boundingBox()];
       assert.ok(kept.height > 10 && kept.y + kept.height <= button.y + 1, JSON.stringify([kept, button]));
       if (shots) await page.screenshot({ path: `${shots}/heat-${width}-${name}.png` });
+    }
+
+    // When time runs out after a wrong stage, the pin that went away still counts.
+    if (width === 1366) {
+      await page.clock.install();
+      await page.goto(url + "?time#waar");
+      await page.waitForSelector("#play");
+      await page.selectOption("#rounds", "1");
+      await page.selectOption("#format-mode", "zoom");
+      await page.selectOption("#format-timer", "30");
+      await page.evaluate(() => { window.useSearch = true; });
+      await page.click("#play");
+      await page.waitForFunction(() => !document.querySelector("#game").hidden && !document.querySelector("#hints").hidden);
+      await page.evaluate(async () => {
+        const { worldAreas } = await import("/src/game/locations.ts");
+        const { distance } = await import("/src/game/game.ts");
+        const { location } = window.calls.searches.at(-1);
+        const other = worldAreas.toSorted((a, b) => distance(b, location) - distance(a, location)).find(area => area.kind === "city");
+        window.wrong = { lat: other.lat, lng: other.lng };
+      });
+      await pin("wrong");
+      await guess.click();
+      assert.match(await banner.innerText(), /✗ Helaas/);
+      assert.ok(await guess.isDisabled());
+      await page.clock.fastForward(31000);
+      await page.waitForSelector(".recap-card");
+      assert.match(await page.innerText(".recap-card"), /\d km/);
+      assert.doesNotMatch(await page.innerText("#panel"), /Geen gok/);
     }
     assert.deepEqual(problems, []);
     await page.close();
