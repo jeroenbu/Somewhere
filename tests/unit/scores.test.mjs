@@ -103,8 +103,8 @@ test("the nearest catalogued place skips roads and gives the direction from that
 
 test("the cheer after a round depends on the points alone", () => {
   const cheers = ["Voltreffer!", "Heel dichtbij!", "Goed gezien!", "Op de goede weg", "Ver van huis"];
-  assert.deepEqual([900, 700, 400, 150, 149].map(verdict), cheers);
-  assert.deepEqual([1000, 899, 699, 399, 0].map(verdict), cheers);
+  assert.deepEqual([980, 850, 400, 150, 149].map(verdict), cheers);
+  assert.deepEqual([1000, 979, 849, 399, 0].map(verdict), cheers);
   // The texts pass through a variable, so check their translations here.
   for (const cheer of cheers) assert.equal(inEveryLanguage(cheer).length, 4);
 });

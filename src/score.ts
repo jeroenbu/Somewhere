@@ -2,7 +2,8 @@ import { points } from "./game/game.ts";
 import { locale, t } from "./i18n/i18n.ts";
 
 // The points already follow the size of the chosen map, so the cheer needs nothing else.
-const cheers = [["Voltreffer!", 900], ["Heel dichtbij!", 700], ["Goed gezien!", 400], ["Op de goede weg", 150]] as const;
+// On the World map a bullseye is within 5 km and "very close" within 45 km.
+const cheers = [["Voltreffer!", 980], ["Heel dichtbij!", 850], ["Goed gezien!", 400], ["Op de goede weg", 150]] as const;
 export const verdict = (score: number) => cheers.find(([, least]) => score >= least)?.[0] ?? "Ver van huis";
 
 export function hintCount(count: number) {
