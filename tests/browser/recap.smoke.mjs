@@ -120,6 +120,7 @@ try {
       await page.goto(url + "#scores");
       const newest = page.locator(".score-games details").first();
       await newest.locator("summary").click();
+      await newest.locator(".score-rounds").waitFor();
       assert.equal(await newest.locator(".score-total b").innerText(), String(score[0]));
       assert.ok((await newest.innerText()).includes(score[0] + " / 1.000"));
     }
@@ -152,6 +153,41 @@ try {
     await page.close();
     console.log("Round summary", width, "OK");
   }
+
+  // On a low screen or with an enlarged map the card still has room beside or above the map.
+  await Promise.all([[667, 375, false], [844, 390, false], [360, 640, true], [820, 1100, true], [1000, 700, true], [1366, 768, true]].map(async ([width, height, large]) => {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "nl-NL" });
+    page.setDefaultTimeout(10000);
+    await page.route("**/*", route => {
+      const target = route.request().url();
+      if (target === url + "api/quota") return route.fulfill({ json: { allowed: true, remaining: 50, limit: 60 } });
+      return target.startsWith(url) ? route.continue() : route.abort();
+    });
+    await page.goto(url + "#waar");
+    await page.waitForSelector("#play");
+    await page.selectOption("#rounds", "3");
+    await page.click("#play");
+    await page.waitForFunction(() => !document.querySelector("#game").hidden && !document.querySelector("#hints").hidden);
+    if (large) await page.click("#expand-map");
+    await page.locator("#map").click({ position: { x: 20, y: 20 } });
+    await page.click("#guess");
+    const card = page.locator(".recap-card");
+    await card.waitFor();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const name = width + "×" + height;
+    if (shots) await page.screenshot({ path: `${shots}/recap-low-${width}.png` });
+    const [a, b, sum] = [await card.boundingBox(), await page.locator("#panel").boundingBox(), await page.locator(".recap-total").boundingBox()];
+    assert.ok(a.x >= b.x + b.width || a.y + a.height <= b.y + 1, name + " " + JSON.stringify([a, b]));
+    assert.ok(sum.y + sum.height <= a.y + a.height + 1, name + " " + JSON.stringify([a, sum]));
+    assert.ok(b.y >= 0 && b.y + b.height <= height, name + " " + JSON.stringify(b));
+    // Escape closes the card, keeps the map enlarged and returns to the button.
+    await page.focus(".recap-close");
+    await page.keyboard.press("Escape");
+    assert.equal(await card.count(), 0);
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.querySelector("#panel").classList.contains("expanded")]), ["guess", large]);
+    await page.close();
+  }));
+  console.log("Round summary on low screens and large maps OK");
 } finally {
   await browser.close();
   await server.close();

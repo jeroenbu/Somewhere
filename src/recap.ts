@@ -71,10 +71,11 @@ function open(heading: () => string, eyebrow: () => string, cheer: boolean, cont
   dismiss.type = "button";
   dismiss.textContent = "×";
   localize(dismiss, () => dismiss.setAttribute("aria-label", t("Sluiten")));
-  dismiss.onclick = () => {
+  const leave = () => {
     hideRecap();
     document.getElementById("guess")!.focus({ preventScroll: true });
   };
+  dismiss.onclick = leave;
   card.append(dismiss, make("p", "recap-eyebrow", eyebrow), make("h2", "", heading), ...content);
   root.append(card);
   if (cheer) {
@@ -91,19 +92,26 @@ function open(heading: () => string, eyebrow: () => string, cheer: boolean, cont
   // The map and its button stay free: use the space beside the panel, or else above it.
   const fit = () => {
     const area = game.getBoundingClientRect(), box = panel.getBoundingClientRect();
-    const beside = area.right - box.right >= 400;
+    const beside = area.right - box.right >= 280;
+    root.classList.toggle("beside", beside);
     root.style.left = beside ? box.right - area.left + "px" : "0";
     root.style.height = beside ? "100%" : Math.max(0, box.top - area.top) + "px";
   };
   const resize = new ResizeObserver(fit);
   resize.observe(panel);
   resize.observe(game);
-  const escape = (event: KeyboardEvent) => { if (event.key === "Escape") hideRecap(); };
-  document.addEventListener("keydown", escape);
+  // Escape closes the card first and leaves an enlarged map alone.
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    if (card.contains(document.activeElement)) leave();
+    else hideRecap();
+  };
+  document.addEventListener("keydown", escape, true);
   close = () => {
     close = undefined;
     resize.disconnect();
-    document.removeEventListener("keydown", escape);
+    document.removeEventListener("keydown", escape, true);
     root.remove();
   };
   fit();

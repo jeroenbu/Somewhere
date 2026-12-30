@@ -10,6 +10,8 @@
   pointer-events: none;
   overflow: hidden;
 }
+/* Beside the panel, keep the attribution at the bottom of Street View in sight. */
+.recap.beside { padding-bottom: 40px; }
 .recap::before {
   content: "";
   position: absolute;
@@ -104,7 +106,19 @@
   from { opacity: 1; transform: rotate(var(--turn)) translateY(-90px); }
   to { opacity: 0; transform: rotate(var(--turn)) translateY(calc(-1 * var(--far) - 90px)) rotate(200deg); }
 }
-@media (max-width: 760px) {
+/* Make room for the card while it is open. An enlarged map gives up part of its width,
+   or its extra height where the card goes above it. */
+@media (min-width: 900px) {
+  #game:has(> .recap) #panel.expanded { width: calc(97vw - 460px); }
+}
+@media (max-width: 899px) {
+  #game:has(> .recap) #panel.expanded #map { height: min(38vh, 310px); }
+}
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 480px) {
+  #game:has(> .recap) #panel { width: 50vw; }
+}
+@media (max-width: 760px), (max-height: 480px) {
+  #game:has(> .recap) #panel.expanded #map { height: 26vh; }
   /* The card already shows this. Screen readers still hear it, and closing the card brings it back. */
   #game:has(> .recap) :is(#answer, #quota-remaining) {
     position: absolute;
@@ -115,6 +129,7 @@
     clip-path: inset(50%);
   }
   .recap { padding: 8px; }
+  .recap.beside { padding-bottom: 30px; }
   .recap-card { padding: 12px 14px; border-radius: 18px; }
   /* The header names the round just above the card. */
   .recap-eyebrow { display: none; }
