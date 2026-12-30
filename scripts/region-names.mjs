@@ -7,6 +7,7 @@ const corrections = {
   "BEL-3474": ["Brussels", "Brussel", "Brussels", "Brüssel", "Bruxelles"], // Translated as its parent region.
   "ITA-5367": ["Genova", "Genua", "Genoa", "Genua", "Gênes"], // Translated as Liguria, its parent region.
   "GBR-2108": Array(5).fill("Wirral"), // Named Halton, but its ISO code and shape are Wirral.
+  "PHL-2593": Array(5).fill("Surigao del Norte"), // Translated as the Dinagat Islands, only a part of it.
   "PHL-2529": Array(5).fill("Iloilo"), // The province, called Iloilo City in German.
 };
 const cityLabels = [undefined, "stad", "city", "Stadt", "ville"];

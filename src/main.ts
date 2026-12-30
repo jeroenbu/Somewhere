@@ -312,7 +312,8 @@ play.onclick = async () => {
       if (listPool && !listPool.length)
         throw new StreetError(region === myAreas ? t("Kies een ander niveau of voeg gebieden toe.")
           : t("Hier zijn geen startplekken op dit niveau. Kies een ander niveau."));
-      bounds = choiceBounds(region) ?? (listPool && listBounds(listPool));
+      // Frame the whole choice: places missing on this level would give away the rest.
+      bounds = choiceBounds(region) ?? (selection && listBounds(selection.all));
       targets = new Array(count);
       if (listPool || isTheme(region)) recent = recentTitles();
       if (isTheme(region)) curated = curatedOrder(pools[region], recent);

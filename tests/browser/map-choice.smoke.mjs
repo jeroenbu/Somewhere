@@ -148,7 +148,7 @@ try {
         await page.click("#hints button");
         hints.push(await page.innerText("#hints span"));
       }
-      return { choice, hints, question, start: await page.evaluate(() => window.calls.searches.at(-1).location) };
+      return { choice, hints, question, frame: await page.evaluate(() => window.calls.bounds), start: await page.evaluate(() => window.calls.searches.at(-1).location) };
     };
     const asia = await play("Asia", ["K:Asia"].concat("K:Asia"));
     assert.ok(asia.start.lng > 25 && !asia.hints.includes("Azië"), JSON.stringify(asia));
@@ -174,6 +174,7 @@ try {
     }));
     const mixed = await play("Zeeland and Schwerin", ["Mijn gebieden", "L:trip"], { level: "easy", mode: "zoom" });
     assert.deepEqual(mixed.question, ["Land"]);
+    assert.ok(mixed.frame.east > 11, "the map shows only Zeeland");
     assert.ok(mixed.hints.includes("Nederland") && mixed.hints.includes("Zeeland"), JSON.stringify(mixed));
     // Iceland has no city and Smiltenes only roads. Easy still finds a start.
     const iceland = await play("Iceland", ["K:Europe", "C:IS", "C:IS"], { level: "easy" });

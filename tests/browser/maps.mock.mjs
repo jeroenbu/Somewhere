@@ -72,7 +72,7 @@ window.google = {
       }
       setCenter() {}
       setZoom() {}
-      fitBounds(bounds) { window.calls.fits++; window.calls.bounds = bounds.points; }
+      fitBounds(bounds) { window.calls.fits++; window.calls.bounds = bounds.points ?? bounds; }
     },
     Marker: class {
       constructor({ label }) { window.calls.labels.push(label); }
