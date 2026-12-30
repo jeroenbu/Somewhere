@@ -133,11 +133,10 @@ Run commands from the repository root. Keep local settings in `.env.local` and r
 
 ## Licence
 
-The code and documentation are available under the [MIT licence](./LICENSE). It does not cover material from others:
+The code, the documentation and the coastal illustration [coast.svg](./public/coast.svg) are available under the [MIT licence](./LICENSE). It does not cover material from others:
 
 - The Dutch neighbourhood and boundary data from CBS and Kadaster is under CC BY 4.0, so credit them when you reuse it. The other geographic data follows the terms of its source. See [Search and saved areas](#search-and-saved-areas), [World selection](#world-selection) and [Sources](#sources).
 - The historical images in [data/history](./data/history) have their own rights, listed for each image in the [catalogue](./data/history/archive.ts).
-- The coastal illustration [coast.svg](./public/coast.svg) has no recorded source or licence.
 - Google Maps and Street View fall under Google's own terms.
 
 ## Sources
