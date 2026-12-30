@@ -35,9 +35,18 @@ test("a streak counts countries and ends with a miss", () => {
 
 test("earlier Street View rounds stand alone and practice rounds stay out", () => {
   const games = groupGames([{ played: at(1), individual: true, km: 10 }, { played: at(2), individual: true, km: 20 },
-    { played: at(3), individual: false, km: 1 }, { played: at(4), km: 1 }]);
-  assert.deepEqual(games.map(game => [game.kind, game.max, game.finished]), [["earlier", 1000, true], ["earlier", 1000, true]]);
-  assert.equal(new Set(games.map(game => game.id)).size, 2);
+    // A cooperative group round, told apart from group and solo practice by its place.
+    { played: at(3), individual: false, km: 30, world: { place: "Test", country: "NL" } },
+    { played: at(4), individual: false, km: 1 }, { played: at(5), km: 1 }]);
+  assert.deepEqual(games.map(game => [game.kind, game.played, game.max, game.finished]),
+    [1, 2, 3].map(minute => ["earlier", at(minute), 1000, true]));
+  assert.equal(new Set(games.map(game => game.id)).size, 3);
+});
+
+test("a group game with a skipped round is unfinished", () => {
+  const group = { id: "g", kind: "group", rounds: 5 };
+  const [game] = groupGames([round(group, 5, 5, { km: 0 })]);
+  assert.deepEqual([game.score, game.max, game.finished], [1000, 5000, false]);
 });
 
 test("games sort by date or by share of the maximum score", () => {

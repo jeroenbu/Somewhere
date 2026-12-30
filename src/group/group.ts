@@ -3,7 +3,6 @@ import { explainChoice } from "../choice-help.ts";
 import { scoreLabel } from "../score.ts";
 import { circleRadii, validCircle, type SearchCircle, addScore, scoreAnswer, validAnswer, type Answer, type Difficulty, type Score, type Point } from "../game/game.ts";
 import { saveVisit } from "../atlas.ts";
-import type { GameSettings } from "../scores/games.ts";
 import { groupMap } from "./group-map.ts";
 import { areaName, remember, worldPicker, worldTitle } from "../game/world.ts";
 import { worldAreas } from "../game/locations.ts";
@@ -187,8 +186,8 @@ export function openGroup(root: HTMLElement) {
   let usage: ReturnType<typeof startHints>;
   let phase: "lobby" | "loading" | "play" | "done" = "lobby";
   let round: Round;
-  // Groups the rounds of one game on this player's scoreboard.
-  let record: GameSettings | undefined;
+  // Names the host's page, so a guest who returns continues the same scoreboard entry.
+  let source: string = game;
   let serial = 0;
   let session: HostRound | undefined;
   let submitted: Point | undefined;
@@ -263,6 +262,7 @@ export function openGroup(root: HTMLElement) {
     if (conn === 1) {
       me = 0;
       hostGame = invited;
+      source = invited ?? randomToken();
       peers.set(1, channel);
     } else if (!roster.has(1)) roster.add(1, cleanMessage(name.value).slice(0, nameLimit));
     channel.onmessage = ({ data }) => {
@@ -494,7 +494,6 @@ export function openGroup(root: HTMLElement) {
     begin({ ...round, ...seated, away: [], serial: ++serial, index: round.index + 1, scene: 0 });
   };
   function close() {
-    record = undefined;
     messages.clear();
     link.close();
     peers.clear();
@@ -656,8 +655,6 @@ export function openGroup(root: HTMLElement) {
     watching = 0;
     round = next;
     if (round.index === 1) totals.clear();
-    if (round.index === 1 || !record) record = { id: crypto.randomUUID(), kind: "group", rounds: round.count, level: round.level,
-      style: round.teams ? "teams" : round.bullseye ? "bullseye" : round.coop ? "coop" : "versus", relay: round.relay || undefined };
     lineup = new Map(round.lineup);
     playing = round.players.includes(me) && !round.away.includes(me);
     el("standings").hidden = true;
@@ -917,7 +914,10 @@ export function openGroup(root: HTMLElement) {
     const help = mine && usage();
     if (mine && score && help) saveVisit({ ...help, world: target ? { place: target.title, country: target.country } : undefined,
       individual: !!prepared && !round.coop, title, actual, guess: mine.pin, km: score.km,
-      ...prepared && record && { game: { ...record, round: round.index }, pano: prepared.pano, clue: target?.clue } });
+      // Serial and index rise together within a game, so their difference tells the host's games apart.
+      ...prepared && { pano: prepared.pano, clue: target?.clue, province: target?.province, regionNames: target?.regionNames,
+        game: { id: [source, round.serial - round.index, me].join("-"), kind: "group", round: round.index, rounds: round.count, level: round.level,
+          style: round.teams ? "teams" : round.bullseye ? "bullseye" : round.coop ? "coop" : "versus", relay: round.relay || undefined } } });
     results.sort(([a], [b]) => a - b);
     // One row per team or for the whole group in cooperative styles.
     const sides = round.teams ? [...new Map(results.map(([id, answer]) => [lineup.get(id)!, answer]))].sort(([a], [b]) => a - b) : [];

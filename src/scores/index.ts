@@ -3,7 +3,7 @@ import { label as formatLabel } from "../formats/labels.ts";
 import { nearestPlace } from "../game/game.ts";
 import { worldAreas } from "../game/locations.ts";
 import { areaName, directions } from "../game/world.ts";
-import { locale, localize, t, translatedText } from "../i18n/i18n.ts";
+import { locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts";
 import { myAreas } from "../map-choice/choice.ts";
 import { choiceTitle } from "../map-choice/index.ts";
 import { scoreLabel } from "../score.ts";
@@ -41,11 +41,14 @@ function settings(game: Game<Entry>): [name: string, value: string][] {
   const left = budgetLeft(game);
   const verdict = left === undefined ? "" : " · " + (left === null ? formatLabel("failed")
     : formatLabel(left < 0 ? "over" : "remaining") + " " + number(Math.abs(left), 1) + " km");
+  // Level and movement can change when a streak continues after an interruption.
+  const each = (name: (info: GameInfo) => string | undefined) =>
+    [...new Set(game.rounds.map(round => name(round.game!)))].filter(Boolean).join(" → ");
   const rows: [string, string | undefined][] = [
     [t("Kaart"), mapTitle(info)],
-    [t("Niveau"), info.level && levelNames[info.level]()],
+    [t("Niveau"), each(({ level }) => level && levelNames[level]())],
     [t("Rondes"), info.rounds?.toLocaleString(locale)],
-    [t("Rondkijken"), info.movement && settingLabel(info.movement)],
+    [t("Rondkijken"), each(({ movement }) => movement && settingLabel(movement))],
     [formatLabel("mode"), info.style ? styleNames[info.style]() : info.format && formatLabel(info.format)],
     [t("Verkenning om de beurt"), info.relay ? info.relay + " s" : ""],
     [formatLabel("timer"), info.timer ? info.timer + " s" : ""],
@@ -56,7 +59,7 @@ function settings(game: Game<Entry>): [name: string, value: string][] {
 
 // Built from the catalogue on this device, without a lookup at Google.
 function describe(entry: Entry) {
-  const parts = [entry.clue && t(entry.clue), entry.province && t(entry.province)];
+  const parts = [entry.clue && t(entry.clue), regionName(entry.regionNames) ?? (entry.province && t(entry.province))];
   if (entry.actual) {
     const { area, km, direction } = nearestPlace(entry.actual, worldAreas);
     // World titles already name the country.
@@ -91,7 +94,7 @@ function rounds(game: Game<Entry>) {
       link.href = streetViewLink(entry.actual, entry.pano);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.setAttribute("aria-label", t("Bekijk {place} in Street View (nieuw tabblad)", { place: title }));
+      link.setAttribute("aria-label", t("Bekijk in Street View: {place} (nieuw tabblad)", { place: title }));
       place.append(make("code", "", entry.actual.lat.toFixed(5) + ", " + entry.actual.lng.toFixed(5)), link);
       row.append(place);
     }

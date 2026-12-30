@@ -53,7 +53,7 @@ The result and **My atlas** show your hint count and accuracy score separately. 
 
 **My progress** in the atlas compares your latest individual Street View rounds with the preceding group of the same size, up to five rounds each. It shows average points and average hints. Solo, daily and versus rounds contribute. Practice, cooperative guesses and older records without hint counts are excluded. Your map and difficulty choices can affect the comparison.
 
-The **Scoreboard** adds up the accuracy scores of the rounds in one game. A round without a guess and a round left unplayed count as zero. **Best score first** compares the share of the maximum score, so games of different lengths can stand side by side. A country streak counts countries and follows after the other games in that order. In cooperative group styles the shared guess counts. Rounds from before the scoreboard appear separately, without settings.
+The **Scoreboard** adds up the accuracy scores of the rounds in one game. A round without a guess and a round left unplayed count as zero. **Best score first** compares the share of the maximum score, so games of different lengths can stand side by side. A country streak counts countries and follows after the other games in that order. In cooperative group styles the shared guess counts. Rounds from before the scoreboard appear separately, without settings. Older group rounds saved the selected starting area instead of the panorama, so their coordinates and link can lead to a nearby scene.
 
 ## Exploring and learning
 

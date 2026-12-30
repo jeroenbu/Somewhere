@@ -471,6 +471,45 @@ try {
   assert.equal(await first.evaluate(() => localStorage.length), atlas);
   const guided = (await latest(second)).game;
   assert.deepEqual([guided.style, guided.level, guided.round], ["versus", undefined, 1]);
+
+  // A guest who reloads and returns between rounds continues the same scoreboard entry.
+  await first.click("#g-again");
+  await first.uncheck("#g-guide");
+  await first.click("#g-play");
+  await second.click("#g-accept");
+  const guessAll = async () => {
+    for (const page of [first, second]) {
+      await page.waitForSelector("#g-street > div");
+      await page.click("#g-google");
+      await page.click("#g-guess");
+    }
+    for (const page of [first, second]) await page.waitForSelector("#g-result li");
+  };
+  await guessAll();
+  await second.reload();
+  await second.waitForSelector("#g-invite");
+  await first.getByText(/afwezig/).waitFor();
+  await first.click("#g-invite");
+  await first.waitForSelector("#g-code");
+  await second.click("#g-join");
+  await second.fill("#g-input", await first.inputValue("#g-code"));
+  await second.click("#g-connect");
+  await second.waitForSelector("#g-code");
+  await first.fill("#g-input", await second.inputValue("#g-code"));
+  await first.click("#g-connect");
+  await second.waitForSelector("#g-standings li");
+  await first.click("#g-next");
+  await second.click("#g-accept");
+  await guessAll();
+  for (const [page, count] of [[first, 3], [second, 4]]) {
+    const games = await page.evaluate(async () => {
+      const { readRounds } = await import("/src/atlas.ts");
+      const { groupGames } = await import("/src/scores/games.ts");
+      return groupGames(readRounds().entries).map(game => [game.info.style, game.rounds.map(round => round.game.round)]);
+    });
+    assert.equal(games.length, count);
+    assert.deepEqual(games.filter(([, rounds]) => rounds.length > 1), [["versus", [1, 2]]]);
+  }
   assert.deepEqual(errors, []);
   console.log("Group play and simulated Street View via WebRTC OK");
 } finally {

@@ -45,16 +45,41 @@ export function validGame(value: unknown): value is GameInfo {
       || Object.hasOwn(optional, key) && (item === undefined || optional[key](item)));
 }
 
-export type PlayedRound = {
+// What a round adds for the scoreboard. Shared by reading, importing and validating.
+export type RoundDetails = {
+  game?: GameInfo;
+  pano?: string;
+  clue?: string;
+  province?: string;
+  // The catalogue name followed by one name per language.
+  regionNames?: string[];
+  // Right answers and questions in the zoom format.
+  stages?: [correct: number, asked: number];
+  // Streak rounds are right or wrong and have no distance.
+  correct?: boolean;
+  answer?: string;
+};
+const isText = (item: unknown) => typeof item === "string";
+export const details: Record<keyof RoundDetails, (item: unknown) => boolean> = {
+  game: validGame,
+  pano: isText,
+  clue: isText,
+  province: isText,
+  regionNames: item => Array.isArray(item) && item.every(isText),
+  stages: item => Array.isArray(item) && item.length === 2 && item.every(n => Number.isSafeInteger(n) && n >= 0) && item[0] <= item[1],
+  correct: item => typeof item === "boolean",
+  answer: item => isText(item) && /^[A-Z]{2}$/.test(String(item)),
+};
+
+export type PlayedRound = RoundDetails & {
   played: string;
   individual?: boolean;
+  // Rounds from before the scoreboard name a place only if they used Street View.
+  world?: unknown;
   km?: number;
   hints?: number;
   steps?: number;
   jumpCost?: number;
-  // Streak rounds are right or wrong and have no distance.
-  correct?: boolean;
-  game?: GameInfo;
 };
 export type Game<T> = {
   id: string;
@@ -77,7 +102,7 @@ export function groupGames<T extends PlayedRound>(rounds: T[]): Game<T>[] {
   const groups = new Map<string, T[]>();
   rounds.forEach((round, i) => {
     // Practice rounds have neither a game nor a Street View scene.
-    if (!round.game && (!round.individual || round.km === undefined)) return;
+    if (!round.game && (round.km === undefined || !round.individual && !round.world)) return;
     const id = round.game ? "game:" + round.game.id : "round:" + i;
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id)!.push(round);
@@ -91,7 +116,8 @@ export function groupGames<T extends PlayedRound>(rounds: T[]): Game<T>[] {
     const planned = Math.max(info?.rounds ?? 1, list.length);
     return {
       id, kind, info, rounds: list, played: list[0].played,
-      finished: streak ? list.some(round => round.correct === false) : !info?.rounds || list.at(-1)!.game!.round >= info.rounds,
+      // A group player can miss a round, so count them.
+      finished: streak ? list.some(round => round.correct === false) : list.length >= planned,
       score: streak ? list.filter(round => round.correct).length : list.reduce((sum, round) => sum + roundPoints(round), 0),
       max: streak ? undefined : planned * points(0),
     };

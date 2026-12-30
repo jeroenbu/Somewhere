@@ -24,7 +24,7 @@ const data = {
   [quizKey]: { NL: { asked: 3, correct: 2 } },
   [favouritesKey]: ["C:NL", "K:Europe"],
 };
-const played = { ...visit, pano: "abc", clue: "stadsrand", province: "Zeeland", stages: [1, 2], correct: false, answer: "BE",
+const played = { ...visit, pano: "abc", clue: "stadsrand", province: "Zeeland", regionNames: ["Zeeland", "Zeeland", "Zeeland", "Seeland", "Zélande"], stages: [1, 2], correct: false, answer: "BE",
   game: { id: "g", kind: "solo", round: 1, rounds: 3, map: "C:NL", mapName: "Nederland", level: "easy", movement: "walk", format: "zoom", timer: 60, budget: 500 } };
 const backup = (values, version = 1) => JSON.stringify({ format: "somewhere", version, data: values });
 
@@ -158,7 +158,7 @@ test("backups carry the scoreboard details of a round and reject malformed ones"
   const local = new Store();
   previewImport(local, backup({ [key]: played })).apply();
   assert.deepEqual(JSON.parse(local.get(key)), played);
-  for (const change of [{ pano: 1 }, { stages: [3, 2] }, { stages: [1] }, { correct: "yes" }, { answer: "Belgium" },
+  for (const change of [{ pano: 1 }, { stages: [3, 2] }, { stages: [1] }, { regionNames: "Zeeland" }, { regionNames: [1] }, { correct: "yes" }, { answer: "Belgium" },
     { game: { ...played.game, round: 0 } }, { game: { ...played.game, kind: "other" } }, { game: { ...played.game, extra: 1 } },
     { game: { ...played.game, toString: 1 } }, { game: [] }, { game: null }])
     assert.throws(() => previewImport(local, backup({ [key]: { ...played, ...change } })), undefined, JSON.stringify(change));

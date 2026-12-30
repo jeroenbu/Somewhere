@@ -1,7 +1,7 @@
 import { areaName } from "../game/world.ts";
 import { continents, regionIndex, themes, weakest, type Region } from "../game/locations.ts";
 import { regionKey } from "../game/game.ts";
-import { language, localize, locale, t } from "../i18n/i18n.ts";
+import { language, languages, localize, locale, regionName, t } from "../i18n/i18n.ts";
 import { listStorage, parentNames, readLists, searchIndex, searchLists, type List } from "../lists.ts";
 import { favouritesKey } from "../settings/keys.ts";
 import { continentOf, countriesIn, everywhere, knownChoice, myAreas, provinces, readFavourites, toggleFavourite } from "./choice.ts";
@@ -12,9 +12,6 @@ export function savedLists(): List[] {
 }
 
 const continentKeys = Object.keys(continents).map(key => "K:" + key);
-const languages = ["nl", "en", "de", "fr"];
-
-const translated = (names: string[] | undefined) => names?.[languages.indexOf(language) + 1];
 
 type Regions = Map<string, Region>;
 // Regions abroad only have a name once the area index has been loaded.
@@ -25,8 +22,8 @@ function choiceName(key: string, regions?: Regions): string | undefined {
     case "K": return t(continents[a as keyof typeof continents]);
     case "C": return areaName(a);
     case "P": return t(a);
-    case "R": return translated(parentNames[b]) || b;
-    case "NE": return translated(regions?.get(key)?.names) || regions?.get(key)?.names[0];
+    case "R": return regionName(parentNames[b]) || b;
+    case "NE": return regionName(regions?.get(key)?.names) || regions?.get(key)?.names[0];
     case "L": return savedLists().find(list => list.id === key.slice(2))?.name;
     default: return t(key);
   }

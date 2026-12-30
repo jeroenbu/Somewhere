@@ -135,6 +135,8 @@ async function streak(server) {
   await page.waitForSelector("#country", { state: "hidden" });
   assert.match(await page.innerText("#error"), /billing/);
   assert.match(await page.innerText("#start .score"), /Streak\s+1\s+Best\s+1/);
+  // The settings can change here. The streak stays one game on the scoreboard.
+  await page.selectOption("#difficulty select", "hard");
   await page.click("#play");
   await page.waitForSelector("#country");
   await page.selectOption("#country", await country() === "NL" ? "FR" : "NL");
@@ -153,6 +155,13 @@ async function streak(server) {
   await page.reload();
   await page.waitForSelector("#start .score");
   assert.match(await page.innerText("#start .score"), /^Best\s+1$/);
+  await page.selectOption("#language", "nl");
+  await page.click("#back");
+  await page.click('a[href="#scores"]');
+  const games = page.locator(".score-games summary");
+  await games.first().waitFor();
+  assert.equal(await games.count(), 2);
+  assert.match(await games.last().innerText(), /Makkelijk · stad → Moeilijk · buitengebied/);
   await page.close();
   console.log("Country streak, language changes and local best OK");
 }

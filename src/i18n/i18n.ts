@@ -30,6 +30,9 @@ export function t(text: string, values: Record<string, string | number> = {}): s
     Object.hasOwn(values, name) ? String(values[name]) : original);
 }
 
+export const languages = ["nl", "en", "de", "fr"] as const;
+// Region names hold the catalogue name followed by one name per language.
+export const regionName = (names: string[] | undefined) => names?.[languages.indexOf(language) + 1];
 // A term in all four languages, Dutch first.
 export const inEveryLanguage = (text: string) => [text, ...strings.get(text) ?? []];
 

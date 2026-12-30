@@ -3,7 +3,7 @@ import { explainChoice } from "../choice-help.ts";
 import { continents, worldAreas, type Place } from "../game/locations.ts";
 import type { Point } from "../game/game.ts";
 import { areaName } from "../game/world.ts";
-import { language, locale, localize, t, translatedText } from "../i18n/i18n.ts";
+import { locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts";
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
 import type { Level } from "../map-choice/choice.ts";
@@ -214,7 +214,7 @@ export function createFormats() {
           const choice = played.choices[i];
           // A typed region stays as the player wrote it.
           const correct = level !== "region" ? name(answer)
-            : region?.[["nl", "en", "de", "fr"].indexOf(language) + 1] ?? t(answer);
+            : regionName(region) ?? t(answer);
           parts.push(label(level) + " · " + (choice ? level === "region" ? choice : name(choice) : "—") + " → " + correct);
         });
       }

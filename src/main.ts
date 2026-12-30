@@ -362,7 +362,7 @@ function submit(expired: boolean) {
     world: world && { place: world.title, country: world.country },
     title: title(), actual: { lat: actual.lat, lng: actual.lng },
     guess: pin, km: pin && km, ...help, individual: useStreet,
-    ...game && { game: { ...game, round }, pano, clue: target?.clue, province: target?.province, stages: formats.stages() },
+    ...game && { game: { ...game, round }, pano, clue: target?.clue, province: target?.province, regionNames: target?.regionNames, stages: formats.stages() },
   });
   unfold();
   map.reveal(actual, pin, expired);

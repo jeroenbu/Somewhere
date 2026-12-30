@@ -20,12 +20,12 @@ Coverage rules: the region index covers exactly the non-Dutch world countries, e
 
 Budgets use byte counts to avoid machine-dependent timings. The search index and the world catalogue have file-size budgets, and the build test compiles in memory with `write: false` (CI runs `npm test` before `npm run build`, so `dist/` is not available) and budgets the emitted script and style bytes.
 
-| Budget | Baseline (ff0b939) | Limit |
+| Budget | Baseline (ff0b939, build output 2026-12-30) | Limit |
 | --- | --- | --- |
 | `data/area-index.bin` | 214,610 B | 256 KiB |
 | `data/world.json` | 301,425 B | 384 KiB |
 | Indexed localities / regions | 2,503 / 1,819 | at least 2,400 / 1,000 |
-| Total JS+CSS build output | 599,052 B | 832 KiB |
+| Total JS+CSS build output | 798 kB | 832 KiB |
 | Largest single build chunk | 283,357 B | 320 KiB |
 | `index.html` | 5,055 B | 8 KiB |
 

@@ -9,24 +9,16 @@ import { geoPath } from "d3-geo";
 import { scoreLabel } from "./score.ts";
 import { progress, type Point } from "./game/game.ts";
 import { outline, projection } from "./practice.ts";
-import { missed, validGame, type GameInfo } from "./scores/games.ts";
+import { details, missed, type RoundDetails } from "./scores/games.ts";
 import "./atlas.css";
 
-type Visit = {
+type Visit = RoundDetails & {
   title: string;
   world?: { place: string; country: string };
   actual?: Point;
   guess?: Point;
   photo?: boolean;
   individual?: boolean;
-  // The game and the scene, for the scoreboard. See scores/games.ts.
-  game?: GameInfo;
-  pano?: string;
-  clue?: string;
-  province?: string;
-  stages?: [correct: number, asked: number];
-  correct?: boolean;
-  answer?: string;
   hints?: number;
   steps?: number;
   jumpCost?: number;
@@ -84,8 +76,9 @@ function readEntry(key: string): Entry {
     (entry.note !== undefined && typeof entry.note !== "string") ||
     [entry.km, entry.year, entry.guessedYear].some((n) => n !== undefined && !Number.isFinite(n))
   ) throw Error("Unreadable round");
-  // A damaged game record only takes the round off its scoreboard entry.
-  if (entry.game !== undefined && !validGame(entry.game)) delete entry.game;
+  // Damaged scoreboard details do not cost the player the round itself.
+  for (const [key, check] of Object.entries(details) as [keyof RoundDetails, (item: unknown) => boolean][])
+    if (entry[key] !== undefined && !check(entry[key])) delete entry[key];
   return entry;
 }
 

@@ -88,7 +88,8 @@ try {
     // A round from before the scoreboard, and markup in stored text that must stay text.
     await page.evaluate(() => {
       const row = { individual: true, km: 0, hints: 0, favorite: false, wishlist: false, actual: { lat: 52.6, lng: 6.0 } };
-      localStorage.setItem("somewhere.atlas.v1.old", JSON.stringify({ ...row, title: "<b>Zwolle</b>", played: "2025-01-01T10:00:00Z" }));
+      // Damaged details must not keep the round from opening.
+      localStorage.setItem("somewhere.atlas.v1.old", JSON.stringify({ ...row, clue: 5, regionNames: 1, title: "<b>Zwolle</b>", played: "2025-01-01T10:00:00Z" }));
       localStorage.setItem("somewhere.atlas.v1.bad", "{");
     });
     await visit("scores");
@@ -113,6 +114,8 @@ try {
       "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=52.37%2C4.9&heading=0&pitch=0&pano=test");
     assert.deepEqual([await link.getAttribute("target"), await link.getAttribute("rel")], ["_blank", "noopener noreferrer"]);
     assert.ok((await link.boundingBox()).height >= 24);
+    // Voice control needs the visible words in the accessible name.
+    assert.match(await link.getAttribute("aria-label"), /^Bekijk in Street View: .+ \(nieuw tabblad\)$/);
     // Changing the language keeps the open game open.
     await page.selectOption("#language", "en");
     assert.match(await open.innerText(), /of 3,000 points[\s\S]*2 km north-west of Amsterdam[\s\S]*View in Street View/i);

@@ -137,8 +137,8 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
       target = scene.area!;
       actual = scene.actual;
       pano = scene.pano;
-      // A streak that continues after an interruption stays one game.
-      if (!run) game = { id: crypto.randomUUID(), kind: "streak", movement: movement.value as GameSettings["movement"],
+      // A streak that continues after an interruption stays one game, even with other settings.
+      game = { id: run ? game.id : crypto.randomUUID(), kind: "streak", movement: movement.value as GameSettings["movement"],
         level: el("difficulty").querySelector("select")!.value as GameSettings["level"] };
       remember(target);
       rememberStart(actual);
@@ -159,7 +159,7 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
     const result = countryGuess(run, best, country.value, target.country);
     saveVisit({
       title: worldTitle(target), world: { place: target.title, country: target.country }, actual, guess: pin,
-      correct: result.correct, answer: country.value, pano, clue: target.clue, game: { ...game, round: run + 1 },
+      correct: result.correct, answer: country.value, pano, clue: target.clue, province: target.province, regionNames: target.regionNames, game: { ...game, round: run + 1 },
     });
     run = result.length;
     best = result.best;
