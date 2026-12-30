@@ -79,6 +79,8 @@ function readEntry(key: string): Entry {
   // Damaged scoreboard details do not cost the player the round itself.
   for (const [key, check] of Object.entries(details) as [keyof RoundDetails, (item: unknown) => boolean][])
     if (entry[key] !== undefined && !check(entry[key])) delete entry[key];
+  for (const key of ["hints", "steps", "jumpCost"] as const)
+    if (entry[key] !== undefined && !(Number.isSafeInteger(entry[key]) && entry[key] >= 0)) delete entry[key];
   return entry;
 }
 

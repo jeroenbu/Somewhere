@@ -89,7 +89,7 @@ try {
     await page.evaluate(() => {
       const row = { individual: true, km: 0, hints: 0, favorite: false, wishlist: false, actual: { lat: 52.6, lng: 6.0 } };
       // Damaged details must not keep the round from opening.
-      localStorage.setItem("somewhere.atlas.v1.old", JSON.stringify({ ...row, clue: 5, regionNames: 1, title: "<b>Zwolle</b>", played: "2025-01-01T10:00:00Z" }));
+      localStorage.setItem("somewhere.atlas.v1.old", JSON.stringify({ ...row, clue: 5, regionNames: 1, steps: "x", title: "<b>Zwolle</b>", played: "2025-01-01T10:00:00Z" }));
       localStorage.setItem("somewhere.atlas.v1.bad", "{");
     });
     await visit("scores");

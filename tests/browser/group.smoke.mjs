@@ -386,7 +386,7 @@ try {
   for (const page of [first, second]) {
     const { game, pano, actual } = await latest(page);
     const { id, ...rest } = game;
-    assert.ok(id);
+    assert.match(id, /^[0-9a-f]{12}-\d+-\d+$/);
     assert.deepEqual(rest, { kind: "group", rounds: 3, level: "hard", style: "bullseye", round: 1 });
     // The scoreboard links to the scene itself, not to the catalogued point.
     assert.deepEqual([pano, actual], ["test", { lat: 52, lng: 4 }]);
@@ -471,6 +471,16 @@ try {
   assert.equal(await first.evaluate(() => localStorage.length), atlas);
   const guided = (await latest(second)).game;
   assert.deepEqual([guided.style, guided.level, guided.round], ["versus", undefined, 1]);
+  // Between rounds the guide switches to a random place, which does have a level.
+  await first.selectOption("#g-country", "");
+  await first.click("#g-next");
+  await second.click("#g-accept");
+  await second.waitForSelector("#g-street > div");
+  await second.click("#g-google");
+  await second.click("#g-guess");
+  await second.waitForSelector("#g-result li");
+  const random = (await latest(second)).game;
+  assert.deepEqual([random.id, random.level, random.round], [guided.id, "hard", 2]);
 
   // A guest who reloads and returns between rounds continues the same scoreboard entry.
   await first.click("#g-again");
@@ -508,7 +518,8 @@ try {
       return groupGames(readRounds().entries).map(game => [game.info.style, game.rounds.map(round => round.game.round)]);
     });
     assert.equal(games.length, count);
-    assert.deepEqual(games.filter(([, rounds]) => rounds.length > 1), [["versus", [1, 2]]]);
+    // The second player also played both guided rounds.
+    assert.deepEqual(games.filter(([, rounds]) => rounds.length > 1), Array(count - 2).fill(["versus", [1, 2]]));
   }
   assert.deepEqual(errors, []);
   console.log("Group play and simulated Street View via WebRTC OK");

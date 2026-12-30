@@ -330,6 +330,7 @@ export function openGroup(root: HTMLElement) {
     const rejoin = !host() && !!credentials;
     me = 1;
     hostGame = undefined;
+    source = game;
     reset(() => rejoin ? t("De verbinding is verbroken. Vraag de organisator om een nieuwe uitnodiging om terug te keren.")
       : t("De verbinding is beëindigd. Maak een nieuwe groep."));
     el("start").hidden = el("launch").hidden = el("chat").hidden = true;
@@ -469,6 +470,9 @@ export function openGroup(root: HTMLElement) {
     else if (teams && new Set(seated.lineup.map(([, team]) => team)).size < 2) status(() => t("Verdeel de spelers over twee teams."));
     else return seated;
   }
+  // A place chosen by the guide has no level. The guide can switch between rounds.
+  const level = (guide: boolean) => guide && chosenArea() ? undefined
+    : el("difficulty").querySelector("select")!.value as Difficulty;
   function launch(type: Mode) {
     const guide = guideBox.checked;
     const teams = styleSelect.value === "teams";
@@ -480,7 +484,7 @@ export function openGroup(root: HTMLElement) {
     begin({ mode: type, count, index: 1, scene: 0, serial: ++serial, away: [], coop: styleSelect.value !== "versus",
       bullseye: styleSelect.value === "bullseye", teams, guide, ...seated,
       relay: type === "street" ? Number(relaySelect.value) : 0,
-      level: type === "street" && !(guide && chosenArea()) ? el("difficulty").querySelector("select")!.value as Difficulty : undefined });
+      level: type === "street" ? level(guide) : undefined });
   }
   function begin(next: Round) {
     broadcast({ kind: "start", round: next });
@@ -491,7 +495,8 @@ export function openGroup(root: HTMLElement) {
   el("next").onclick = () => {
     const seated = seat(round.guide, round.teams);
     if (!seated) return;
-    begin({ ...round, ...seated, away: [], serial: ++serial, index: round.index + 1, scene: 0 });
+    begin({ ...round, ...seated, away: [], serial: ++serial, index: round.index + 1, scene: 0,
+      level: round.mode === "street" ? level(round.guide) : undefined });
   };
   function close() {
     messages.clear();
@@ -915,8 +920,9 @@ export function openGroup(root: HTMLElement) {
     if (mine && score && help) saveVisit({ ...help, world: target ? { place: target.title, country: target.country } : undefined,
       individual: !!prepared && !round.coop, title, actual, guess: mine.pin, km: score.km,
       // Serial and index rise together within a game, so their difference tells the host's games apart.
+      // Part of the host's token is enough here and keeps connection details out of backups.
       ...prepared && { pano: prepared.pano, clue: target?.clue, province: target?.province, regionNames: target?.regionNames,
-        game: { id: [source, round.serial - round.index, me].join("-"), kind: "group", round: round.index, rounds: round.count, level: round.level,
+        game: { id: [source.slice(0, 12), round.serial - round.index, me].join("-"), kind: "group", round: round.index, rounds: round.count, level: round.level,
           style: round.teams ? "teams" : round.bullseye ? "bullseye" : round.coop ? "coop" : "versus", relay: round.relay || undefined } } });
     results.sort(([a], [b]) => a - b);
     // One row per team or for the whole group in cooperative styles.
