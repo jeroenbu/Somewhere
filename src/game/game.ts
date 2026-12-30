@@ -327,9 +327,13 @@ export function halfScoreOf(bounds?: Box) {
   return Number.isNaN(size) ? worldHalfScore : Math.min(worldHalfScore, Math.max(1, Math.round(size / 2) / 10));
 }
 
+// Nobody can point out the spot of the camera car on the road, so a miss up to 25 metres is free.
+// The World scale rounds that away already, which leaves its scores as they were.
+const freeKm = .025;
 // Keep assistance separate from accuracy.
 export function points(km: number, steps = 0, jumpCost = 0, halfScore = worldHalfScore) {
-  return Math.max(0, Math.round(1000 / (1 + km / halfScore)) - steps - jumpCost);
+  const miss = halfScore < worldHalfScore ? Math.max(0, km - freeKm) : km;
+  return Math.max(0, Math.round(1000 / (1 + miss / halfScore)) - steps - jumpCost);
 }
 
 export type Performance = { km: number; hints: number; steps?: number; jumpCost?: number; halfScore?: number };

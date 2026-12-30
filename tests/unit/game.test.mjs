@@ -158,6 +158,10 @@ test("Points follow the size of the chosen map", () => {
   assert.equal(points(half, 0, 0, half), 500);
   assert.equal(points(half * 3, 10, 20, half), 220);
   assert.equal(points(0, 0, 0, half), 1000);
+  // In a village the first 25 metres are free. Beyond, the score declines without a jump.
+  assert.deepEqual([.012, .025, .026, .1, 1.025].map(km => points(km, 0, 0, 1)), [1000, 1000, 999, 930, 500]);
+  assert.equal(points(.012, 3, 10, 1), 987);
+  assert.equal(points(.025), 1000);
   // The World scale applies without a frame, without places and from the size of a continent on.
   assert.equal(halfScoreOf(), 250);
   assert.equal(halfScoreOf(listBounds([])), 250);
