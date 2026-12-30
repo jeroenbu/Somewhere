@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { interiorPoint, outline } from "../../scripts/neighbourhood.mjs";
-import { Bullseye, countryGuess, worldRoadPoint, sampleRoad, freshStart, selectAreas, cityKey, regionKey, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
+import { Bullseye, countryGuess, worldRoadPoint, sampleRoad, freshStart, selectAreas, cityKey, regionKey, halfScoreOf, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
 import { boundedLoader, worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
@@ -149,6 +149,24 @@ test("Points reward closer guesses without charging for hints", () => {
   assert.equal(points(250), 500);
   assert.equal(points(750), 250);
   assert.ok(points(20015) < points(750));
+});
+
+test("Points follow the size of the chosen map", () => {
+  const netherlands = { south: 50.8, north: 53.4, west: 3.4, east: 6.9 };
+  const half = halfScoreOf(netherlands);
+  assert.ok(half > 15 && half < 20, String(half));
+  assert.equal(points(half, 0, 0, half), 500);
+  assert.equal(points(half * 3, 10, 20, half), 220);
+  assert.equal(points(0, 0, 0, half), 1000);
+  // The World scale applies without a frame, without places and from the size of a continent on.
+  assert.equal(halfScoreOf(), 250);
+  assert.equal(halfScoreOf(listBounds([])), 250);
+  assert.equal(halfScoreOf({ south: 35, north: 70, west: -20, east: 50 }), 250);
+  // One village still allows for a kilometre.
+  assert.equal(halfScoreOf({ south: 52, north: 52.01, west: 5, east: 5.01 }), 1);
+  // Alaska continues past the date line.
+  assert.ok(halfScoreOf({ south: 52, north: 54, west: 178, east: -178 }) < 20);
+  assert.equal(progress([{ km: half, hints: 0, halfScore: half }]).recent.score, 500);
 });
 
 test("Progress compares equal recent windows of up to five individual rounds", () => {

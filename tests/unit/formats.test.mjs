@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FormatRound, attempts, regionLabel, totals, zoomQuestions } from "../../src/formats/rules.ts";
+import { FormatRound, attempts, budgetFor, regionLabel, totals, zoomQuestions } from "../../src/formats/rules.ts";
 import { points } from "../../src/game/game.ts";
 import { pools, worldAreas } from "../../src/game/locations.ts";
 
@@ -86,6 +86,15 @@ test("distance budget uses unrounded final distances and score includes steps", 
   assert.deepEqual(totals(rows, 100), {
     km: 100.25, remaining: -0.25, hints: 4, score: points(55.25, 2) + points(45, 1),
   });
+});
+
+test("budgets keep the same share of every map and read easily", () => {
+  const world = [100, 500, 1000, 5000, 20000];
+  assert.deepEqual(world.map(km => budgetFor(km, 250)), world);
+  assert.deepEqual(world.map(km => budgetFor(km, 17.5)), [7, 35, 70, 350, 1500]);
+  assert.deepEqual(world.map(km => budgetFor(km, 1)), [1, 2, 4, 20, 80]);
+  const half = 17.5;
+  assert.equal(totals([{ km: 17.5, steps: 0, hints: 0, halfScore: half }, { km: 0, steps: 5, hints: 0, halfScore: half }], 35).score, 500 + 995);
 });
 
 test("missing a round fails the budget without awarding points or counting a distance", () => {

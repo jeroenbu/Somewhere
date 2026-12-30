@@ -236,7 +236,7 @@ export function openAtlas(root: HTMLElement): void {
     const dates = formatter();
     const trend = progress([...visits.values()].sort((a, b) => b.played.localeCompare(a.played))
       .flatMap(row => row.individual === true && row.km !== undefined && row.km >= 0
-        && Number.isSafeInteger(row.hints) && row.hints! >= 0 ? [{ km: row.km, hints: row.hints!, steps: row.steps, jumpCost: row.jumpCost }] : []));
+        && Number.isSafeInteger(row.hints) && row.hints! >= 0 ? [{ km: row.km, hints: row.hints!, steps: row.steps, jumpCost: row.jumpCost, halfScore: row.game?.halfScore }] : []));
     const panel = find(".log-progress");
     panel.hidden = !trend;
     if (trend) {
@@ -320,7 +320,7 @@ export function openAtlas(root: HTMLElement): void {
     find(".log-result").textContent = [
       entry.correct !== undefined && t(entry.correct ? "Goed geraden" : "Fout geraden"),
       missed(entry) && t("Geen gok · 0 punten"),
-      km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps, entry.jumpCost),
+      km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps, entry.jumpCost, entry.game?.halfScore),
       km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
     ].filter(Boolean).join(" · ");
     find(".log-note").textContent = entry.guessedYear !== undefined || entry.photo ? t(entry.note ?? "") : entry.note ?? "";

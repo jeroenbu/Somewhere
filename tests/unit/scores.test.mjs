@@ -61,6 +61,16 @@ test("games sort by date or by share of the maximum score", () => {
   assert.deepEqual(sortGames(games, "best").map(game => game.kind), ["daily", "solo", "streak"]);
 });
 
+test("a round scores on the scale of its map, and older games keep the World scale", () => {
+  const game = { id: "d", kind: "solo", rounds: 1 };
+  assert.equal(groupGames([round(game, 1, 1, { km: 17.5 })])[0].score, points(17.5));
+  const [scaled] = groupGames([round({ ...game, halfScore: 17.5 }, 1, 1, { km: 17.5 })]);
+  assert.deepEqual([scaled.score, scaled.max], [500, 1000]);
+  const info = { ...game, round: 1 };
+  assert.ok(validGame({ ...info, halfScore: 17.5 }));
+  for (const halfScore of [0, -1, NaN, Infinity, "17.5", null]) assert.ok(!validGame({ ...info, halfScore }), String(halfScore));
+});
+
 test("the distance budget is only judged for a finished game", () => {
   const game = { id: "d", kind: "solo", rounds: 2, budget: 100 };
   const first = round(game, 1, 1, { km: 30 });
@@ -91,14 +101,10 @@ test("the nearest catalogued place skips roads and gives the direction from that
   assert.ok(Math.abs(near.km - 111) < 1);
 });
 
-test("the round summary cheers on the scale of the chosen map", () => {
+test("the cheer after a round depends on the points alone", () => {
   const cheers = ["Voltreffer!", "Heel dichtbij!", "Goed gezien!", "Op de goede weg", "Ver van huis"];
-  assert.deepEqual([0, 77, 200, 700, 751].map(km => verdict(km)), cheers);
-  const netherlands = 380;
-  assert.deepEqual([3, 15, 40, 77, 120].map(km => verdict(km, netherlands)), cheers);
-  // A continent is as wide as the World here, and a neighbourhood keeps a little margin.
-  assert.deepEqual([15, 16, 80, 81].map(km => verdict(km, 5000)), [15, 16, 80, 81].map(km => verdict(km)));
-  assert.equal(verdict(.2, 1), "Voltreffer!");
+  assert.deepEqual([900, 700, 400, 150, 149].map(verdict), cheers);
+  assert.deepEqual([1000, 899, 699, 399, 0].map(verdict), cheers);
   // The texts pass through a variable, so check their translations here.
   for (const cheer of cheers) assert.equal(inEveryLanguage(cheer).length, 4);
 });

@@ -5,7 +5,8 @@ import { language, localize, t, translateMarkup } from "./i18n/i18n.ts";
 import { listStorage, parentNames as parents, readLists, updateLists, searchIndex, searchLists, type List } from "./lists.ts";
 import "./areas.css";
 
-export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement, rounds: HTMLSelectElement, manage = false) {
+export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement, rounds: HTMLSelectElement, manage = false,
+  changed?: (keys: Set<string>) => void) {
   const catalogue = await listCatalogue();
   const options = new Map<string, ReturnType<typeof searchIndex> & {
     type: string; title: string; context: string; country: string; names?: string[];
@@ -181,6 +182,7 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     updateSave();
     matches();
     coverage();
+    changed?.(chosen);
   }
   function mayDiscard() {
     const original = lists.find(row => row.id === active)?.name ?? "";

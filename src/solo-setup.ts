@@ -4,7 +4,7 @@ import { isTheme, isWeakest, myAreas } from "./map-choice/choice.ts";
 
 const el = (id: string) => document.getElementById(id)!;
 
-export function soloOptions(configurable: boolean, useStreet: boolean, setup: (root: HTMLElement) => void, loadLists: () => void) {
+export function soloOptions(configurable: boolean, useStreet: boolean, setup: (root: HTMLElement) => void, loadLists: () => void, rescale: () => void) {
   const region = el("region") as HTMLButtonElement;
   mapChoice(region);
   if (configurable) {
@@ -25,5 +25,6 @@ export function soloOptions(configurable: boolean, useStreet: boolean, setup: (r
     el("areas").hidden = region.value !== myAreas;
     el("error").textContent = "";
     if (region.value === myAreas) loadLists();
+    rescale();
   };
 }

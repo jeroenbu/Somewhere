@@ -18,6 +18,8 @@ export type Round = {
   // Steps walked in Street View. Each one costs a point, as in the score shown after the round.
   steps: number;
   jumpCost?: number;
+  // The scale of the map it was played on, see GameInfo.
+  halfScore?: number;
   note: string;
   favorite: boolean;
   wishlist: boolean;
@@ -57,6 +59,7 @@ export function countryStats(rounds: Round[]): CountryStats[] {
   }
   return [...groups].map(([country, list]) => {
     const total = (pick: (round: Round) => number) => list.reduce((sum, round) => sum + pick(round), 0);
+    // Compare countries on the one World scale, whatever map each round was played on.
     const sumPoints = total(round => points(round.km!, round.steps, round.jumpCost));
     const withPin = list.filter(round => round.guess !== undefined);
     return {
@@ -153,7 +156,7 @@ export function groupPlaces(rounds: Round[]): PlaceRecord[] {
       last: newest[0].played,
       bestKm: measured.length ? Math.min(...measured.map(round => round.km!)) : undefined,
       latestKm: measured[0]?.km,
-      latestPoints: measured[0] && points(measured[0].km!, measured[0].steps, measured[0].jumpCost),
+      latestPoints: measured[0] && points(measured[0].km!, measured[0].steps, measured[0].jumpCost, measured[0].halfScore),
       improvement: measured.length > 1 ? oldest!.km! - measured[0].km! : undefined,
       observations: [...new Set(newest.map(round => round.note.trim()).filter(Boolean))],
       wishlist: newest.some(round => round.wishlist),
@@ -161,7 +164,7 @@ export function groupPlaces(rounds: Round[]): PlaceRecord[] {
   }).sort((a, b) => b.last - a.last);
 }
 
-// "Missed" means the latest visit scored under 400 of 1,000 points, roughly 375 km or more away.
+// "Missed" means the latest visit scored under 400 of 1,000 points: some 375 km or more away on the World map.
 export const missedBelow = 400;
 export function missedLastTime(record: PlaceRecord) {
   return record.latestPoints !== undefined && record.latestPoints < missedBelow;

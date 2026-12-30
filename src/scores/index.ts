@@ -75,7 +75,7 @@ function result(entry: Entry) {
   if (entry.correct !== undefined) return t(entry.correct ? "Goed geraden" : "Fout geraden")
     + (!entry.correct && entry.answer ? " · " + t("Jouw gok") + ": " + areaName(entry.answer) : "");
   if (missed(entry)) return t("Geen gok · 0 punten");
-  return [scoreLabel(entry.km!, entry.hints ?? 0, false, entry.steps, entry.jumpCost), t("{km} km ernaast", { km: number(entry.km!, 1) }),
+  return [scoreLabel(entry.km!, entry.hints ?? 0, false, entry.steps, entry.jumpCost, entry.game?.halfScore), t("{km} km ernaast", { km: number(entry.km!, 1) }),
     entry.stages && formatLabel("zoom") + " " + entry.stages.join("/")].filter(Boolean).join(" · ");
 }
 

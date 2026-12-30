@@ -45,6 +45,7 @@ export function loadRounds(storage: Store | undefined = store()): Round[] {
           km: Number.isFinite(row.km) && row.km >= 0 ? row.km : undefined,
           hints: Number.isSafeInteger(row.hints) && row.hints >= 0 ? row.hints : 0,
           jumpCost: Number.isSafeInteger(row.jumpCost) && row.jumpCost >= 0 ? row.jumpCost : 0,
+          halfScore: Number.isFinite(row.game?.halfScore) && row.game.halfScore > 0 ? row.game.halfScore : undefined,
           steps: Number.isSafeInteger(row.steps) && row.steps >= 0 ? row.steps : 0,
           note: typeof row.note === "string" ? row.note : "",
           favorite: row.favorite === true,

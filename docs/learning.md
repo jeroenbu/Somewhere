@@ -19,7 +19,7 @@ The learning views load on first use. Without opening a tab, the atlas builds no
 
 - Only **individual Street View rounds** count (`individual: true`). The illustrated practice round says nothing about a country.
 - The **country of a round** is the saved `world.country`. Rounds without it use the country that contains the starting point.
-- **Score** is what the player saw after the round: `points(km, steps)`, so each walked step costs a point. Hints cost nothing. Country and place averages use this same number.
+- **Score** is `points(km, steps)`, so each walked step costs a point. Hints cost nothing. The latest score of a place is what the player saw after the round, on the scale of the chosen map. Country averages use the World scale for every round. A round on a small map would otherwise make its country look harder than the rest.
 - **Right country** is the share of rounds with a pin where the pin landed inside the starting country.
 - **Few rounds**: under 3 rounds a country is drawn paler, labelled "weinig rondes" and described as a first impression.
 - **Ranking** (weakest first, and `practiceCountries()`) shrinks the average towards 500 points with a weight of one round. One lucky or unlucky round does not outrank a long record. Ties go to the country played longest ago. `practiceCountries()` only lists countries present in the World catalogue.

@@ -23,6 +23,8 @@ export type GameInfo = {
   format?: Mode;
   timer?: number;
   budget?: number;
+  // The miss in kilometres that earned half the points on this map. Games without it use the World scale.
+  halfScore?: number;
   style?: typeof groupStyles[number];
   // Seconds per player when a group takes turns exploring.
   relay?: number;
@@ -35,10 +37,11 @@ export function validGame(value: unknown): value is GameInfo {
   const game = value as Record<string, unknown>;
   const text = (item: unknown) => typeof item === "string" && !!item;
   const count = (item: unknown) => Number.isSafeInteger(item) && Number(item) > 0;
+  const positive = (item: unknown) => Number.isFinite(item) && Number(item) > 0;
   const one = (list: readonly string[]) => (item: unknown) => list.some(option => option === item);
   const optional: Record<string, (item: unknown) => boolean> = {
     rounds: count, map: text, mapName: text, level: one(levels), movement: one(movements),
-    format: one(formats), timer: count, budget: count, style: one(groupStyles), relay: count,
+    format: one(formats), timer: count, budget: count, halfScore: positive, style: one(groupStyles), relay: count,
   };
   return text(game.id) && one(kinds)(game.kind) && count(game.round)
     && Object.entries(game).every(([key, item]) => ["id", "kind", "round"].includes(key)
@@ -96,7 +99,7 @@ export type Game<T> = {
 
 export const missed = (round: PlayedRound) => !!round.game && round.km === undefined && round.correct === undefined;
 export const roundPoints = (round: PlayedRound) =>
-  round.km === undefined ? 0 : points(round.km, round.steps, round.jumpCost);
+  round.km === undefined ? 0 : points(round.km, round.steps, round.jumpCost, round.game?.halfScore);
 
 export function groupGames<T extends PlayedRound>(rounds: T[]): Game<T>[] {
   const groups = new Map<string, T[]>();

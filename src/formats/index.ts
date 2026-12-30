@@ -1,13 +1,13 @@
 import { countdown } from "../countdown.ts";
 import { explainChoice } from "../choice-help.ts";
 import { continents, worldAreas, type Place } from "../game/locations.ts";
-import type { Point } from "../game/game.ts";
+import { worldHalfScore, type Point } from "../game/game.ts";
 import { areaName } from "../game/world.ts";
 import { locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts";
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
 import type { Level } from "../map-choice/choice.ts";
-import { countryCode, regionLabel, attempts, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
+import { budgetFor, countryCode, regionLabel, attempts, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
 import "./style.css";
 
 const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
@@ -39,20 +39,31 @@ export function createFormats() {
   settings.append(summary);
   const mode = setting(settings, "mode", ["classic", "temperature", "zoom"], value => label(value as Mode));
   const timer = setting(settings, "timer", ["0", "30", "60", "120", "300"], value => +value ? value + " s" : label("off"));
-  const budget = setting(settings, "budget", ["0", "100", "500", "1000", "5000", "20000"], value => +value ? km(+value) : label("off"));
+  // The options are named after their distance on the World map, see budgetFor.
+  let halfScore = worldHalfScore;
+  const budgetKm = (worldKm = +budget.value) => worldKm && budgetFor(worldKm, halfScore);
+  const budget = setting(settings, "budget", ["0", "100", "500", "1000", "5000", "20000"], value => +value ? km(budgetKm(+value)) : label("off"));
   explainChoice(mode, value => value as Mode, () => ({ attempts }));
   explainChoice(timer, "timer");
   explainChoice(budget, "budget", () => {
-    const example = Number(budget.value) || 500;
-    const miss = 80;
+    const example = budgetKm(Number(budget.value) || 500);
+    const miss = budgetKm(80);
     return { budget: km(example), miss: km(miss), left: km(example - miss) };
   });
   function describe() {
     summary.textContent = [label("mode"), label(mode.value as Mode), +timer.value && timer.value + " s",
-      +budget.value && km(+budget.value)].filter(Boolean).join(" · ");
+      +budget.value && km(budgetKm())].filter(Boolean).join(" · ");
   }
   settings.onchange = describe;
   localize(settings, describe);
+  // Points and budget stay in proportion to the chosen map.
+  function scale(next: number) {
+    if (next === halfScore) return;
+    halfScore = next;
+    for (const option of budget.options) if (+option.value) option.textContent = km(budgetKm(+option.value));
+    // Updates the explanation and the summary.
+    budget.dispatchEvent(new Event("change", { bubbles: true }));
+  }
   const panel = document.createElement("div");
   panel.className = "format-round";
   const results = document.createElement("div");
@@ -83,7 +94,7 @@ export function createFormats() {
 
   function balance(history = rows) {
     if (!+budget.value) return "";
-    const { remaining } = totals(history, +budget.value);
+    const { remaining } = totals(history, budgetKm());
     if (remaining === null) return label("failed");
     return label(remaining < 0 ? "over" : "remaining") + " " + km(Math.abs(remaining));
   }
@@ -232,7 +243,7 @@ export function createFormats() {
     localize(results, () => {
       results.replaceChildren([report(), balance(history)].filter(Boolean).join(" · "));
       if (!result.last) return;
-      const total = totals(history, +budget.value);
+      const total = totals(history, budgetKm());
       const heading = document.createElement("summary");
       heading.textContent = [label("summary"), history.some(row => !row.missed) ? km(total.km) : "", hintCount(total.hints),
         total.score.toLocaleString(locale) + " " + label("points")].filter(Boolean).join(" · ");
@@ -240,7 +251,7 @@ export function createFormats() {
       history.forEach((row, i) => {
         const item = document.createElement("li");
         const score = row.missed ? "0 " + label("points") + " · " + hintCount(row.hints)
-          : scoreLabel(row.km, row.hints, false, row.steps, row.jumpCost);
+          : scoreLabel(row.km, row.hints, false, row.steps, row.jumpCost, row.halfScore);
         item.textContent = [t(row.title), row.missed ? label("missed") : km(row.km), score,
           reports[i]()].filter(Boolean).join(" · ");
         list.append(item);
@@ -263,8 +274,8 @@ export function createFormats() {
   }
 
   // The choices that differ from an ordinary game.
-  const chosen = () => ({ format: mode.value as Mode, timer: +timer.value || undefined, budget: +budget.value || undefined });
+  const chosen = () => ({ format: mode.value as Mode, timer: +timer.value || undefined, budget: budgetKm() || undefined });
   const stages = (): [number, number] | undefined => round?.questions.length ? [round.correct, round.questions.length] : undefined;
 
-  return { setup, prepareClock, begin, submit, finish, dispose, chosen, stages };
+  return { setup, scale, prepareClock, begin, submit, finish, dispose, chosen, stages };
 }

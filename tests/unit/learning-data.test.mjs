@@ -120,13 +120,16 @@ test("Saved rounds load with their answer and guessed country, and unreadable on
     [atlasPrefix + "4"]: "{",
     [atlasPrefix + "5"]: individual({ played: "nope" }),
     [atlasPrefix + "6"]: individual({ km: -4, hints: "x", steps: -3, note: 7, actual: { lat: 200, lng: 0 }, guess: undefined }),
+    [atlasPrefix + "7"]: individual({ game: { halfScore: 17.5 } }),
+    [atlasPrefix + "8"]: individual({ game: { halfScore: -1 } }),
     other: individual(),
   });
   const rounds = loadRounds(storage).sort((a, b) => a.id.localeCompare(b.id));
-  assert.deepEqual(rounds.map(row => row.id), [atlasPrefix + "1", atlasPrefix + "2", atlasPrefix + "6"]);
+  assert.deepEqual(rounds.map(row => row.id), [1, 2, 6, 7, 8].map(n => atlasPrefix + n));
+  assert.deepEqual(rounds.map(row => row.halfScore), [undefined, undefined, undefined, 17.5, undefined]);
   assert.deepEqual([rounds[0].country, rounds[0].guessed, rounds[0].place, rounds[0].km, rounds[0].hints, rounds[0].note],
     ["DE", "AT", "Berlin", 520.5, 2, "Lanen"]);
-  assert.deepEqual(rounds.map(row => row.steps), [12, 12, 0], "steps are carried; invalid counts become 0");
+  assert.deepEqual(rounds.map(row => row.steps), [12, 12, 0, 12, 12], "steps are carried; invalid counts become 0");
   assert.deepEqual([rounds[1].country, rounds[1].guessed, rounds[1].place], ["FR", undefined, undefined]);
   assert.deepEqual([rounds[2].km, rounds[2].hints, rounds[2].note, rounds[2].actual, rounds[2].country], [undefined, 0, "", undefined, "DE"]);
   assert.deepEqual(loadRounds(memory()), []);

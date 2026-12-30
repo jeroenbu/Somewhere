@@ -15,10 +15,11 @@ export type RecapRound = {
   hints: number;
   steps: number;
   jumpCost: number;
+  halfScore?: number;
 };
 
 const best = points(0);
-const score = (round: RecapRound) => round.km === undefined ? 0 : points(round.km, round.steps, round.jumpCost);
+const score = (round: RecapRound) => round.km === undefined ? 0 : points(round.km, round.steps, round.jumpCost, round.halfScore);
 const number = (value: number, digits = 0) => value.toLocaleString(locale, { maximumFractionDigits: digits });
 const distance = (km: number) => number(km, km < 100 ? 1 : 0) + " km";
 
@@ -122,8 +123,7 @@ function bars(scores: number[], planned: number) {
   return strip;
 }
 
-// The size of the chosen map in kilometres sets what counts as near.
-export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => string, size?: number) {
+export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => string) {
   const round = rounds.at(-1)!;
   const { km, pin, actual } = round;
   const scores = rounds.map(score);
@@ -135,7 +135,7 @@ export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => 
     [t("ernaast"), pin && km >= 1 && directions[compass(actual, pin)]()].filter(Boolean).join(" · ")));
   const costs = make("p", "recap-costs", () => [round.hints && hintCount(round.hints),
     (round.steps || round.jumpCost) && stepLabel(round.steps, round.jumpCost)].filter(Boolean).join(" · "));
-  const cheer = km === undefined ? "Tijd voorbij" : verdict(km, size);
+  const cheer = km === undefined ? "Tijd voorbij" : verdict(scores.at(-1)!);
   const content: Node[] = [place, figures, costs];
   if (planned > 1) {
     const sum = make("p", "recap-total");

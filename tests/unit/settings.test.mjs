@@ -25,7 +25,7 @@ const data = {
   [favouritesKey]: ["C:NL", "K:Europe"],
 };
 const played = { ...visit, pano: "abc", clue: "stadsrand", province: "Zeeland", regionNames: ["Zeeland", "Zeeland", "Zeeland", "Seeland", "Zélande"], stages: [1, 2], correct: false, answer: "BE",
-  game: { id: "g", kind: "solo", round: 1, rounds: 3, map: "C:NL", mapName: "Nederland", level: "easy", movement: "walk", format: "zoom", timer: 60, budget: 500 } };
+  game: { id: "g", kind: "solo", round: 1, rounds: 3, map: "C:NL", mapName: "Nederland", level: "easy", movement: "walk", format: "zoom", timer: 60, budget: 35, halfScore: 17.5 } };
 const backup = (values, version = 1) => JSON.stringify({ format: "somewhere", version, data: values });
 
 test("preview is read-only and replacement round trips only known personal data", () => {

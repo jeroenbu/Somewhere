@@ -8,9 +8,9 @@ import { hideRecap, showRecap, type RecapRound } from "./recap.ts";
 import { loadStartHistory, rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
 import { curatedKey } from "./game/version.ts";
 import { startHints } from "./hints.ts";
-import { dailyRandom, seededRandom, pickWorld, distance, curatedOrder, listBounds, historyLimit, listCandidates, type Difficulty, type Point } from "./game/game.ts";
+import { dailyRandom, seededRandom, pickWorld, distance, curatedOrder, halfScoreOf, listBounds, historyLimit, listCandidates, worldHalfScore, type Difficulty, type Point } from "./game/game.ts";
 import { remember, worldPicker, worldTitle } from "./game/world.ts";
-import { resolveRoads, type ListArea, loadSelection, pools, weakest, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
+import { resolveRoads, type ListArea, loadSelection, pools, selectionBounds, weakest, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
 import { texel } from "./practice.ts";
 import { openAtlas, previousVisits, saveVisit } from "./atlas.ts";
 import { locale, t, localize, translatedText } from "./i18n/i18n.ts";
@@ -68,13 +68,32 @@ let known: Level = "world";
 // Starting areas of the chosen country, region or list. Undefined for other maps.
 let listPool: ListArea[] | undefined;
 let bounds: ReturnType<typeof listBounds> | undefined;
+// The miss that earns half the points in this game.
+let halfScore = worldHalfScore;
+// What is selected in the area editor, saved or not.
+let ownKeys = new Set<string>();
+let scaling = 0;
+// Show the distance budgets of the chosen map before the game starts.
+async function rescale() {
+  const turn = ++scaling;
+  const region = select("region");
+  const keys = region === myAreas ? ownKeys.size ? ownKeys : undefined : areaKeys(region, savedLists());
+  // Without the catalogue the previous distances stay. Starting a game reports the problem.
+  try {
+    const frame = choiceBounds(region) ?? (keys && await selectionBounds(keys));
+    if (turn === scaling) formats.scale(halfScoreOf(frame));
+  } catch { /* Not available yet. */ }
+}
 let lists: ReturnType<typeof import("./areas.ts").areaLists> | undefined;
 function loadLists() {
   const root = el("areas");
   if (!lists) {
     root.textContent = t("Gebieden laden…");
     lists = import("./areas.ts").then(module => module.areaLists(root,
-      el("difficulty").querySelector("select")!, el("rounds") as HTMLSelectElement, manage))
+      el("difficulty").querySelector("select")!, el("rounds") as HTMLSelectElement, manage, keys => {
+        ownKeys = new Set(keys);
+        if (!manage) void rescale();
+      }))
       .catch(() => {
         lists = undefined;
         root.textContent = t("De gebieden konden niet laden.");
@@ -159,7 +178,7 @@ async function openPage() {
         : t("Voor de dagplek heb je een Street View-sleutel nodig. Je kunt wel oefenen met de illustratie."));
     }
     el("start").hidden = false;
-    soloOptions(route === "waar" && !shared, useStreet, formats.setup, () => { void loadLists().catch(() => {}); });
+    soloOptions(route === "waar" && !shared, useStreet, formats.setup, () => { void loadLists().catch(() => {}); }, () => { void rescale(); });
     if (route === "oefenen") {
       formats.setup(el("settings"));
       play.click();
@@ -323,12 +342,15 @@ play.onclick = async () => {
           : t("Hier zijn geen startplekken op dit niveau. Kies een ander niveau."));
       // Frame the whole choice: places missing on this level would give away the rest.
       bounds = choiceBounds(region) ?? (selection && listBounds(selection.all));
+      scaling++;
+      halfScore = halfScoreOf(bounds);
+      formats.scale(halfScore);
       targets = new Array(count);
       const movement = select("movement") as GameSettings["movement"];
       game = { id: crypto.randomUUID(), kind: shared ? "shared" : daily ? "daily" : "solo", rounds: count, movement,
         ...!shared && !daily && {
           map: region, mapName: selection?.name || el("region").textContent || region,
-          level: isTheme(region) ? undefined : level, ...formats.chosen(),
+          level: isTheme(region) ? undefined : level, ...formats.chosen(), halfScore: bounds && halfScore,
         } };
       if (listPool || isTheme(region)) recent = recentTitles();
       if (isTheme(region)) curated = curatedOrder(pools[region], recent);
@@ -369,13 +391,12 @@ function submit(expired: boolean) {
   });
   unfold();
   map.reveal(actual, pin, expired);
-  played.push({ title: () => t(title()), actual, pin, km: pin && km, ...help });
+  played.push({ title: () => t(title()), actual, pin, km: pin && km, ...help, halfScore });
   const current = round;
   showRecap(played, targets.length, () => !useStreet ? t("Oefenronde") : daily ? t("De plek van vandaag")
-    : t("Ronde {round} / {total}", { round: current, total: targets.length }),
-    bounds && distance({ lat: bounds.south, lng: bounds.west }, { lat: bounds.north, lng: bounds.east }));
+    : t("Ronde {round} / {total}", { round: current, total: targets.length }));
   const last = round === targets.length;
-  const result = { title: title(), km, hints: help.hints, steps: help.steps, jumpCost: help.jumpCost, last, missed: !pin };
+  const result = { title: title(), km, hints: help.hints, steps: help.steps, jumpCost: help.jumpCost, halfScore, last, missed: !pin };
   if (!daily && !shared) formats.finish(result);
   if (last && useStreet && (daily || shared)) {
     const code = challenge ?? "daily:" + today.toISOString().slice(0, 10);
@@ -386,7 +407,7 @@ function submit(expired: boolean) {
     el("answer").textContent =
       t(title()) + " · " + (pin ? t("{distance} ernaast", { distance: format(km) }) : t("Tijd voorbij")) +
       (round === targets.length && round > 1 && distances.length === round ? " · " + t("Totaal {distance}", { distance: format(total) }) : "");
-    el("answer").append(" · " + (pin ? scoreLabel(km, help.hints, false, help.steps, help.jumpCost) : t("Geen gok · 0 punten")));
+    el("answer").append(" · " + (pin ? scoreLabel(km, help.hints, false, help.steps, help.jumpCost, halfScore) : t("Geen gok · 0 punten")));
   });
   translatedText(guess, () =>
     round >= targets.length ? t("Terug naar start") : t("Volgende ronde"));

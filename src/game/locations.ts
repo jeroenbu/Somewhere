@@ -1,5 +1,5 @@
 import catalogue from "../../data/world.json" with { type: "json" };
-import { descriptions, settlement, sampleRoad, selectAreas, type Difficulty, type Point } from "./game.ts";
+import { descriptions, listBounds, settlement, sampleRoad, selectAreas, type Difficulty, type Point } from "./game.ts";
 
 export type Place = Point & {
   title: string; country: string; province?: string; clue: string;
@@ -226,20 +226,29 @@ export async function listCatalogue(): Promise<Catalogue> {
     regions: index.regions.map(region => ({ ...region, boundary: [] })) };
 }
 
+const isDomestic = (keys: Set<string>) => !keys.size || [...keys].some(key => /^(C:NL$|P:|M:|BU|BAG:)/.test(key));
+async function selectionData(keys: Set<string>) {
+  const local = [...keys].some(key => key.startsWith("BAG:"));
+  const abroad = [...keys].some(key => /^(C:(?!NL$)|R:|NE:|CITY:)/.test(key));
+  const [neighbourhoods, localities, regions] = await Promise.all([
+    isDomestic(keys) ? loadNetherlands() : [],
+    local ? readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)) : [],
+    abroad ? loadRegions() : [],
+  ]);
+  return { neighbourhoods, localities, regions, worldAreas };
+}
+
+// The frame around a selection on every level, without its roads.
+export async function selectionBounds(selection: Set<string>) {
+  const keys = new Set(selection);
+  return listBounds(selectAreas(await selectionData(keys), keys, "mixed"));
+}
+
 // The starting areas on this level, and those on every level: what the
 // selection gives away should not depend on the level.
 export async function loadSelection(selection: Set<string>, level: Difficulty) {
   const keys = new Set(selection);
-  const local = [...keys].some(key => key.startsWith("BAG:"));
-  const domestic = !keys.size || [...keys].some(key => /^(C:NL$|P:|M:|BU|BAG:)/.test(key));
-  const abroad = [...keys].some(key => /^(C:(?!NL$)|R:|NE:|CITY:)/.test(key));
-  const [neighbourhoods, roads, localities, regions] = await Promise.all([
-    domestic ? loadNetherlands() : [],
-    domestic ? countryRoads("NL") : undefined,
-    local ? readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)) : [],
-    abroad ? loadRegions() : [],
-  ]);
-  const data = { neighbourhoods, localities, regions, worldAreas };
+  const [data, roads] = await Promise.all([selectionData(keys), isDomestic(keys) ? countryRoads("NL") : undefined]);
   const areas = selectAreas(data, keys, level);
   return {
     pool: roads ? areas.map(p => p.foreign ? p : { ...p, localRoads: roads[p.code] }) : areas,

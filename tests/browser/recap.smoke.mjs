@@ -69,7 +69,7 @@ try {
         .map(key => JSON.parse(localStorage.getItem(key))).sort((a, b) => a.game.round - b.game.round));
       const scores = await page.evaluate(async rows => {
         const { points } = await import("/src/game/game.ts");
-        return rows.map(row => points(row.km, row.steps, row.jumpCost));
+        return rows.map(row => points(row.km, row.steps, row.jumpCost, row.game.halfScore));
       }, saved);
       const total = scores.reduce((a, b) => a + b, 0).toLocaleString("nl-NL");
       assert.ok(text.includes(scores.at(-1).toLocaleString("nl-NL")) && text.includes("van 1.000 punten"), text);
@@ -106,6 +106,22 @@ try {
       await page.click("#guess");
       await card.waitFor();
       assert.match(await card.innerText(), /Op de goede weg/);
+      // The card, the line under the map and the scoreboard agree on the scaled points.
+      const score = await page.evaluate(async () => {
+        const { points } = await import("/src/game/game.ts");
+        const rows = Object.keys(localStorage).filter(key => key.startsWith("somewhere.atlas.v1.")).map(key => JSON.parse(localStorage.getItem(key)));
+        const { km, steps, jumpCost, game } = rows.find(row => row.game.map === "C:NL");
+        return [points(km, steps, jumpCost, game.halfScore), game.halfScore, points(km)];
+      });
+      assert.ok(score[0] > 150 && score[0] < 250 && score[1] > 15 && score[1] < 20 && score[2] > 700, String(score));
+      await page.waitForFunction(value => document.querySelector(".recap-figure b").textContent === String(value), score[0]);
+      assert.ok((await page.innerText("#answer")).includes(score[0] + " / 1.000"));
+      await page.goto("about:blank");
+      await page.goto(url + "#scores");
+      const newest = page.locator(".score-games details").first();
+      await newest.locator("summary").click();
+      assert.equal(await newest.locator(".score-total b").innerText(), String(score[0]));
+      assert.ok((await newest.innerText()).includes(score[0] + " / 1.000"));
     }
 
     await page.goto("about:blank");

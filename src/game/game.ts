@@ -313,12 +313,21 @@ export function areaDetails(pool: WorldArea[]) {
   return details;
 }
 
-// A 250 km miss earns half the maximum. Keep assistance separate from accuracy.
-export function points(km: number, steps = 0, jumpCost = 0) {
-  return Math.max(0, Math.round(1000 / (1 + km / 250)) - steps - jumpCost);
+// The miss in kilometres that earns half the maximum on the World map.
+export const worldHalfScore = 250;
+// Smaller maps ask for more precision: a twentieth of the diagonal, so 17 km within
+// the Netherlands. From the size of a continent on, the World scale applies.
+export function halfScoreOf(bounds?: { south: number; north: number; west: number; east: number }) {
+  const size = bounds ? distance({ lat: bounds.south, lng: bounds.west }, { lat: bounds.north, lng: bounds.east }) : NaN;
+  return Number.isNaN(size) ? worldHalfScore : Math.min(worldHalfScore, Math.max(1, Math.round(size / 2) / 10));
 }
 
-export type Performance = { km: number; hints: number; steps?: number; jumpCost?: number };
+// Keep assistance separate from accuracy.
+export function points(km: number, steps = 0, jumpCost = 0, halfScore = worldHalfScore) {
+  return Math.max(0, Math.round(1000 / (1 + km / halfScore)) - steps - jumpCost);
+}
+
+export type Performance = { km: number; hints: number; steps?: number; jumpCost?: number; halfScore?: number };
 
 export function progress(newestFirst: Performance[]) {
   if (!newestFirst.length) return;
@@ -326,7 +335,7 @@ export function progress(newestFirst: Performance[]) {
   function average(start: number) {
     const rows = newestFirst.slice(start, start + size);
     return {
-      score: Math.round(rows.reduce((total, row) => total + points(row.km, row.steps, row.jumpCost), 0) / size),
+      score: Math.round(rows.reduce((total, row) => total + points(row.km, row.steps, row.jumpCost, row.halfScore), 0) / size),
       hints: rows.reduce((total, row) => total + row.hints, 0) / size,
     };
   }

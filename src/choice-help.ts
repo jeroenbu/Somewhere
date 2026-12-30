@@ -1,7 +1,7 @@
 import { t, translatedText } from "./i18n/i18n.ts";
 
 const help = {
-  region: "Speel overal ter wereld of kies een werelddeel, land, streek of thema. Met de ster bewaar je favorieten.",
+  region: "Speel overal ter wereld of kies een werelddeel, land, streek of thema. Hoe kleiner de kaart, hoe dichterbij je moet zitten voor dezelfde punten. Met de ster bewaar je favorieten.",
   theme: "Je speelt op plekken rond dit thema, verspreid over verschillende landen.",
   areas: "Kies een van je gebieden of stel een nieuw gebied samen.",
   mixed: "Je krijgt een mix van steden, dorpen en buitengebieden.",

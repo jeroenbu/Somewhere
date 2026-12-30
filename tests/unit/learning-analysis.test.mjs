@@ -116,6 +116,10 @@ test("A place is missed when steps push the latest score under 400 points, and t
   assert.equal(missedLastTime(walked), true);
   assert.equal(missedLastTime(still), false);
   assert.equal(groupPlaces([{ ...round("US", 1), km: undefined, place: "C" }])[0].latestPoints, undefined);
+  // A visit keeps the score of its map, while countries are compared on the World scale.
+  const small = round("NL", 17.5, { place: "D", steps: 0, halfScore: 17.5 });
+  assert.equal(groupPlaces([small])[0].latestPoints, 500);
+  assert.equal(countryStats([small])[0].avgPoints, points(17.5));
 });
 
 test("Practice order lists weakest countries first and only countries the game can draw", () => {

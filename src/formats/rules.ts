@@ -1,4 +1,4 @@
-import { distance, points, validAnswer, type Point } from "../game/game.ts";
+import { distance, points, validAnswer, worldHalfScore, type Point } from "../game/game.ts";
 import type { Place } from "../game/locations.ts";
 import { inEveryLanguage } from "../i18n/i18n.ts";
 import { normalize } from "../lists.ts";
@@ -9,7 +9,7 @@ export const attempts = 4;
 type Level = Exclude<Known, "world">;
 // Regions are typed, so every name the interface may show counts.
 type Question = { level: Level; answer: string; names?: string[] };
-export type Result = { title: string; km: number; hints: number; steps: number; jumpCost?: number; last: boolean; missed?: boolean };
+export type Result = { title: string; km: number; hints: number; steps: number; jumpCost?: number; halfScore?: number; last: boolean; missed?: boolean };
 
 export function countryCode(place: Place, countries: Map<string, string>) {
   const names = new Intl.DisplayNames("nl", { type: "region" });
@@ -76,12 +76,20 @@ export class FormatRound {
   }
 }
 
+// Budgets are named after their distance on the World map. Smaller maps get the same
+// share of their own scale, rounded to a distance that reads easily.
+export function budgetFor(worldKm: number, halfScore: number) {
+  const km = worldKm * halfScore / worldHalfScore;
+  const step = Math.max(1, 10 ** Math.floor(Math.log10(km)) / 2);
+  return Math.max(1, Math.round(km / step) * step);
+}
+
 export function totals(results: Result[], budget: number) {
   const answered = results.filter(row => !row.missed);
   const km = answered.reduce((sum, row) => sum + row.km, 0);
   return {
     km, remaining: answered.length < results.length ? null : budget - km,
-    score: answered.reduce((sum, row) => sum + points(row.km, row.steps, row.jumpCost), 0),
+    score: answered.reduce((sum, row) => sum + points(row.km, row.steps, row.jumpCost, row.halfScore), 0),
     hints: results.reduce((sum, row) => sum + row.hints, 0),
   };
 }

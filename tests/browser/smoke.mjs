@@ -629,6 +629,15 @@ async function discovery(server) {
   assert.match(await page.innerText("#format-budget + small"), /500 km.*420 km/);
   await page.selectOption("#format-budget", "100");
   assert.match(await page.innerText("#format-budget + small"), /100 km.*20 km/);
+  // The budget keeps its share of the chosen map, for a country at once and for a province after loading it.
+  for (const [map, low, high] of [[["K:Europe", "C:NL", "C:NL"], 5, 9], [["K:Europe", "C:NL", "P:Friesland"], 2, 5], [["Wereld"], 100, 100]]) {
+    await chooseMap(page, ...map);
+    await page.waitForFunction(([low, high]) => {
+      const km = parseFloat(document.querySelector("#format-budget").selectedOptions[0].textContent);
+      const note = document.querySelector("#format-budget + small").textContent;
+      return km >= low && km <= high && note.includes("van " + km + " km");
+    }, [low, high]).catch(async error => { throw Error(map + ": " + await page.innerText("#format-budget + small"), { cause: error }); });
+  }
   await page.selectOption("#format-budget", "0");
   await page.selectOption("#language", "en");
   assert.match(await page.innerText("#format-budget + small"), /total error/);
