@@ -37,17 +37,20 @@ function point(p: unknown) {
     typeof p.lng === "number" && Math.abs(p.lng) <= 180;
 }
 
+const start = (value: unknown) => fields(value, ["lat", "lng", "pano"]) && point({ lat: value.lat, lng: value.lng })
+  && (value.pano === undefined || string(value.pano));
+
 function visit(v: unknown) {
   const flags = ["favorite", "wishlist", "photo", "individual", "meta"];
   const counts = ["hints", "steps", "jumpCost"];
   const numbers = ["year", "guessedYear", "km"];
-  return fields(v, ["title", "played", "world", "note", "actual", "guess", ...Object.keys(details), ...flags, ...counts, ...numbers])
+  return fields(v, ["title", "played", "world", "note", "near", "actual", "guess", ...Object.keys(details), ...flags, ...counts, ...numbers])
     && string(v.title) && string(v.played) && Number.isFinite(Date.parse(v.played))
     && (v.world === undefined || (fields(v.world, ["place", "country"]) && string(v.world.place)
       && string(v.world.country) && /^[A-Z]{2}$/.test(v.world.country)))
     && (v.note === undefined || string(v.note))
     && Object.entries(details).every(([key, check]) => v[key] === undefined || check(v[key]))
-    && [v.actual, v.guess].every(p => p === undefined || point(p))
+    && [v.near, v.actual, v.guess].every(p => p === undefined || point(p))
     && flags.every(key => v[key] === undefined || typeof v[key] === "boolean")
     && counts.every(key => v[key] === undefined || natural(v[key]))
     && numbers.every(key => v[key] === undefined || Number.isFinite(v[key]))
@@ -60,7 +63,7 @@ function valid(key: string, value: unknown) {
     case languageKey: return ["nl", "en", "de", "fr"].some(v => v === value);
     case recordKey: return natural(value);
     case favouritesKey: return validFavourites(value);
-    case startsKey: return Array.isArray(value) && value.every(point);
+    case startsKey: return Array.isArray(value) && value.every(start);
     case worldKey: return Array.isArray(value) && value.every(natural);
     case curatedKey: return Array.isArray(value) && value.every(string);
     case journalKey:

@@ -18,7 +18,9 @@ const visit = { title: "Test", played: "2025-01-01T10:00:00Z", favorite: true, w
   actual: { lat: 1, lng: -2 }, note: "☀", hints: 1, steps: 2, world: { place: "Test", country: "NL" } };
 const data = {
   [languageKey]: "fr", [recordKey]: 3, [settingsKey]: { ...defaults, largeMap: true },
-  [atlasPrefix + "one"]: visit, [startsKey]: [visit.actual], [worldKey]: [1], [curatedKey]: ["Test"],
+  [atlasPrefix + "one"]: visit, [atlasPrefix + "two"]: { title: "New", played: visit.played, favorite: false, wishlist: false, near: { lat: 1.1, lng: -2.1 }, pano: "p" },
+  // Starts from before panorama IDs were kept stay valid.
+  [startsKey]: [visit.actual, { lat: 1, lng: 2, pano: "p" }], [worldKey]: [1], [curatedKey]: ["Test"],
   [listStorage]: [{ id: "one", name: "One", keys: ["C:NL"] }],
   [journalKey]: { one: { title: "Test", text: "Dunes", revisit: true, updated: 1 } },
   [quizKey]: { NL: { asked: 3, correct: 2 } },
@@ -33,7 +35,7 @@ test("preview is read-only and replacement round trips only known personal data"
   const initial = new Map(local);
   const preview = previewImport(local, backup(data));
   assert.deepEqual(new Map(local), initial);
-  assert.equal(preview.after.history, 3);
+  assert.equal(preview.after.history, 4);
   assert.equal(preview.after.lists, 1);
   assert.equal(preview.after.journal, 1);
   assert.equal(preview.after.quiz, 1);
@@ -63,7 +65,8 @@ test("reject malformed or unsupported files without writes", () => {
     backup({ [journalKey]: { one: { text: [] } } }), backup({ [quizKey]: { NL: { asked: 1, correct: 2 } } }),
     backup({ [quizKey]: { NL: { asked: 0, correct: 0 } } }), backup({ [recordKey]: -1 }), backup({ [favouritesKey]: ["C:NL", "C:NL"] }), backup({ [favouritesKey]: [1] }), backup({ [languageKey]: "other" }), backup({ [listStorage]: [{ id: "draft" }] }),
     backup({ [settingsKey]: { ...defaults, rounds: 2 } }), backup({ [settingsKey]: { ...defaults, theme: "bad" } }),
-    backup({ [atlasPrefix + "one"]: { ...visit, hints: "1" } }), backup({ [startsKey]: [{ lat: 91, lng: 1 }] }),
+    backup({ [atlasPrefix + "one"]: { ...visit, hints: "1" } }), backup({ [startsKey]: [{ lat: 91, lng: 1 }] }), backup({ [startsKey]: [{ lat: 1, lng: 1, pano: 5 }] }),
+    backup({ [startsKey]: [{ lat: 1, lng: 1, actual: 1 }] }), backup({ [atlasPrefix + "one"]: { ...visit, near: { lat: 91, lng: 0 } } }),
     JSON.stringify([{ ...visit, world: { country: "NL" } }]), JSON.stringify([{ ...visit, note: {} }])]) {
     assert.throws(() => previewImport(local, raw));
   }

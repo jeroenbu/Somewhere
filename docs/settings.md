@@ -9,7 +9,8 @@ uses the existing header picker and its URL fallback.
 ## Transfer
 
 Download a backup, keep the JSON private, then select it under settings in the
-destination browser. The file includes notes and coordinates in plain text.
+destination browser. The file includes notes and approximate locations in plain text. Rounds from
+older versions also contain exact start coordinates.
 No file contents are sent to a server. The preview compares local and incoming
 counts and preferences. Check the replacement consent box and confirm to apply.
 Cancelling or selecting another file discards the preview and consent. A changed

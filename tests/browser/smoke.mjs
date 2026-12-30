@@ -187,7 +187,9 @@ async function loenen(server) {
     await page.click("#guess");
   }
   await page.waitForSelector("#menu");
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("somewhere.starts.v1")).length), 5);
+  const starts = await page.evaluate(() => JSON.parse(localStorage.getItem("somewhere.starts.v1")));
+  assert.equal(starts.length, 5);
+  assert.ok(starts.every(start => start.pano && Object.keys(start).length === 3));
   await page.close();
   console.log("Menu shortcut and five rounds in Loenen OK");
 }
@@ -761,7 +763,7 @@ async function smallAreas(server) {
     const centre = { lat: 52, lng: 5 };
     async function start(area, separation) {
       clearStartHistory();
-      rememberStart(centre);
+      rememberStart({ near: centre, pano: "centre", actual: centre });
       window.calls.searches = [];
       const { actual } = await prepareStreet(area, false, Math.random, false, undefined, separation);
       const distances = window.calls.searches.map(({ location }) => spacing(location, [centre]));
@@ -774,13 +776,25 @@ async function smallAreas(server) {
       after.push(await start(square("courtyard", 60), 100).then(() => "started", () => "stopped"));
       window.searchPlan = undefined;
     }
-    return { after, village: await start(square("village", 600), 100), courtyard: await start(square("courtyard", 60), 100) };
+    // The same panorama is familiar, even when our own search point was far away.
+    clearStartHistory();
+    rememberStart({ near: { lat: 10, lng: 10 }, pano: "test", actual: { lat: 10, lng: 10 } });
+    window.calls.searches = [];
+    window.testPano = "test";
+    await prepareStreet(square("village", 600), false, Math.random, false, undefined, 100);
+    const repeats = window.calls.searches.length;
+    window.testPano = undefined;
+    // After a reload only the stored points and IDs are left.
+    const stored = localStorage.getItem("somewhere.starts.v1");
+    return { after, repeats, stored, village: await start(square("village", 600), 100), courtyard: await start(square("courtyard", 60), 100) };
   });
   // A village has room for a start 100 m away, a courtyard has not.
   assert.ok(result.village.chosen >= 100 && result.village.distances.length === 1, JSON.stringify(result.village));
   assert.equal(result.courtyard.distances.length, 6);
   assert.equal(result.courtyard.chosen, Math.max(...result.courtyard.distances));
   assert.ok(result.courtyard.chosen < 100);
+  assert.equal(result.repeats, 6);
+  assert.deepEqual(JSON.parse(result.stored), [{ lat: 10, lng: 10, pano: "test" }]);
   assert.deepEqual(result.after, ["started", "started", "started", "stopped", "stopped"]);
   await page.close();
   console.log("Starts in small areas OK");
@@ -824,7 +838,7 @@ async function sharedStreet(server) {
   });
   assert.equal(reservations, 5);
   assert.equal(result.viewers, 0);
-  assert.deepEqual(result.start, result.joined);
+  assert.deepEqual([result.joined.pano, result.joined.actual], [result.start.pano, result.start.actual]);
   assert.deepEqual(result.start.actual, { lat: 52, lng: 4 });
   assert.equal(result.requested, result.start.pano);
   assert.deepEqual(result.view, { pano: "next", heading: 120, pitch: -40, zoom: 2 });

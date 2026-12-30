@@ -43,6 +43,20 @@ Git ignores `.env.local`. Keep the key out of chat, logs and commits. The browse
 
 The [Street View Service](https://developers.google.com/maps/documentation/javascript/reference/street-view-service) searches by location or panorama ID. Somewhere requests the intersection of Google's official and outdoor collections. It skips isolated panoramas without a link to another panorama. For regional maps and themes, it requests the nearest panorama and checks the search radius. These filters cannot detect a misclassified indoor image. The service has no newest-first filter.
 
+## What may be stored
+
+Google lets you store [panorama IDs indefinitely](https://developers.google.com/maps/documentation/streetview/policies). We found no permission to keep the coordinates that the service returns. The [EEA terms](https://cloud.google.com/terms/maps-platform/eea/maps-service-terms) apply to projects billed in the European Economic Area. Last checked in December 2026.
+
+| Data | Where | How long |
+| --- | --- | --- |
+| Panorama ID | Atlas, scoreboard, recent starts and backups | Until the player clears it. Recent starts keep the last 200 |
+| Search point (`near`) from our own catalogue and road data | Same places | Same |
+| Distance, score and the player's own guess | Atlas and scoreboard | Until the player clears it |
+| Coordinates of the panorama (`actual`) | Memory of the open page. Group members exchange them for the result | Until the page closes |
+| Imagery | Never | Never |
+
+Rounds saved by older versions still hold `actual`. The game reads them and does not add new ones. Use `placeOf` from [atlas.ts](../src/atlas.ts) to read a position, and never pass `actual` to storage.
+
 ## Daily limit
 
 The local Vite server counts one round per starting panorama before the first Google request of that round. Failed and cancelled starts count too. Missing or unsuitable imagery can trigger up to three location searches in total per host or solo reservation. Guests look up the shared panorama ID once. Looking around and moving down the street do not count as additional rounds. The limit is set by `dailyLimit` in [quota.mjs](../server/quota.mjs). All browsers using the same server share the counter in `.somewhere/usage.sqlite`. A new day starts at midnight in Los Angeles.

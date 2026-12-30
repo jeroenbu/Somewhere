@@ -86,7 +86,11 @@ export function centreGuessMap(map: google.maps.Map) {
 
 type Target = Point | Place[] | string | ((tried: WorldArea[]) => WorldArea);
 
-let starts: Point[] = [];
+// Google allows keeping panorama IDs, not the coordinates that come with them. So the history
+// holds our own search point beside the ID. The exact spots stay in memory for this page.
+type Start = Point & { pano?: string };
+let starts: Start[] = [];
+let visited: Point[] = [];
 export function loadStartHistory() {
   try {
     const saved = JSON.parse(localStorage.getItem(startsKey) ?? "[]");
@@ -100,14 +104,16 @@ window.addEventListener("storage", event => {
 
 export function clearStartHistory() {
   starts = [];
+  visited = [];
   try {
     localStorage.removeItem(startsKey);
     return true;
   } catch { return false; }
 }
 
-export function rememberStart(actual: Point) {
-  starts = [...starts, actual].slice(-historyLimit);
+export function rememberStart({ near, pano, actual }: { near: Point; pano: string; actual: Point }) {
+  starts = [...starts, { lat: near.lat, lng: near.lng, pano }].slice(-historyLimit);
+  visited = [...visited, actual].slice(-historyLimit);
   try { localStorage.setItem(startsKey, JSON.stringify(starts)); } catch { /* Session only. */ }
 }
 
@@ -115,7 +121,8 @@ const lookupLimit = 20000;
 type CheckCountry = (country: string, actual: Point) => boolean;
 async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number, avoidRecent: boolean, checkCountry?: CheckCountry, separation = separationMetres) {
   // The start farthest from earlier ones, for when nothing new turns up.
-  let familiar: { pano: string; actual: Point; area?: WorldArea; place?: Place; metres: number } | undefined;
+  let familiar: { pano: string; actual: Point; near?: Point; area?: WorldArea; place?: Place; metres: number } | undefined;
+  const recent = [...starts, ...visited];
   // Once there is one, a slow or failing search is no reason to lose the round.
   let patience: Promise<never> | undefined;
   const began = performance.now();
@@ -136,7 +143,7 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
     const listed = place && "code" in place ? place as ListArea : undefined;
     if (area) tried.push(area);
     try {
-      const target = listed ? listPoint(listed, random, starts, separation) : Array.isArray(source) ? place!
+      const target = listed ? listPoint(listed, random, recent, separation) : Array.isArray(source) ? place!
         : area?.kind === "road" ? worldRoadPoint(area, await countryRoads(area.country), random)
         : typeof source === "function" ? searchPoint(area!, random) : source;
       signal.throwIfAborted();
@@ -159,16 +166,18 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
       if (area && checkCountry && !checkCountry(area.country, actual)) continue;
       if (listed && !insideArea(listed, actual)) continue;
       if (place && typeof target !== "string" && distance(target, actual) * 1000 > radius) continue;
-      const metres = avoidRecent ? spacing(actual, starts) : Infinity;
+      // Our own point in the neighbourhood, unless a player shared the panorama.
+      const near = typeof target === "string" ? undefined : { lat: target.lat, lng: target.lng };
+      const metres = !avoidRecent ? Infinity : starts.some(start => start.pano === pano) ? 0 : spacing(actual, recent);
       if (metres < separation) {
-        if (!familiar || metres > familiar.metres) familiar = { pano, actual, area, place, metres };
+        if (!familiar || metres > familiar.metres) familiar = { pano, actual, near, area, place, metres };
         if (!patience) {
           patience = new Promise((_, reject) => window.setTimeout(reject, Math.min(5000, lookupLimit - 1500 - (performance.now() - began))));
           patience.catch(() => { /* The lookup may have ended by then. */ });
         }
         continue;
       }
-      return { pano, actual, area, place };
+      return { pano, actual, near, area, place };
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? error.code : error;
       if ((area || place) && /\bZERO_RESULTS\b/.test(String(code))) continue;

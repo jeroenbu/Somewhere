@@ -1,4 +1,4 @@
-import { readRounds, visitTitle, type Entry } from "../atlas.ts";
+import { placeOf, readRounds, visitTitle, type Entry } from "../atlas.ts";
 import { label as formatLabel } from "../formats/labels.ts";
 import { nearestPlace } from "../game/game.ts";
 import { worldAreas } from "../game/locations.ts";
@@ -60,8 +60,9 @@ function settings(game: Game<Entry>): [name: string, value: string][] {
 // Built from the catalogue on this device, without a lookup at Google.
 function describe(entry: Entry) {
   const parts = [entry.clue && t(entry.clue), regionName(entry.regionNames) ?? (entry.province && t(entry.province))];
-  if (entry.actual) {
-    const { area, km, direction } = nearestPlace(entry.actual, worldAreas);
+  const start = placeOf(entry);
+  if (start) {
+    const { area, km, direction } = nearestPlace(start, worldAreas);
     // World titles already name the country.
     const place = area.title + (entry.world ? "" : " (" + areaName(area.country) + ")");
     parts.push(km < 1.5 ? t("vlak bij {place}", { place })
@@ -88,14 +89,17 @@ function rounds(game: Game<Entry>) {
     row.append(make("strong", "", title), make("p", "", result(entry)));
     const description = describe(entry);
     if (description) row.append(make("p", "score-description", description));
-    if (entry.actual) {
+    const start = placeOf(entry);
+    if (start) {
       const place = make("p", "score-place");
       const link = make("a", "", t("Bekijk in Street View") + " ↗");
-      link.href = streetViewLink(entry.actual, entry.pano);
+      link.href = streetViewLink(start, entry.pano);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.setAttribute("aria-label", t("Bekijk in Street View: {place} (nieuw tabblad)", { place: title }));
-      place.append(make("code", "", entry.actual.lat.toFixed(5) + ", " + entry.actual.lng.toFixed(5)), link);
+      place.append(make("code", "", entry.actual ? start.lat.toFixed(5) + ", " + start.lng.toFixed(5)
+        // A point near the start, so do not suggest more precision.
+        : "≈ " + start.lat.toFixed(2) + ", " + start.lng.toFixed(2)), link);
       row.append(place);
     }
     list.append(row);

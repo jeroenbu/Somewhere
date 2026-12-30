@@ -124,7 +124,7 @@ function rememberPlace(place: Place) {
 let targets: Place[] = [],
   round = 0,
   total = 0;
-let actual: Point, pin: Point | undefined;
+let actual: Point, near: Point, pin: Point | undefined;
 // Street View games go on the scoreboard, together with their settings.
 let game: GameSettings | undefined;
 let pano: string | undefined;
@@ -301,13 +301,14 @@ async function next() {
     ? daily ? t("De plek van vandaag") : t("Ronde {round} / {total}", { round: current, total: targets.length })
     : t("Oefenronde"));
   if (!start) {
-    actual = texel;
+    actual = near = texel;
     map ??= illustratedGuessMap(el("map"), place);
   } else {
     map ??= googleGuessMap(el("map"), place);
     actual = start.actual;
     pano = start.pano;
-    rememberStart(actual);
+    near = start.near ?? start.area ?? start.place!;
+    rememberStart({ near, pano, actual });
     if (start.area) {
       targets[round] = start.area;
       remember(start.area);
@@ -422,7 +423,7 @@ function submit(expired: boolean) {
   // A Street View round without a guess still counts on the scoreboard.
   if (pin || game) saveVisit({
     world: world && { place: world.title, country: world.country },
-    title: title(), actual: { lat: actual.lat, lng: actual.lng },
+    title: title(), near: { lat: near.lat, lng: near.lng },
     guess: pin, km: pin && km, ...help, individual: useStreet,
     ...game && { game: { ...game, round }, pano, clue: target?.clue, province: target?.province, regionNames: target?.regionNames, stages: formats.stages() },
   });

@@ -384,12 +384,13 @@ try {
   const latest = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("somewhere.atlas.v1."))
     .map(key => JSON.parse(localStorage.getItem(key))).sort((a, b) => b.played.localeCompare(a.played))[0]);
   for (const page of [first, second]) {
-    const { game, pano, actual } = await latest(page);
+    const { game, pano, near, actual } = await latest(page);
     const { id, ...rest } = game;
     assert.match(id, /^[0-9a-f]{12}-\d+-\d+$/);
     assert.deepEqual(rest, { kind: "group", rounds: 3, level: "hard", style: "bullseye", round: 1 });
-    // The scoreboard links to the scene itself, not to the catalogued point.
-    assert.deepEqual([pano, actual], ["test", { lat: 52, lng: 4 }]);
+    // The scoreboard links to the scene by its ID. The coordinates of the scene are not kept.
+    assert.deepEqual([pano, actual], ["test", undefined]);
+    assert.ok(Number.isFinite(near.lat) && near.lat !== 52);
   }
   assert.equal(second.reserved, 2);
   for (const page of [first, second]) await page.evaluate(() => { window.testActual = { lat: 53, lng: 5 }; });

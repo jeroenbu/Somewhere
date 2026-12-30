@@ -32,7 +32,7 @@ const views = [
   ["meta guide", "metagids", [page => page.locator("#module select").first().selectOption({ index: 3 })]],
   ["scores", "scores", [page => page.evaluate(async () => {
     const { saveVisit } = await import("/src/atlas.ts");
-    saveVisit({ title: "Test", actual: { lat: 52.4, lng: 4.9 }, guess: { lat: 52, lng: 5 }, km: 45, hints: 1, individual: true,
+    saveVisit({ title: "Test", near: { lat: 52.4, lng: 4.9 }, guess: { lat: 52, lng: 5 }, km: 45, hints: 1, individual: true,
       clue: "stadsrand", game: { id: "contrast", kind: "solo", round: 1, rounds: 3, map: "Wereld", level: "easy", movement: "walk" } });
   }), page => page.reload(), page => page.click(".scoreboard summary")]],
   ["atlas rounds", "atlas", []],

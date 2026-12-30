@@ -29,14 +29,17 @@ window.google = {
           window.delayJump = false;
           await new Promise(resolve => { window.completeJump = resolve; });
         }
+        // An ID made below leads back to its place, also for a guest who only got the ID.
+        if (pano?.startsWith("{")) location = JSON.parse(pano);
         const regional = preference === "nearest";
         const outside = window.outside > 0;
         if (outside) window.outside--;
         const isolated = window.isolated > 0;
         if (isolated) window.isolated--;
         return { data: { links: isolated ? [] : [{ pano: "adjacent" }], location: {
-          latLng: { toJSON: () => outside ? { lat: 52.09057, lng: 5.09694 } : regional || window.useSearch ? location : window.testActual ?? { lat: 52, lng: 4 } },
-          pano: regional ? JSON.stringify(location) : "test",
+          latLng: { toJSON: () => outside ? { lat: 52.09057, lng: 5.09694 } : regional || window.useSearch || pano?.startsWith("{") ? location : window.testActual ?? { lat: 52, lng: 4 } },
+          // Every place has its own ID, as at Google.
+          pano: window.testPano ?? (regional || window.useSearch || pano?.startsWith("{") ? JSON.stringify(location) : "test"),
         } } };
       }
     },

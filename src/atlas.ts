@@ -15,6 +15,9 @@ import "./atlas.css";
 type Visit = RoundDetails & {
   title: string;
   world?: { place: string; country: string };
+  // Our own point near the start. Google does not allow keeping the coordinates of its panorama.
+  near?: Point;
+  // Rounds from before that rule still have the exact start.
   actual?: Point;
   guess?: Point;
   photo?: boolean;
@@ -41,7 +44,9 @@ const formatter = () => new Intl.DateTimeFormat(locale, {
   timeStyle: "short",
 });
 
-export function saveVisit(visit: Visit): void {
+export const placeOf = (entry: Pick<Visit, "actual" | "near">) => entry.actual ?? entry.near;
+
+export function saveVisit(visit: Omit<Visit, "actual">): void {
   const entry: Entry = {
     ...visit,
     played: new Date().toISOString(),
@@ -72,7 +77,7 @@ function readEntry(key: string): Entry {
   if (
     typeof entry?.title !== "string" ||
     typeof entry.played !== "string" || !Number.isFinite(Date.parse(entry.played)) ||
-    !validPoint(entry.actual) || !validPoint(entry.guess) ||
+    !validPoint(entry.actual) || !validPoint(entry.near) || !validPoint(entry.guess) ||
     (entry.note !== undefined && typeof entry.note !== "string") ||
     [entry.km, entry.year, entry.guessedYear].some((n) => n !== undefined && !Number.isFinite(n))
   ) throw Error("Unreadable round");
@@ -289,8 +294,9 @@ export function openAtlas(root: HTMLElement): void {
       };
       row.append(button);
       list.append(row);
-      if (entry.actual && key !== active[0]) {
-        const marker = dot(entry.actual, "other", 6);
+      const place = placeOf(entry);
+      if (place && key !== active[0]) {
+        const marker = dot(place, "other", 6);
         marker.addEventListener("click", () => {
           render(key);
           find("ol [aria-current=true]").scrollIntoView({ block: "nearest" });
@@ -299,16 +305,17 @@ export function openAtlas(root: HTMLElement): void {
     }
     if (!active) return;
     const [key, entry] = active;
-    const { actual, guess, km } = entry;
-    if (actual && guess) {
+    const { guess, km } = entry;
+    const place = placeOf(entry);
+    if (place && guess) {
       const line = document.createElementNS(marks.namespaceURI!, "path");
       line.setAttribute("d", path({ type: "LineString", coordinates: [
-        [guess.lng, guess.lat], [actual.lng, actual.lat],
+        [guess.lng, guess.lat], [place.lng, place.lat],
       ] }) ?? "");
       marks.append(line);
     }
     if (guess) dot(guess, "guess", 10);
-    if (actual) dot(actual, "start", 7);
+    if (place) dot(place, "start", 7);
     find("h2").textContent = visitTitle(entry);
     journalButton.hidden = entry.individual !== true;
     journalButton.onclick = () => {

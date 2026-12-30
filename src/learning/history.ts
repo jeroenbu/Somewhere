@@ -33,7 +33,9 @@ export function loadRounds(storage: Store | undefined = store()): Round[] {
         const row = JSON.parse(storage.getItem(key)!);
         const played = Date.parse(row?.played);
         if (typeof row?.title !== "string" || !Number.isFinite(played) || row.individual !== true) continue;
-        const actual = validPoint(row.actual) ? { lat: row.actual.lat, lng: row.actual.lng } : undefined;
+        // Newer rounds keep a point near the start instead of the exact one.
+        const start = row.actual ?? row.near;
+        const actual = validPoint(start) ? { lat: start.lat, lng: start.lng } : undefined;
         const guess = validPoint(row.guess) ? { lat: row.guess.lat, lng: row.guess.lng } : undefined;
         const world = row.world && typeof row.world.place === "string" && /^[A-Z]{2}$/.test(row.world.country)
           ? row.world as { place: string; country: string } : undefined;

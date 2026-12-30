@@ -143,9 +143,9 @@ export function budgetLeft(game: Game<PlayedRound>) {
   return totals(game.rounds.map(round => ({ title: "", km: round.km ?? 0, hints: 0, steps: 0, last: false, missed: missed(round) })), budget).remaining;
 }
 
-// Opens Google Maps without a key. The coordinates serve when the panorama has been replaced.
-export function streetViewLink(actual: Point, pano?: string) {
-  const query = new URLSearchParams({ api: "1", map_action: "pano", viewpoint: actual.lat + "," + actual.lng, heading: "0", pitch: "0" });
+// Opens Google Maps without a key. The point serves when the panorama has been replaced.
+export function streetViewLink(near: Point, pano?: string) {
+  const query = new URLSearchParams({ api: "1", map_action: "pano", viewpoint: near.lat + "," + near.lng, heading: "0", pitch: "0" });
   if (pano) query.set("pano", pano);
   return "https://www.google.com/maps/@?" + query;
 }

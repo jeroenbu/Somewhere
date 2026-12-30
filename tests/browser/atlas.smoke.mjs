@@ -22,10 +22,10 @@ try {
     await page.evaluate(async () => {
       const { saveVisit } = await import("/src/atlas.ts");
       localStorage.setItem("ander", "bewaren");
-      saveVisit({ title: "Eiland", actual: { lat: 53, lng: 5 }, year: 1975 });
+      saveVisit({ title: "Eiland", near: { lat: 53, lng: 5 }, year: 1975 });
       saveVisit({
         title: "Haven",
-        actual: { lat: 0, lng: 179 },
+        near: { lat: 0, lng: 179 },
         guess: { lat: 0, lng: -179 },
         km: 222.39,
         year: 1950,

@@ -754,8 +754,10 @@ export function openGroup(root: HTMLElement) {
         updateRelay();
         refreshPlayers();
       });
-      rememberStart(prepared.actual);
-      if (area) remember(area);
+      if (area) {
+        rememberStart({ near: prepared.near ?? area, pano: prepared.pano, actual: prepared.actual });
+        remember(area);
+      }
     }
     el("hints").hidden = !playing && !prepared;
     guess.hidden = !playing;
@@ -918,7 +920,7 @@ export function openGroup(root: HTMLElement) {
     const score = mine && scoreAnswer(mine, actual);
     const help = mine && usage();
     if (mine && score && help) saveVisit({ ...help, world: target ? { place: target.title, country: target.country } : undefined,
-      individual: !!prepared && !round.coop, title, actual, guess: mine.pin, km: score.km,
+      individual: !!prepared && !round.coop, title, near: prepared?.near ?? (target ? { lat: target.lat, lng: target.lng } : texel), guess: mine.pin, km: score.km,
       // Serial and index rise together within a game, so their difference tells the host's games apart.
       // Part of the host's token is enough here and keeps connection details out of backups.
       ...prepared && { pano: prepared.pano, clue: target?.clue, province: target?.province, regionNames: target?.regionNames,

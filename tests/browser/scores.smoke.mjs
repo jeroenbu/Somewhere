@@ -60,8 +60,14 @@ try {
     const rows = await saved(page);
     assert.equal(rows.length, 2);
     assert.equal(rows[0].game.id, rows[1].game.id);
+    // Google's coordinates may not be kept, only our own search point and the panorama ID.
+    const { near } = rows[0];
+    assert.ok(Number.isFinite(near.lat) && Number.isFinite(near.lng));
+    assert.ok(!("actual" in rows[0]) && !("actual" in rows[1]));
+    assert.ok(!(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes("52.37"));
     assert.deepEqual(rows.map(row => row.game.round), [1, 2]);
-    assert.deepEqual([rows[1].km, rows[1].guess, rows[1].pano], [undefined, undefined, "test"]);
+    assert.deepEqual([rows[1].km, rows[1].guess], [undefined, undefined]);
+    assert.deepEqual([rows[0].pano, typeof rows[1].pano], ["test", "string"]);
     const { id, round, ...settings } = rows[0].game;
     assert.ok(id && round);
     assert.deepEqual(settings, { kind: "solo", rounds: 3, movement: "turn", map: "Wereld", mapName: "Wereld",
@@ -107,18 +113,19 @@ try {
     assert.match(await open.locator(".score-settings").innerText(), /Rondkijken\s+Op de plek/);
     assert.equal(await open.locator(".score-rounds li").count(), 2);
     const first = open.locator(".score-rounds li").first();
-    assert.match(await first.innerText(), /km ernaast[\s\S]*2 km ten noordwesten van Amsterdam[\s\S]*52\.37000, 4\.90000/i);
+    assert.match(await first.innerText(), /km ernaast/);
+    assert.ok((await first.innerText()).includes("≈ " + near.lat.toFixed(2) + ", " + near.lng.toFixed(2)));
     assert.match(await open.locator(".score-rounds li").last().innerText(), /Geen gok · 0 punten/);
     const link = first.locator("a");
     assert.equal(await link.getAttribute("href"),
-      "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=52.37%2C4.9&heading=0&pitch=0&pano=test");
+      `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${near.lat}%2C${near.lng}&heading=0&pitch=0&pano=test`);
     assert.deepEqual([await link.getAttribute("target"), await link.getAttribute("rel")], ["_blank", "noopener noreferrer"]);
     assert.ok((await link.boundingBox()).height >= 24);
     // Voice control needs the visible words in the accessible name.
     assert.match(await link.getAttribute("aria-label"), /^Bekijk in Street View: .+ \(nieuw tabblad\)$/);
     // Changing the language keeps the open game open.
     await page.selectOption("#language", "en");
-    assert.match(await open.innerText(), /of 3,000 points[\s\S]*2 km north-west of Amsterdam[\s\S]*View in Street View/i);
+    assert.match(await open.innerText(), /of 3,000 points[\s\S]*View in Street View/i);
     await page.selectOption("#language", "nl");
     assert.ok(await open.locator("details").evaluate(node => node.open));
 
