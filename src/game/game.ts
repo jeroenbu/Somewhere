@@ -320,8 +320,10 @@ export function areaDetails(pool: WorldArea[]) {
 export const worldHalfScore = 250;
 // Smaller maps ask for more precision: a twentieth of the diagonal, so 17 km within
 // the Netherlands. From the size of a continent on, the World scale applies.
-export function halfScoreOf(bounds?: { south: number; north: number; west: number; east: number }) {
-  const size = bounds ? distance({ lat: bounds.south, lng: bounds.west }, { lat: bounds.north, lng: bounds.east }) : NaN;
+type Box = { south: number; north: number; west: number; east: number };
+const diagonal = (box: Box) => distance({ lat: box.south, lng: box.west }, { lat: box.north, lng: box.east });
+export function halfScoreOf(bounds?: Box) {
+  const size = bounds ? diagonal(bounds) : NaN;
   return Number.isNaN(size) ? worldHalfScore : Math.min(worldHalfScore, Math.max(1, Math.round(size / 2) / 10));
 }
 
@@ -470,22 +472,38 @@ export function listCandidates(pool: ListArea[], recent: string[], random = Math
   return candidates;
 }
 
-// The outlines without small islands far off: Valparaíso includes Easter Island, but
-// that says nothing about how close a guess on the mainland is.
-export function mainland(shape: number[][]) {
-  const size = (ring: number[]) => {
+// The outlines without land far off: Valparaíso includes Easter Island, but that says
+// nothing about how close a guess on the mainland is. Land with a catalogued place stays.
+export function mainland(shape: number[][], places: Point[] = []) {
+  if (shape.length < 2) return shape;
+  const rings = shape.map(ring => {
     let sum = 0;
     for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) sum += ring[j] * ring[i + 1] - ring[i] * ring[j + 1];
-    return Math.abs(sum);
-  };
-  const rings = shape.map(ring => ({ ring, size: size(ring) })).sort((a, b) => b.size - a.size);
+    return { ring, size: Math.abs(sum), box: listBounds([{ boundary: [ring] }]) };
+  }).sort((a, b) => b.size - a.size);
+  // Outlines are simplified, so a harbour can lie just outside.
+  const margin = .02;
+  const inhabited = new Set(places.map(({ lat, lng }) => rings.find(({ box }) =>
+    lat >= box.south - margin && lat <= box.north + margin && lng >= box.west - margin && lng <= box.east + margin)));
   const total = rings.reduce((sum, row) => sum + row.size, 0);
+  const kept: number[][] = [];
   let covered = 0;
-  return rings.filter(row => {
-    const needed = covered < total * .97;
+  for (const row of rings) {
+    const small = covered >= total * .97;
     covered += row.size;
-    return needed;
-  }).map(row => row.ring);
+    if (!inhabited.has(row)) {
+      const frame = kept.length ? listBounds([{ boundary: kept }]) : undefined;
+      if (small || frame && gap(frame, row.box) > diagonal(frame)) continue;
+    }
+    kept.push(row.ring);
+  }
+  return kept;
+}
+// The distance between the closest edges of two boxes.
+function gap(a: Box, b: Box) {
+  const near = (low: number, high: number, from: number, to: number) => to < low ? [to, low] : from > high ? [high, from] : [low, low];
+  const lat = near(a.south, a.north, b.south, b.north), lng = near(a.west, a.east, b.west, b.east);
+  return distance({ lat: lat[0], lng: lng[0] }, { lat: lat[1], lng: lng[1] });
 }
 
 export function listBounds(areas: Pick<ListArea, "boundary" | "constraint">[]) {

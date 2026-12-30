@@ -767,13 +767,21 @@ async function smallAreas(server) {
       const distances = window.calls.searches.map(({ location }) => spacing(location, [centre]));
       return { chosen: spacing(actual, [centre]), distances };
     }
-    return { village: await start(square("village", 600), 100), courtyard: await start(square("courtyard", 60), 100) };
+    // A failing or hanging search falls back on the familiar spot, a refused key does not.
+    const after = [];
+    for (const plan of [["", "UNKNOWN_ERROR"], ["", "", "", "OVER_QUERY_LIMIT"], ["", "hang"], ["", "REQUEST_DENIED"], ["UNKNOWN_ERROR"]]) {
+      window.searchPlan = plan;
+      after.push(await start(square("courtyard", 60), 100).then(() => "started", () => "stopped"));
+      window.searchPlan = undefined;
+    }
+    return { after, village: await start(square("village", 600), 100), courtyard: await start(square("courtyard", 60), 100) };
   });
   // A village has room for a start 100 m away, a courtyard has not.
   assert.ok(result.village.chosen >= 100 && result.village.distances.length === 1, JSON.stringify(result.village));
   assert.equal(result.courtyard.distances.length, 6);
   assert.equal(result.courtyard.chosen, Math.max(...result.courtyard.distances));
   assert.ok(result.courtyard.chosen < 100);
+  assert.deepEqual(result.after, ["started", "started", "started", "stopped", "stopped"]);
   await page.close();
   console.log("Starts in small areas OK");
 }

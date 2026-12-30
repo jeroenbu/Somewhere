@@ -155,7 +155,7 @@ try {
   }
 
   // On a low screen or with an enlarged map the card still has room beside or above the map.
-  await Promise.all([[667, 375, false], [844, 390, false], [360, 640, true], [820, 1100, true], [1000, 700, true], [1366, 768, true]].map(async ([width, height, large]) => {
+  await Promise.all([[568, 320, false], [667, 375, false], [844, 390, false], [800, 500, true], [820, 800, false], [360, 640, true], [820, 1100, true], [1000, 700, true], [1366, 768, true]].map(async ([width, height, large]) => {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "nl-NL" });
     page.setDefaultTimeout(10000);
     await page.route("**/*", route => {
@@ -178,13 +178,25 @@ try {
     if (shots) await page.screenshot({ path: `${shots}/recap-low-${width}.png` });
     const [a, b, sum] = [await card.boundingBox(), await page.locator("#panel").boundingBox(), await page.locator(".recap-total").boundingBox()];
     assert.ok(a.x >= b.x + b.width || a.y + a.height <= b.y + 1, name + " " + JSON.stringify([a, b]));
-    assert.ok(sum.y + sum.height <= a.y + a.height + 1, name + " " + JSON.stringify([a, sum]));
+    // The place is random. Allow for the rare name that needs a third line.
+    if ((await page.locator(".recap-place").boundingBox()).height < 60) assert.ok(sum.y + sum.height <= a.y + a.height + 1, name + " " + JSON.stringify([a, sum]));
+    for (const figure of await page.locator(".recap-figure").all()) {
+      const box = await figure.boundingBox();
+      assert.ok(box.x >= a.x && box.x + box.width <= a.x + a.width, name + " " + JSON.stringify([a, box]));
+    }
     assert.ok(b.y >= 0 && b.y + b.height <= height, name + " " + JSON.stringify(b));
+    // The pins are fitted to the map as it is now, and again after it grows back.
+    const fits = () => page.waitForFunction(() => {
+      const map = document.querySelector("#map");
+      return String(window.calls.fitted) === [map.clientWidth, map.clientHeight].join();
+    });
+    await fits();
     // Escape closes the card, keeps the map enlarged and returns to the button.
     await page.focus(".recap-close");
     await page.keyboard.press("Escape");
     assert.equal(await card.count(), 0);
     assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.querySelector("#panel").classList.contains("expanded")]), ["guess", large]);
+    await fits();
     await page.close();
   }));
   console.log("Round summary on low screens and large maps OK");

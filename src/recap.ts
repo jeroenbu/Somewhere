@@ -92,7 +92,7 @@ function open(heading: () => string, eyebrow: () => string, cheer: boolean, cont
   // The map and its button stay free: use the space beside the panel, or else above it.
   const fit = () => {
     const area = game.getBoundingClientRect(), box = panel.getBoundingClientRect();
-    const beside = area.right - box.right >= 280;
+    const beside = area.right - box.right >= 260;
     root.classList.toggle("beside", beside);
     root.style.left = beside ? box.right - area.left + "px" : "0";
     root.style.height = beside ? "100%" : Math.max(0, box.top - area.top) + "px";

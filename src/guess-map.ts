@@ -14,8 +14,20 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
   const map = createGuessMap(root, place);
   let marker: google.maps.Marker | undefined;
   let answer: google.maps.Marker | undefined;
+  // The round summary takes some room from the map, so fit the pins again at the new
+  // size. Google Maps notices that size a moment later. Players who move the map keep their view.
+  let refit: (() => void) | undefined;
+  let timer: number | undefined;
+  let fitted = "";
+  const size = () => root.clientWidth + "x" + root.clientHeight;
+  new ResizeObserver(() => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => { if (size() !== fitted) refit?.(); }, 150);
+  }).observe(root);
+  for (const event of ["pointerdown", "wheel"]) root.addEventListener(event, () => { refit = undefined; }, { capture: true, passive: true });
   return {
     start(bounds) {
+      refit = undefined;
       marker?.setMap(null);
       answer?.setMap(null);
       if (bounds) map.fitBounds(bounds, 28);
@@ -35,7 +47,11 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
         bounds.extend({ lat: Math.max(-90, actual.lat - margin), lng: actual.lng });
         bounds.extend({ lat: Math.min(90, actual.lat + margin), lng: actual.lng });
       }
-      map.fitBounds(bounds, 45);
+      refit = () => {
+        fitted = size();
+        map.fitBounds(bounds, 45);
+      };
+      refit();
     },
   };
 }

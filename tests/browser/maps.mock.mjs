@@ -14,6 +14,11 @@ window.google = {
         window.calls.search = location;
         if (location) (window.calls.searches ??= []).push({ location, sources, preference });
         window.calls.requestedPano = pano;
+        if (location && window.searchPlan?.length) {
+          const step = window.searchPlan.shift();
+          if (step === "hang") await new Promise(() => {});
+          if (step) throw Error(step);
+        }
         if (location && window.failSearches > 0) {
           window.failSearches--;
           throw Error(window.searchFailure ?? "ZERO_RESULTS");
@@ -72,7 +77,7 @@ window.google = {
       }
       setCenter() {}
       setZoom() {}
-      fitBounds(bounds) { window.calls.fits++; window.calls.bounds = bounds.points ?? bounds; }
+      fitBounds(bounds) { window.calls.fits++; window.calls.fitted = [this.element.clientWidth, this.element.clientHeight]; window.calls.bounds = bounds.points ?? bounds; }
     },
     Marker: class {
       constructor({ label }) { window.calls.labels.push(label); }

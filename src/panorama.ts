@@ -115,6 +115,8 @@ type CheckCountry = (country: string, actual: Point) => boolean;
 async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number, avoidRecent: boolean, checkCountry?: CheckCountry, separation = separationMetres) {
   // The start farthest from earlier ones, for when nothing new turns up.
   let familiar: { pano: string; actual: Point; area?: WorldArea; place?: Place; metres: number } | undefined;
+  // Once there is one, a slow or failing search is no reason to lose the round.
+  let patience: Promise<never> | undefined;
   configureMaps();
   await Promise.all([
     importLibrary("streetView"),
@@ -130,14 +132,14 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
     const area = typeof source === "function" ? source(tried) : undefined;
     const place = Array.isArray(source) ? source[attempt % source.length] : undefined;
     const listed = place && "code" in place ? place as ListArea : undefined;
-    const target = listed ? listPoint(listed, random, starts, separation) : Array.isArray(source) ? place!
-      : area?.kind === "road" ? worldRoadPoint(area, await countryRoads(area.country), random)
-      : typeof source === "function" ? searchPoint(area!, random) : source;
-    signal.throwIfAborted();
-    const radius = area ? 1500 : 800;
     if (area) tried.push(area);
     try {
-      const { data } = await service.getPanorama(typeof target === "string"
+      const target = listed ? listPoint(listed, random, starts, separation) : Array.isArray(source) ? place!
+        : area?.kind === "road" ? worldRoadPoint(area, await countryRoads(area.country), random)
+        : typeof source === "function" ? searchPoint(area!, random) : source;
+      signal.throwIfAborted();
+      const radius = area ? 1500 : 800;
+      const search = service.getPanorama(typeof target === "string"
         ? { pano: target }
         : {
             location: { lat: target.lat, lng: target.lng },
@@ -145,6 +147,7 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
             preference: place ? "nearest" : "best",
             sources: [google.maps.StreetViewSource.GOOGLE, google.maps.StreetViewSource.OUTDOOR],
           });
+      const { data } = await (patience ? Promise.race([search, patience]) : search);
       const pano = data.location?.pano;
       const actual = data.location?.latLng?.toJSON();
       if (!pano || !actual || (typeof target === "string" && target !== pano))
@@ -157,12 +160,18 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
       const metres = avoidRecent ? spacing(actual, starts) : Infinity;
       if (metres < separation) {
         if (!familiar || metres > familiar.metres) familiar = { pano, actual, area, place, metres };
+        if (!patience) {
+          patience = new Promise((_, reject) => window.setTimeout(reject, 5000));
+          patience.catch(() => { /* The lookup may have ended by then. */ });
+        }
         continue;
       }
       return { pano, actual, area, place };
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? error.code : error;
-      if ((!area && !place) || !/\bZERO_RESULTS\b/.test(String(code))) throw error;
+      if ((area || place) && /\bZERO_RESULTS\b/.test(String(code))) continue;
+      if (familiar && !signal.aborted && !/\bREQUEST_DENIED\b/.test(String(code))) return familiar;
+      throw error;
     }
   }
   if (familiar) return familiar;

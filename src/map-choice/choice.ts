@@ -55,14 +55,21 @@ export function choiceBounds(choice: string) {
   return { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) };
 }
 
-// The frame that sets the scale of points and budgets. It leaves out remote islands,
+// The frame that sets the scale of points and budgets. It leaves out remote land,
 // and a country counts the same on its own as within a saved area.
 export function scaleBounds(choice: string, keys: Iterable<string> = [], areas: ListArea[] = []) {
   const bounds = choiceBounds(choice);
   if (bounds) return bounds;
   const boxes = new Map([...keys].filter(key => key.startsWith("C:")).map(key => [key, choiceBounds(key)]));
-  const rest = areas.filter(area => !boxes.get("C:" + (area.foreign?.country ?? "NL")));
-  const shapes = [...new Set(rest.map(area => area.constraint ?? area.boundary))].map(mainland);
+  const outlines = new Map<number[][], ListArea[]>();
+  for (const area of areas) {
+    if (boxes.get("C:" + (area.foreign?.country ?? "NL"))) continue;
+    const shape = area.constraint ?? area.boundary;
+    if (!outlines.has(shape)) outlines.set(shape, []);
+    // A group of roads has no position of its own.
+    if (!area.roadGroup) outlines.get(shape)!.push(area);
+  }
+  const shapes = [...outlines].map(([shape, places]) => mainland(shape, places));
   for (const box of boxes.values()) {
     if (box) shapes.push([[box.west, box.south, box.east, box.north].map(degrees => degrees * 1e5)]);
   }
