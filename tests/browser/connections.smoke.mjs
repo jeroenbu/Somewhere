@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
 import { signalingServer } from "../../server/signaling.mjs";
@@ -9,7 +9,7 @@ const app = await createServer({
   cacheDir: "node_modules/.vite-short-codes",
   server: { port: 0, strictPort: false, hmr: false },
 });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 const errors = [];
 try {
   await new Promise(resolve => service.listen(0, "127.0.0.1", resolve));

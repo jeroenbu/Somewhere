@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 
 const server = await createServer({
@@ -10,7 +10,7 @@ const server = await createServer({
 });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 const saved = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("somewhere.atlas.v1."))
   .map(key => JSON.parse(localStorage.getItem(key))).sort((a, b) => a.played.localeCompare(b.played)));
 try {

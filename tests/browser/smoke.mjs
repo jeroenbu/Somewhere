@@ -1,5 +1,5 @@
 import { dailyRound } from "./daily.smoke.mjs";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ async function serve(mock = false) {
   return server;
 }
 
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 const errors = [];
 async function newPage(server, viewport, quota, context) {
   const page = context ? await context.newPage() : await browser.newPage({ viewport });

@@ -35,6 +35,6 @@ Public Street View needs a separate deployment design. Browser keys are visible 
 
 ## Checks and measurements
 
-Run `npm test`, `npm run build` and `npm run smoke`. The Windows workflow runs these on pushes and pull requests. The release test builds in memory with a synthetic environment marker. Browser tests use Edge with simulated Maps and quota responses. Dependabot proposes weekly npm and Actions updates.
+Run `npm test`, `npm run build` and `npm run smoke`. The Windows workflow runs these on pushes and pull requests. The release test builds in memory with a synthetic environment marker. Browser tests use the Playwright headless shell when installed and otherwise Edge, see [browser.mjs](../tests/browser/browser.mjs). They run with simulated Maps and quota responses. Dependabot proposes weekly npm and Actions updates.
 
 Run `node tests/browser/menu.bench.mjs` for five fresh Edge contexts at 390 × 844 with touch and 4× CPU throttling. The optional argument points at another project root. With the local demo server, median time to the search field was 2,209 ms on cda79a8 and 1,746 ms with the index. Median time from entering Loenen to a visible match was 100 ms and 105 ms respectively. The sum of decoded fetch response sizes under `/data/` fell from 10,862,544 to 1,051,405 bytes. This excludes script imports and measures the compressed binary files before application decompression. Timings are indicative, with no physical phone or mobile network involved.

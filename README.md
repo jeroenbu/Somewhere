@@ -131,7 +131,7 @@ Run commands from the repository root. Keep local settings in `.env.local` and r
 - `npm run demo` starts the game without Street View, even if a local key is configured. Vite tries port 5174 first and moves to the next available port if needed. Open the address shown next to **Local** in the terminal. Each port has its own atlas.
 - `npm test` checks distances, locations, random selection, the daily challenge, the daily limit and group play.
 - `npm run build` checks TypeScript and builds the site.
-- `node tests/browser/smoke.mjs` starts a temporary server and tests the controls at desktop and phone sizes in Microsoft Edge. The tests simulate Google services and the daily counter responses when starting rounds.
+- `node tests/browser/smoke.mjs` starts a temporary server and tests the controls at desktop and phone sizes in a headless browser. Run `npx playwright-core install chromium-headless-shell` once, and again after a Playwright update, to test without any windows. Otherwise the tests use Microsoft Edge, whose hidden test pages can appear in Alt+Tab on Windows. The tests simulate Google services and the daily counter responses when starting rounds.
 - `npm run smoke` runs the full browser test suite, including the daily location, atlas, chat, short codes and group rounds over WebRTC.
 
 ## Licence

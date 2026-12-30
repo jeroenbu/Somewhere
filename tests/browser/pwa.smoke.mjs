@@ -3,7 +3,7 @@ import { createServer as createHttpServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { launchPersistent } from "./browser.mjs";
 import { build, createServer as createViteServer } from "vite";
 
 const MIME = {
@@ -130,10 +130,7 @@ try {
   await new Promise((r) => staticServer.listen(0, "127.0.0.1", r));
   const prodUrl = `http://127.0.0.1:${staticServer.address().port}/`;
 
-  context = await chromium.launchPersistentContext(profileDir, {
-    channel: "msedge",
-    headless: true,
-  });
+  context = await launchPersistent(profileDir);
 
   const allowedOrigins = new Set([new URL(prodUrl).origin]);
   let blockedGoogleRequests = 0;

@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
 
@@ -6,7 +6,7 @@ const server = await createServer({
   mode: "demo", cacheDir: "node_modules/.vite-group-bench",
   server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false },
 });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 const players = [];
 const samples = 20;
 

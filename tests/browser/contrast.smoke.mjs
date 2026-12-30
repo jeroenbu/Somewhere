@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 
 // Every visible text in both themes must stay readable against what is
 // actually painted behind it, including translucent layers.
 const server = await createServer({ mode: "demo", cacheDir: "node_modules/.vite-contrast",
   server: { port: 0, strictPort: false, hmr: false } });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 
 const views = [
   ["menu", "", []],

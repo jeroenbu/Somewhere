@@ -1,9 +1,9 @@
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
 
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 const servers = [];
 const errors = [];
 

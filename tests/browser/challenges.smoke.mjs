@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 import { decodeChallenge, decodeResult, encodeResult } from "../../src/challenges/codes.ts";
 
@@ -12,7 +12,7 @@ const server = await createServer({
     "@googlemaps/js-api-loader": fileURLToPath(new URL("./maps.mock.mjs", import.meta.url)),
   } },
 });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 try {
   await server.listen();
   const url = server.resolvedUrls.local[0];

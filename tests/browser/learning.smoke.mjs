@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 
 const server = await createServer({
@@ -7,7 +7,7 @@ const server = await createServer({
   cacheDir: "node_modules/.vite-smoke-learning",
   server: { port: 0, strictPort: false, hmr: false },
 });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 
 // Saved rounds as the game writes them. Berlin is mistaken for Vienna twice, Paris is found accurately.
 const rounds = [

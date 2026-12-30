@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { createServer } from "vite";
 import { languageKey } from "../../src/i18n/i18n.ts";
 import { handoverKey, recoveryKey, settingsKey } from "../../src/settings/keys.ts";
 
 const server = await createServer({ mode: "demo", cacheDir: "node_modules/.vite-settings",
   server: { port: 0, strictPort: false, hmr: false } });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launch();
 try {
   await server.listen();
   const url = server.resolvedUrls.local[0];
