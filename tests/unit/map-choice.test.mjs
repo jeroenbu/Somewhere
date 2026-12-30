@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaKeys, choiceBounds, continentAreas, continentOf, countriesIn, knownChoice, knownLevel, poolLevel, provinces, readFavourites, toggleFavourite } from "../../src/map-choice/choice.ts";
+import { areaKeys, choiceBounds, continentAreas, continentOf, countriesIn, knownChoice, knownLevel, provinces, readFavourites, toggleFavourite } from "../../src/map-choice/choice.ts";
+import { selectAreas } from "../../src/game/game.ts";
 import { continents, dutchAreas, worldAreas } from "../../src/game/locations.ts";
 
 const read = name => readFileSync(new URL("../../data/" + name, import.meta.url));
@@ -28,18 +29,24 @@ test("A choice gives its area keys and what the player already knows", () => {
   assert.deepEqual(areaKeys("R:IT:Toscana", []), new Set(["R:IT:Toscana"]));
   assert.deepEqual(areaKeys("L:one", lists), new Set(["C:BE", "P:Zeeland"]));
   for (const choice of ["Wereld", "K:Europe", "Wijnstreken", "L:gone"]) assert.equal(areaKeys(choice, lists), undefined);
-  assert.deepEqual(["Wereld", "K:Asia", "C:FR", "P:Zeeland", "NE:BEL-3480", "R:IT:Toscana", "L:one", "Aan zee"].map(knownLevel),
+  assert.deepEqual(["Wereld", "K:Asia", "C:FR", "P:Zeeland", "NE:BEL-3480", "R:IT:Toscana", "L:one", "Aan zee"].map(choice => knownLevel(choice)),
     ["world", "continent", "country", "region", "region", "country", "world", "world"]);
 });
 
-test("A saved area gives away what all of its places share", () => {
+test("An area gives away what all of its places share", () => {
   const abroad = (country, province, continent = "Europe") => ({ province, foreign: { country, continent } });
   const zeeland = { province: "Zeeland" };
-  assert.equal(poolLevel([]), "world");
-  assert.equal(poolLevel([zeeland, zeeland]), "region");
-  assert.equal(poolLevel([zeeland, { province: "Utrecht" }]), "country");
-  assert.equal(poolLevel([zeeland, abroad("BE", "Antwerp")]), "continent");
-  assert.equal(poolLevel([abroad("AR", "Córdoba", "SouthAmerica"), abroad("ES", "Córdoba")]), "world");
+  const known = (...areas) => knownLevel("L:one", areas);
+  assert.equal(known(), "world");
+  assert.equal(known(zeeland, zeeland), "region");
+  assert.equal(known(zeeland, { province: "Utrecht" }), "country");
+  assert.equal(known(zeeland, abroad("BE", "Antwerp")), "continent");
+  assert.equal(known(abroad("AR", "Córdoba", "SouthAmerica"), abroad("ES", "Córdoba")), "world");
+  // A parent region with a single province leaves nothing to ask.
+  const { regions } = JSON.parse(gunzipSync(read("area-index.bin")));
+  const choice = key => knownLevel(key, selectAreas({ neighbourhoods: [], localities: [], regions, worldAreas }, new Set([key]), "mixed"));
+  assert.deepEqual(["R:BE:Capital Region", "R:IT:Valle d'Aosta", "R:FR:Guyane française"].map(choice), ["region", "region", "region"]);
+  assert.deepEqual(["R:IT:Toscana", "C:IT", "NE:BEL-3480"].map(choice), ["country", "country", "region"]);
 });
 
 test("A continent keeps one pool and frames its starting areas", () => {

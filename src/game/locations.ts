@@ -222,6 +222,8 @@ export async function listCatalogue(): Promise<Catalogue> {
     regions: index.regions.map(region => ({ ...region, boundary: [] })) };
 }
 
+// The starting areas on this level, and those on every level: what the
+// selection gives away should not depend on the level.
 export async function loadSelection(selection: Set<string>, level: Difficulty) {
   const keys = new Set(selection);
   const local = [...keys].some(key => key.startsWith("BAG:"));
@@ -233,8 +235,12 @@ export async function loadSelection(selection: Set<string>, level: Difficulty) {
     local ? readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)) : [],
     abroad ? loadRegions() : [],
   ]);
-  const areas = selectAreas({ neighbourhoods, localities, regions, worldAreas }, keys, level);
-  return roads ? areas.map(p => p.foreign ? p : { ...p, localRoads: roads[p.code] }) : areas;
+  const data = { neighbourhoods, localities, regions, worldAreas };
+  const areas = selectAreas(data, keys, level);
+  return {
+    pool: roads ? areas.map(p => p.foreign ? p : { ...p, localRoads: roads[p.code] }) : areas,
+    all: level === "mixed" ? areas : selectAreas(data, keys, "mixed"),
+  };
 }
 
 export async function resolveRoads(candidates: ListArea[], recent: string[], random = Math.random) {

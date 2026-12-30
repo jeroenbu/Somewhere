@@ -6,7 +6,7 @@ const help = {
   areas: "Kies een van je gebieden of stel een nieuw gebied samen.",
   mixed: "Je krijgt een mix van steden, dorpen en buitengebieden.",
   easy: "Je speelt in stedelijk gebied. Let op straatnamen en winkels. In een streek zonder steden begin je in een dorp of langs een weg.",
-  hard: "Je speelt buiten de stad. Zoek aanwijzingen in het landschap en langs de weg.",
+  hard: "Je speelt buiten de stad. Zoek aanwijzingen in het landschap en langs de weg. In een streek zonder afgelegen wegen begin je dichter bij de bebouwing.",
   rounds: "Elke ronde begint op een nieuwe plek. Kies hoeveel plekken je per spel wilt raden.",
   explore: "Loop rond om aanwijzingen te zoeken. Het land van de startplek telt.",
   walk: "Loop rond om aanwijzingen te zoeken. Elke stap kost één punt. Met de terugknop ga je gratis terug naar de startplek.",

@@ -154,6 +154,13 @@ test("Every region has a name of its own within its country in every language", 
   }
 });
 
+test("Only a city and its surroundings share a catalogue name, the answer to the region question", () => {
+  for (const [name, rows] of Map.groupBy(index.regions, region => region.country + "|" + region.names[0])) {
+    assert.ok(rows.length === 1 || rows.length === 2 && rows.some(region => / \(stad\)$/.test(region.names[1])),
+      name + " names " + rows.map(region => region.id).join(" and "));
+  }
+});
+
 test("Repeated region names gain a city label or fall back to the catalogue name", () => {
   const names = distinctNames([
     { code: "A", country: "IE", type: "County", names: ["Cork", "Cork", "Cork", "Cork", "Cork"] },
@@ -161,11 +168,13 @@ test("Repeated region names gain a city label or fall back to the catalogue name
     { code: "C", country: "LV", type: "Municipality", names: ["Apes", "Valmiera", "Valmiera", "Apes", "Valmiera"] },
     { code: "D", country: "LV", type: "Municipality", names: ["Raunas", "Valmiera", "Valmiera", "Raunas", "Valmiera"] },
     { code: "E", country: "ES", type: "City", names: ["Cork", "Cork", "Cork", "Cork", "Cork"] },
+    { code: "SRB-833", country: "RS", type: "District", names: ["Pomoravski", "Rasina", "Rasina", "Okrug Rasina", "Rasina"] },
     { code: "GBR-2108", country: "GB", names: ["Halton", "Halton", "Halton", "Halton", "Halton"] },
   ]);
   assert.deepEqual(names, [
     Array(5).fill("Cork"), ["Cork", "Cork (stad)", "Cork (city)", "Cork (Stadt)", "Cork (ville)"],
-    Array(5).fill("Apes"), Array(5).fill("Raunas"), Array(5).fill("Cork"), Array(5).fill("Wirral"),
+    Array(5).fill("Apes"), Array(5).fill("Raunas"), Array(5).fill("Cork"),
+    ["Rasinski", "Rasina", "Rasina", "Okrug Rasina", "Rasina"], Array(5).fill("Wirral"),
   ]);
 });
 

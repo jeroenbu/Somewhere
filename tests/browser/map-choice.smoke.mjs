@@ -162,9 +162,19 @@ try {
     for (const [keys, expected] of [
       [["Wereld"], ["Werelddeel"]], [["K:Asia", "K:Asia"], ["Land"]],
       [["K:Europe", "C:IT", "R:IT:Toscana"], ["Regio of provincie"]],
+      [["K:Europe", "C:BE", "R:BE:Capital Region"], []],
       [["K:Europe", "C:NL", "P:Zeeland"], []], [["Mijn gebieden", "L:trip"], []],
     ]) assert.deepEqual((await play("Zoom", keys, { mode: "zoom" })).question, expected, keys.join());
     assert.match(await page.innerText(".format-round"), /Kies nu de exacte plek/);
+    // The town of Schwerin drops out on Easy, but the area still spans two countries.
+    await page.evaluate(key => localStorage.setItem("somewhere.areas.v1", JSON.stringify([
+      { id: "trip", name: "Reis", keys: ["P:Zeeland", key] }])), await page.evaluate(async () => {
+      const [{ cityKey }, { worldAreas }] = await Promise.all([import("/src/game/game.ts"), import("/src/game/locations.ts")]);
+      return cityKey(worldAreas.find(area => area.title === "Schwerin" && area.kind === "town"));
+    }));
+    const mixed = await play("Zeeland and Schwerin", ["Mijn gebieden", "L:trip"], { level: "easy", mode: "zoom" });
+    assert.deepEqual(mixed.question, ["Land"]);
+    assert.ok(mixed.hints.includes("Nederland") && mixed.hints.includes("Zeeland"), JSON.stringify(mixed));
     // Iceland has no city and Smiltenes only roads. Easy still finds a start.
     const iceland = await play("Iceland", ["K:Europe", "C:IS", "C:IS"], { level: "easy" });
     assert.ok(iceland.start.lat > 63 && iceland.start.lng < -13, JSON.stringify(iceland));

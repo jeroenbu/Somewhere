@@ -1,6 +1,6 @@
 import { soloOptions } from "./solo-setup.ts";
 import { savedLists } from "./map-choice/index.ts";
-import { areaKeys, choiceBounds, continentAreas, everywhere, isTheme, knownLevel, myAreas, poolLevel, type Level } from "./map-choice/choice.ts";
+import { areaKeys, choiceBounds, continentAreas, everywhere, isTheme, knownLevel, myAreas, type Level } from "./map-choice/choice.ts";
 import { menuGuide } from "./menu-guide.ts";
 import { showUpdates } from "./updates.ts";
 import { scoreLabel } from "./score.ts";
@@ -297,12 +297,12 @@ play.onclick = async () => {
       const keys = areaKeys(region, savedLists());
       if (!keys && region.startsWith("L:")) throw new StreetError(t("Gebied niet beschikbaar"));
       const level = el("difficulty").querySelector("select")!.value as Difficulty;
-      listPool = await (region === myAreas ? loadLists().then(lists => lists.pool())
+      const selection = await (region === myAreas ? loadLists().then(lists => lists.selection())
         : keys ? loadSelection(keys, level) : undefined)?.catch(() => {
         throw new StreetError(t("De gebieden konden niet laden."));
       });
-      known = shared || daily ? "world" : knownLevel(region);
-      if (known === "world" && listPool) known = poolLevel(listPool);
+      listPool = selection?.pool;
+      known = shared || daily ? "world" : knownLevel(region, selection?.all);
       const personal = region === weakest;
       if (personal) {
         const { practiceCountries } = await loadLearning();

@@ -13,18 +13,14 @@ export const provinces = ["Drenthe", "Flevoland", "Friesland", "Gelderland", "Gr
 // How much the player knows from the choice itself, so hints and questions can skip it.
 export const levels = ["world", "continent", "country", "region"] as const;
 export type Level = typeof levels[number];
-export function knownLevel(choice: string): Level {
+export function knownLevel(choice: string, areas: ListArea[] = []): Level {
   if (choice.startsWith("K:")) return "continent";
-  if (choice.startsWith("C:")) return "country";
-  // A parent region such as Tuscany still leaves its own provinces to guess.
-  if (choice.startsWith("R:")) return "country";
-  return /^(P|NE):/.test(choice) ? "region" : "world";
-}
-
-// A saved area may turn out to lie within one region, country or continent.
-export function poolLevel(pool: ListArea[]): Level {
-  const single = (value: (area: ListArea) => string) => pool.length > 0 && new Set(pool.map(value)).size === 1;
+  if (/^(P|NE):/.test(choice)) return "region";
+  // A saved area may lie within one country or region. A parent region such as
+  // Tuscany leaves its provinces to guess, but Valle d'Aosta has just one.
+  const single = (value: (area: ListArea) => string) => areas.length > 0 && new Set(areas.map(value)).size === 1;
   if (single(area => area.foreign?.country ?? "NL")) return single(area => area.province) ? "region" : "country";
+  if (/^(C|R):/.test(choice)) return "country";
   return single(area => area.foreign?.continent ?? "Europe") ? "continent" : "world";
 }
 
