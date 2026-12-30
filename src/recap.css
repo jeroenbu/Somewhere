@@ -147,6 +147,7 @@
 }
 /* A small phone held sideways leaves about 250 by 210 pixels. */
 @media (max-height: 400px) {
+  .recap-card { padding-block: 8px; }
   .recap-card h2 { font-size: 24px; }
   .recap-place { font-size: 15px; line-height: 1.25; }
   .recap-figures { gap: 4px 14px; margin: 4px 0; }
