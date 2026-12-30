@@ -3,7 +3,7 @@ import { label as formatLabel } from "../formats/labels.ts";
 import { nearestPlace } from "../game/game.ts";
 import { worldAreas } from "../game/locations.ts";
 import { areaName, directions } from "../game/world.ts";
-import { locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts";
+import { distanceText, locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts";
 import { myAreas } from "../map-choice/choice.ts";
 import { choiceTitle } from "../map-choice/index.ts";
 import { scoreLabel } from "../score.ts";
@@ -40,7 +40,7 @@ function settings(game: Game<Entry>): [name: string, value: string][] {
   if (!info) return [];
   const left = budgetLeft(game);
   const verdict = left === undefined ? "" : " · " + (left === null ? formatLabel("failed")
-    : formatLabel(left < 0 ? "over" : "remaining") + " " + number(Math.abs(left), 1) + " km");
+    : formatLabel(left < 0 ? "over" : "remaining") + " " + distanceText(Math.abs(left)));
   // Level and movement can change when a streak continues after an interruption.
   const each = (name: (info: GameInfo) => string | undefined) =>
     [...new Set(game.rounds.map(round => name(round.game!)))].filter(Boolean).join(" → ");
@@ -75,7 +75,7 @@ function result(entry: Entry) {
   if (entry.correct !== undefined) return t(entry.correct ? "Goed geraden" : "Fout geraden")
     + (!entry.correct && entry.answer ? " · " + t("Jouw gok") + ": " + areaName(entry.answer) : "");
   if (missed(entry)) return t("Geen gok · 0 punten");
-  return [scoreLabel(entry.km!, entry.hints ?? 0, false, entry.steps, entry.jumpCost, entry.game?.halfScore), t("{km} km ernaast", { km: number(entry.km!, 1) }),
+  return [scoreLabel(entry.km!, entry.hints ?? 0, false, entry.steps, entry.jumpCost, entry.game?.halfScore), t("{distance} ernaast", { distance: distanceText(entry.km!) }),
     entry.stages && formatLabel("zoom") + " " + entry.stages.join("/")].filter(Boolean).join(" · ");
 }
 

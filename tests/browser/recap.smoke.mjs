@@ -191,6 +191,17 @@ try {
       return String(window.calls.fitted) === [map.clientWidth, map.clientHeight].join();
     });
     await fits();
+    // A pin twelve metres off reads in metres, on the card and below the map.
+    if (width === 1366) {
+      await page.evaluate(() => { window.testActual = { lat: 40, lng: 9 }; window.testMapClick = { lat: 40.000108, lng: 9 }; });
+      await page.click("#guess");
+      await page.waitForFunction(() => /2 \/ 3/.test(document.querySelector("#status").textContent) && !document.querySelector("#hints").hidden);
+      await page.locator("#map").click({ position: { x: 20, y: 20 } });
+      await page.click("#guess");
+      await card.waitFor();
+      assert.match(await card.innerText(), /12 m\s+ernaast/);
+      assert.match(await page.innerText("#answer"), /12 m ernaast/);
+    }
     // Escape closes the card, keeps the map enlarged and returns to the button.
     await page.focus(".recap-close");
     await page.keyboard.press("Escape");

@@ -1,7 +1,7 @@
 import { explainChoice } from "../choice-help.ts";
 import { worldAreas } from "../game/locations.ts";
 import { areaLabel, areaName } from "../game/world.ts";
-import { locale, localize, translatedText } from "../i18n/i18n.ts";
+import { distanceText, localize, translatedText } from "../i18n/i18n.ts";
 import { searchIndex, searchLists } from "../lists.ts";
 import { decodeChallenge, decodeResult, encodeChallenge, encodeResult, maxRounds } from "./codes.ts";
 import { label } from "./labels.ts";
@@ -180,7 +180,7 @@ function comparison(root: HTMLElement, own?: string) {
     function row(title: string, left: number, right: number) {
       const tr = table.insertRow();
       add(tr, "th").textContent = title;
-      for (const n of [left, right]) tr.insertCell().textContent = (n / 1000).toLocaleString(locale) + " km";
+      for (const n of [left, right]) tr.insertCell().textContent = distanceText(n / 1000, 3);
     }
     a.metres.forEach((n, i) => row(String(i + 1), n, b.metres[i]));
     if (a.metres.length > 1) row(label("total"), a.total, b.total);

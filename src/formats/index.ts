@@ -3,7 +3,7 @@ import { explainChoice } from "../choice-help.ts";
 import { continents, worldAreas, type Place } from "../game/locations.ts";
 import { worldHalfScore, type Point } from "../game/game.ts";
 import { areaName } from "../game/world.ts";
-import { locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts";
+import { distanceText as km, locale, localize, regionName, t, translatedText } from "../i18n/i18n.ts";
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
 import type { Level } from "../map-choice/choice.ts";
@@ -11,7 +11,6 @@ import { budgetFor, countryCode, regionLabel, attempts, FormatRound, totals, zoo
 import "./style.css";
 
 const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
-const km = (distance: number) => distance.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km";
 function name(key: string) {
   return Object.hasOwn(continents, key) ? t(continents[key as keyof typeof continents]) : areaName(key);
 }
@@ -222,7 +221,7 @@ export function createFormats() {
     const region = target?.regionNames;
     const report = () => {
       const parts = timedOut ? [label("expired")] : [];
-      if (played.mode === "temperature" && played.guesses.length) parts.push(label("temperature") + " · " + played.guesses.map(km).join(" → "));
+      if (played.mode === "temperature" && played.guesses.length) parts.push(label("temperature") + " · " + played.guesses.map(guess => km(guess)).join(" → "));
       if (played.questions.length) {
         parts.push(label("zoom") + " " + played.correct + "/" + played.questions.length);
         played.questions.forEach(({ level, answer }, i) => {

@@ -11,7 +11,7 @@ import { renderMap, texel } from "../practice.ts";
 import { chat, cleanMessage, nameLimit, playerColor, playerName, teamColor } from "./chat.ts";
 import { connections } from "./connections.ts";
 import { rememberStart, hasStreet, prepareStreet, showStreet, StreetError } from "../panorama.ts";
-import { locale, localize, t, translatedText, translateMarkup } from "../i18n/i18n.ts";
+import { distanceText, locale, localize, t, translatedText, translateMarkup } from "../i18n/i18n.ts";
 import { HostRound, personalResults, relayTurns, type Delivery, type Entry, type Request, type Team, type Update } from "./host.ts";
 import { Roster, randomToken, validToken, type Role, type RosterRow } from "./roster.ts";
 import "./group.css";
@@ -55,7 +55,7 @@ function storeCredentials(value?: Credentials) {
 }
 
 function format(score: Score) {
-  return score.km.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km";
+  return distanceText(score.km);
 }
 
 function validRow(row: unknown): row is RosterRow {

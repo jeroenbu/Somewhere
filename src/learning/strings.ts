@@ -53,7 +53,7 @@ export const learningStrings: Record<string, [string, string, string]> = {
   // Statistics
   "Nog geen rondes in dit land.": ["No rounds in this country yet.", "Noch keine Runden in diesem Land.", "Pas encore de manche dans ce pays."],
   "gemiddeld {points} punten": ["average {points} points", "durchschnittlich {points} Punkte", "moyenne de {points} points"],
-  "gemiddeld {km} km ernaast": ["average {km} km off", "durchschnittlich {km} km daneben", "en moyenne à {km} km"],
+  "gemiddeld {km} ernaast": ["average {km} off", "durchschnittlich {km} daneben", "en moyenne à {km}"],
   "In {share}% van je rondes stond je pin in het juiste land.": [
     "In {share}% of your rounds your pin was in the right country.", "In {share} % deiner Runden lag dein Pin im richtigen Land.", "Dans {share} % de tes manches, ton repère était dans le bon pays."],
   "Dit zijn weinig rondes. Lees het als een eerste indruk, niet als een oordeel.": [
@@ -138,16 +138,16 @@ export const learningStrings: Record<string, [string, string, string]> = {
   "Niet bewaard. Controleer je browseropslag.": ["Not saved. Check your browser storage.", "Nicht gespeichert. Prüfe den Browserspeicher.", "Non enregistré. Vérifie le stockage de ton navigateur."],
   "Hier wil ik terugkomen": ["I want to come back here", "Hierher möchte ich zurückkehren", "Je veux revenir ici"],
   "van {from} tot {to}": ["from {from} to {to}", "von {from} bis {to}", "du {from} au {to}"],
-  "Beste: {best} km ernaast · laatste: {latest} km ernaast": [
-    "Best: {best} km off · latest: {latest} km off", "Beste: {best} km daneben · letzte: {latest} km daneben", "Meilleure : à {best} km · dernière : à {latest} km"],
+  "Beste: {best} ernaast · laatste: {latest} ernaast": [
+    "Best: {best} off · latest: {latest} off", "Beste: {best} daneben · letzte: {latest} daneben", "Meilleure : à {best} · dernière : à {latest}"],
   "Je pin lag de laatste keer {km} km dichter bij dan de eerste keer.": [
     "Your pin was {km} km closer last time than the first time.", "Dein Pin lag beim letzten Mal {km} km näher als beim ersten Mal.", "La dernière fois, ton repère était {km} km plus proche que la première fois."],
   "Je pin lag de laatste keer {km} km verder weg dan de eerste keer.": [
     "Your pin was {km} km further away last time than the first time.", "Dein Pin lag beim letzten Mal {km} km weiter weg als beim ersten Mal.", "La dernière fois, ton repère était {km} km plus loin que la première fois."],
-  "Vorige keer zat je {km} km ernaast ({points} punten). Dit is een mooie plek om terug te komen.": [
-    "Last time you were {km} km off ({points} points). This is a good place to come back to.",
-    "Letztes Mal lagst du {km} km daneben ({points} Punkte). Hierher lohnt es sich zurückzukehren.",
-    "La dernière fois, tu étais à {km} km ({points} points). C’est un bon lieu où revenir."],
+  "Vorige keer zat je {km} ernaast ({points} punten). Dit is een mooie plek om terug te komen.": [
+    "Last time you were {km} off ({points} points). This is a good place to come back to.",
+    "Letztes Mal lagst du {km} daneben ({points} Punkte). Hierher lohnt es sich zurückzukehren.",
+    "La dernière fois, tu étais à {km} ({points} points). C’est un bon lieu où revenir."],
   "Bezoeken": ["Visits", "Besuche", "Visites"],
   "Datum": ["Date", "Datum", "Date"],
   "Afstand": ["Distance", "Entfernung", "Distance"],

@@ -4,7 +4,7 @@ import { atlasPrefix as prefix } from "./settings/keys.ts";
 import { placeKey } from "./learning/analysis.ts";
 import { lt } from "./learning/text.ts";
 import { clearSelectionHistory, worldTitle } from "./game/world.ts";
-import { locale, localize, t, translateMarkup } from "./i18n/i18n.ts";
+import { distanceText, locale, localize, t, translateMarkup } from "./i18n/i18n.ts";
 import { geoPath } from "d3-geo";
 import { scoreLabel } from "./score.ts";
 import { progress, type Point } from "./game/game.ts";
@@ -321,7 +321,7 @@ export function openAtlas(root: HTMLElement): void {
       entry.correct !== undefined && t(entry.correct ? "Goed geraden" : "Fout geraden"),
       missed(entry) && t("Geen gok · 0 punten"),
       km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps, entry.jumpCost, entry.game?.halfScore),
-      km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
+      km !== undefined && t("{distance} ernaast", { distance: distanceText(km) }),
     ].filter(Boolean).join(" · ");
     find(".log-note").textContent = entry.guessedYear !== undefined || entry.photo ? t(entry.note ?? "") : entry.note ?? "";
     for (const flag of flags) {

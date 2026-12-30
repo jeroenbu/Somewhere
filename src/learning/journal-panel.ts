@@ -1,5 +1,5 @@
 import { areaName, worldTitle } from "../game/world.ts";
-import { locale, localize, t } from "../i18n/i18n.ts";
+import { distanceText, locale, localize, t } from "../i18n/i18n.ts";
 import { groupPlaces, missedLastTime, type PlaceRecord, type Round } from "./analysis.ts";
 import { clearJournal, journalLimit, readJournal, saveJournalNote, type JournalNote } from "./history.ts";
 import { lt, number } from "./text.ts";
@@ -114,19 +114,19 @@ export function journalPanel(host: HTMLElement, rounds: Round[], focus?: string)
       parts.push(h("p", {}, plural(record.rounds.length, "1 bezoek", "{n} bezoeken") + " · " +
         (record.first === record.last ? date.format(record.last)
           : lt("van {from} tot {to}", { from: date.format(record.first), to: date.format(record.last) }))));
-      if (record.bestKm !== undefined) parts.push(h("p", {}, lt("Beste: {best} km ernaast · laatste: {latest} km ernaast",
-        { best: number(record.bestKm), latest: number(record.latestKm!) })));
+      if (record.bestKm !== undefined) parts.push(h("p", {}, lt("Beste: {best} ernaast · laatste: {latest} ernaast",
+        { best: distanceText(record.bestKm, 0), latest: distanceText(record.latestKm!, 0) })));
       if (record.improvement !== undefined && Math.abs(record.improvement) >= 50) parts.push(h("p", {}, record.improvement > 0
         ? lt("Je pin lag de laatste keer {km} km dichter bij dan de eerste keer.", { km: number(record.improvement) })
         : lt("Je pin lag de laatste keer {km} km verder weg dan de eerste keer.", { km: number(-record.improvement) })));
       if (missedLastTime(record)) parts.push(h("p", { class: "learn-hint" },
-        lt("Vorige keer zat je {km} km ernaast ({points} punten). Dit is een mooie plek om terug te komen.",
-          { km: number(record.latestKm!), points: number(record.latestPoints!) })));
+        lt("Vorige keer zat je {km} ernaast ({points} punten). Dit is een mooie plek om terug te komen.",
+          { km: distanceText(record.latestKm!, 0), points: number(record.latestPoints!) })));
       if (measured.length) parts.push(h("table", { class: "learn-visits" },
         h("caption", { class: "sr-only" }, lt("Bezoeken")),
         h("thead", {}, h("tr", {}, h("th", { scope: "col" }, lt("Datum")), h("th", { scope: "col" }, lt("Afstand")), h("th", { scope: "col" }, lt("Hints")))),
         h("tbody", {}, ...record.rounds.map(round => h("tr", {}, h("td", {}, date.format(round.played)),
-          h("td", {}, round.km === undefined ? "–" : number(round.km, 1) + " km"), h("td", {}, number(round.hints)))))));
+          h("td", {}, round.km === undefined ? "–" : distanceText(round.km)), h("td", {}, number(round.hints)))))));
       if (record.observations.length) parts.push(h("h4", {}, lt("Wat je zag")), h("ul", {}, ...record.observations.map(text => h("li", {}, text))));
     } else parts.push(h("p", { class: "learn-muted" }, lt("Je rondes voor deze plek zijn gewist. Je notitie is bewaard.")));
     parts.push(

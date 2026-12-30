@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dictionaries } from "../../src/i18n/i18n.ts";
+import { dictionaries, distanceText } from "../../src/i18n/i18n.ts";
 import { archive, referencePrint } from "../../data/history/archive.ts";
 import { pools } from "../../src/game/locations.ts";
 
@@ -43,4 +43,13 @@ test("Menu, map selectors and literal translation calls have a dictionary entry"
   }
   for (const name of Object.keys(pools)) check(name);
   assert.deepEqual([...missing], []);
+});
+
+test("short distances read in metres", () => {
+  const plain = text => text.replace(/[.,]/g, "·");
+  assert.deepEqual([0, .0124, .9994].map(km => distanceText(km)), ["0 m", "12 m", "999 m"]);
+  assert.deepEqual([.9996, 1, 1.25, 77.4].map(km => plain(distanceText(km))), ["1 km", "1 km", "1·3 km", "77·4 km"]);
+  assert.equal(distanceText(520.4, 0), "520 km");
+  // On its way to a distance in kilometres, a counter starts in kilometres.
+  assert.equal(plain(distanceText(.5, 1, 77)), "0·5 km");
 });

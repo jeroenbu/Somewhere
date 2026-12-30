@@ -1,3 +1,4 @@
+import { distanceText } from "../i18n/i18n.ts";
 import { areaName } from "../game/world.ts";
 import { compare, dimensions, facts, hasClues, type Dimension, type Note } from "./clues.ts";
 import { lt, languageName, list, number, scriptName } from "./text.ts";
@@ -119,7 +120,7 @@ export function statsText(stats: CountryStats | undefined): string[] {
   const lines = [
     plural(stats.rounds, "1 ronde", "{n} rondes") + " · " +
       lt("gemiddeld {points} punten", { points: number(stats.avgPoints) }) + " · " +
-      lt("gemiddeld {km} km ernaast", { km: number(stats.avgKm) }),
+      lt("gemiddeld {km} ernaast", { km: distanceText(stats.avgKm, 0) }),
     lt("In {share}% van je rondes stond je pin in het juiste land.", { share: number(stats.hitRate * 100) }),
   ];
   if (!stats.enough) lines.push(lt("Dit zijn weinig rondes. Lees het als een eerste indruk, niet als een oordeel."));

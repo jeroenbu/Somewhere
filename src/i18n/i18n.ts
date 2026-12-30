@@ -30,6 +30,13 @@ export function t(text: string, values: Record<string, string | number> = {}): s
     Object.hasOwn(values, name) ? String(values[name]) : original);
 }
 
+// Close by, metres say more than a rounded "0 km".
+// A counter passes its final distance, so the unit stays the same on the way there.
+export function distanceText(km: number, digits = 1, final = km) {
+  const metres = Math.round(km * 1000);
+  return Math.round(final * 1000) < 1000 ? metres.toLocaleString(locale) + " m"
+    : km.toLocaleString(locale, { maximumFractionDigits: digits }) + " km";
+}
 export const languages = ["nl", "en", "de", "fr"] as const;
 // Region names hold the catalogue name followed by one name per language.
 export const regionName = (names: string[] | undefined) => names?.[languages.indexOf(language) + 1];

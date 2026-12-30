@@ -1,6 +1,6 @@
 import { compass, points, type Point } from "./game/game.ts";
 import { directions } from "./game/world.ts";
-import { locale, localize, t, translatedText } from "./i18n/i18n.ts";
+import { distanceText, locale, localize, t, translatedText } from "./i18n/i18n.ts";
 import { hintCount, stepLabel, verdict } from "./score.ts";
 import "./recap.css";
 
@@ -21,7 +21,7 @@ export type RecapRound = {
 const best = points(0);
 const score = (round: RecapRound) => round.km === undefined ? 0 : points(round.km, round.steps, round.jumpCost, round.halfScore);
 const number = (value: number, digits = 0) => value.toLocaleString(locale, { maximumFractionDigits: digits });
-const distance = (km: number) => number(km, km < 100 ? 1 : 0) + " km";
+const distance = (km: number) => distanceText(km, km < 100 ? 1 : 0);
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: () => string) {
   const node = document.createElement(tag);
@@ -139,7 +139,7 @@ export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => 
   const place = make("p", "recap-place", round.title);
   const figures = make("div", "recap-figures");
   figures.append(figure(scores.at(-1)!, whole, () => t("van {max} punten", { max: number(best) })));
-  if (km !== undefined) figures.append(figure(km, distance, () =>
+  if (km !== undefined) figures.append(figure(km, value => distanceText(value, km < 100 ? 1 : 0, km), () =>
     [t("ernaast"), pin && km >= 1 && directions[compass(actual, pin)]()].filter(Boolean).join(" · ")));
   const costs = make("p", "recap-costs", () => [round.hints && hintCount(round.hints),
     (round.steps || round.jumpCost) && stepLabel(round.steps, round.jumpCost)].filter(Boolean).join(" · "));

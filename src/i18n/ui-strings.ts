@@ -293,6 +293,5 @@ export const uiStrings: Record<string, [string, string, string]> = {
   "Niet alle rondes konden worden gewist.": ["Some rounds could not be deleted.","Einige Runden konnten nicht gelöscht werden.","Certaines manches n’ont pas pu être supprimées."],
   "Sluiten ×": ["Close ×","Schließen ×","Fermer ×"],
   "Bevestig mijn gok": ["Confirm my guess","Tipp bestätigen","Valider mon choix"],
-  "{km} km ernaast": ["{km} km away","{km} km entfernt","Écart de {km} km"],
   "Terug naar het menu": ["Back to menu","Zurück zum Menü","Retour au menu"],
 };

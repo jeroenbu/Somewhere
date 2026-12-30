@@ -13,7 +13,7 @@ import { remember, worldPicker, worldTitle } from "./game/world.ts";
 import { resolveRoads, type ListArea, loadSelection, pools, selectionAreas, weakest, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
 import { texel } from "./practice.ts";
 import { openAtlas, previousVisits, saveVisit } from "./atlas.ts";
-import { locale, t, localize, translatedText } from "./i18n/i18n.ts";
+import { distanceText, t, localize, translatedText } from "./i18n/i18n.ts";
 
 import { googleGuessMap, illustratedGuessMap, mapControls, type GuessMap } from "./guess-map.ts";
 import { focusPool } from "./game/journeys.ts";
@@ -133,8 +133,6 @@ let phase: "loading" | "guess" | "answer" = "loading";
 let street: ReturnType<typeof showStreet> | undefined;
 let map: GuessMap;
 let unfold: () => void;
-const format = (km: number) =>
-  km.toLocaleString(locale, { maximumFractionDigits: 1 }) + " km";
 function home() {
   location.hash = "";
 }
@@ -406,8 +404,8 @@ function submit(expired: boolean) {
   }
   localize(el("answer"), () => {
     el("answer").textContent =
-      t(title()) + " · " + (pin ? t("{distance} ernaast", { distance: format(km) }) : t("Tijd voorbij")) +
-      (round === targets.length && round > 1 && distances.length === round ? " · " + t("Totaal {distance}", { distance: format(total) }) : "");
+      t(title()) + " · " + (pin ? t("{distance} ernaast", { distance: distanceText(km) }) : t("Tijd voorbij")) +
+      (round === targets.length && round > 1 && distances.length === round ? " · " + t("Totaal {distance}", { distance: distanceText(total) }) : "");
     el("answer").append(" · " + (pin ? scoreLabel(km, help.hints, false, help.steps, help.jumpCost, halfScore) : t("Geen gok · 0 punten")));
   });
   translatedText(guess, () =>
