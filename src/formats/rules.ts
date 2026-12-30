@@ -6,9 +6,9 @@ import { levels, type Level as Known } from "../map-choice/choice.ts";
 
 export type Mode = "classic" | "temperature" | "zoom";
 export const attempts = 4;
-type Level = Exclude<Known, "world">;
-// Regions are typed, so every name the interface may show counts.
-type Question = { level: Level; answer: string; names?: string[] };
+export type Stage = Exclude<Known, "world">;
+// The outlines and the game sometimes name a region differently, so every known name counts.
+export type Question = { level: Stage; answer: string; names?: string[] };
 export type Result = { title: string; km: number; hints: number; steps: number; jumpCost?: number; halfScore?: number; last: boolean; missed?: boolean };
 
 export function countryCode(place: Place, countries: Map<string, string>) {

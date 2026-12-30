@@ -7,7 +7,8 @@ import { distanceText as km, locale, localize, regionName, t, translatedText } f
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
 import type { Level } from "../map-choice/choice.ts";
-import { budgetFor, countryCode, regionLabel, attempts, FormatRound, totals, zoomQuestions, type Result, type Mode } from "./rules.ts";
+import { hasOutlines, loadOutlines, placeOf, stageBounds, type PinPlace } from "./pin-place.ts";
+import { budgetFor, countryCode, regionLabel, attempts, FormatRound, rightAnswer, totals, zoomQuestions, type Result, type Mode, type Stage } from "./rules.ts";
 import "./style.css";
 
 const countries = new Map(worldAreas.map(area => [area.country, area.continent]));
@@ -30,6 +31,13 @@ function setting(parent: HTMLElement, key: Label, values: string[], title: (valu
   parent.append(wrapper);
   return select;
 }
+
+// What the zoom challenge asks of the map: another look at the button, or a view of the
+// place just found. A pin in the wrong place goes away.
+export type StageMap = {
+  refresh: () => void;
+  zoom: (bounds: ReturnType<typeof stageBounds>, keepPin: boolean) => void;
+};
 
 export function createFormats() {
   const settings = document.createElement("details");
@@ -68,16 +76,29 @@ export function createFormats() {
   const results = document.createElement("div");
   results.className = "format-results";
   const clock = countdown();
+  // Load the outlines before the clock starts to run.
+  async function prepare() {
+    if (mode.value === "zoom" && !hasOutlines()) await loadOutlines().catch(() => { /* The coarse map then serves. */ });
+  }
   function prepareClock() {
     if (+timer.value) clock.prepare();
   }
   const status = document.createElement("span");
   status.setAttribute("role", "status");
   const zoom = document.createElement("div");
+  zoom.className = "zoom-stage";
+  const banner = document.createElement("div");
+  banner.className = "zoom-banner";
+  // The panel announces the same text.
+  banner.setAttribute("aria-hidden", "true");
+  let pin: Point | undefined, under: PinPlace = {}, solution: PinPlace = {};
+  let view: StageMap | undefined;
+  let loading = false, turn = 0, hide: number | undefined;
+  zoom.setAttribute("aria-live", "polite");
   const rows: Result[] = [];
   const details: (() => string)[] = [];
   let round: FormatRound | undefined;
-  let place: Place | undefined;
+  let spot: Place | undefined;
   let interval: number | undefined;
   let deadline = 0;
   let expired = false;
@@ -86,7 +107,10 @@ export function createFormats() {
   function dispose() {
     window.clearInterval(interval);
     clock.hide();
+    banner.remove();
     deadline = 0;
+    loading = false;
+    turn++;
     round = undefined;
     panel.replaceChildren();
   }
@@ -103,48 +127,91 @@ export function createFormats() {
     if (round?.mode === "temperature") {
       parts.push(label("attempts") + " " + (round.guesses.length + 1) + "/" + attempts, label(round.feedback));
     }
-    if (round?.mode === "zoom" && !round.current) parts.push(label("exact"));
+    if (loading) parts.push(label("loading"));
+    if (round?.mode === "zoom") {
+      parts.push(...round.choices.map((_, i) => stageResult(i)));
+      if (!round.current) parts.push(label("exact"));
+    }
     status.textContent = parts.filter(Boolean).join(" · ");
   }
   localize(status, renderStatus);
 
+  const stageName = ({ level }: { level: Stage }) =>
+    label(level === "region" ? regionLabel(solution.country) : level);
+  const placeName = (level: Stage, spot: PinPlace) => {
+    const value = spot[level];
+    return !value ? "" : level === "region" ? regionName(spot.regionNames) ?? t(value) : name(value);
+  };
+  const chosen: PinPlace[] = [];
+  const isRight = (i: number) => rightAnswer(round!.questions[i], round!.choices[i]);
+  function stageResult(i: number) {
+    const { level } = round!.questions[i];
+    return (isRight(i) ? "✓ " : "✗ ") + stageName({ level }) + ": " + placeName(level, solution);
+  }
+  // A pin only answers a stage within what is known by then, so Limburg in Belgium
+  // cannot pass for the one in the Netherlands.
+  function answers(level: Stage) {
+    if (level !== "continent" && under.continent !== solution.continent) return false;
+    if (level === "region" && under.country !== solution.country) return false;
+    return !!under[level];
+  }
+  const ready = () => !loading && (!round?.current || !!pin && answers(round.current.level));
+
+  function prompt(level: Stage) {
+    // Outside the known part of the map, say where to look.
+    if (pin && level !== "continent" && under.country) return label("pinWithin", placeName(level === "country" ? "continent" : "country", solution));
+    return label(level === "continent" ? "pinContinent" : level === "country" ? "pinCountry" : "pinRegion");
+  }
+
   function ask() {
     zoom.replaceChildren();
+    zoom.classList.toggle("found", !!round?.current && ready());
     renderStatus();
     const question = round?.current;
     if (!question) return;
-    const field = document.createElement("label");
-    const caption = document.createElement("span");
-    // Follow the country the player chose: the right one would give the answer away.
-    const stage = round!.questions.findIndex(({ level }) => level === "country");
-    const country = stage < 0 ? countryCode(place!, countries) : round!.choices[stage];
-    translatedText(caption, () => label(question.level === "region" ? regionLabel(country) : question.level));
-    const input = document.createElement(question.level === "region" ? "input" : "select");
-    if (input instanceof HTMLSelectElement) {
-      const keys = question.level === "country" ? [...countries.keys()] : Object.keys(continents);
-      localize(input, () => {
-        const previous = input.value;
-        input.replaceChildren(new Option("—", ""));
-        for (const key of keys.sort((a, b) => name(a).localeCompare(name(b), locale)))
-          input.add(new Option(name(key), key));
-        input.value = previous;
-      });
-    } else input.maxLength = 100;
-    field.append(caption, input);
-    const next = document.createElement("button");
-    next.type = "button";
-    next.className = "action";
-    translatedText(next, () => label("next"));
-    next.onclick = () => {
-      if (!round?.choose(input.value)) return input.focus();
-      ask();
-      zoom.querySelector<HTMLElement>("input,select")?.focus();
-    };
-    zoom.append(field, next);
+    const { level } = question;
+    const caption = document.createElement("small"), value = document.createElement("strong");
+    translatedText(caption, () => stageName(question));
+    translatedText(value, () => ready() ? placeName(level, under) : prompt(level));
+    zoom.append(caption, value);
   }
 
-  function begin(target: Place, actual: Point, timeout: () => void, known: Level = "world") {
-    place = target;
+  function place(point: Point) {
+    pin = point;
+    banner.remove();
+    if (!round?.current) return;
+    under = placeOf(point);
+    ask();
+  }
+
+  // Locks in the place under the pin and shows whether it was right.
+  function answerStage() {
+    const { level } = round!.current!;
+    const guess = under, i = round!.choices.length;
+    if (!round!.choose(guess[level]!)) return;
+    chosen[i] = guess;
+    const right = isRight(i);
+    const heading = document.createElement("b"), note = document.createElement("span");
+    translatedText(heading, () => stageName({ level }) + ": " + placeName(level, solution));
+    translatedText(note, () => (right ? "✓ " : "✗ ") + (right ? label("right") : label("wrong", placeName(level, guess))));
+    banner.className = "zoom-banner " + (right ? "right" : "wrong");
+    banner.replaceChildren(heading, note);
+    // Start the animation again when the next stage follows quickly.
+    banner.remove();
+    document.getElementById("game")?.append(banner);
+    window.clearTimeout(hide);
+    hide = window.setTimeout(() => banner.remove(), 3500);
+    if (!right) pin = undefined;
+    view?.zoom(stageBounds(level, solution), right);
+    ask();
+    view?.refresh();
+  }
+
+  function begin(target: Place, actual: Point, timeout: () => void, known: Level = "world", map?: StageMap) {
+    spot = target;
+    view = map;
+    pin = undefined;
+    under = {};
     if (!panel.isConnected) setup(document.getElementById("settings")!);
     dispose();
     expired = false;
@@ -152,9 +219,16 @@ export function createFormats() {
     localize(results, () => results.replaceChildren());
     function start() {
       panel.replaceChildren(status, zoom);
-      round = new FormatRound(mode.value as Mode, actual, mode.value === "zoom"
-        ? zoomQuestions(target, countries, known) : []);
+      const zooming = mode.value === "zoom";
+      // Without outlines a pin finds its country but no region.
+      const questions = zooming ? zoomQuestions(target, countries, known).filter(({ level }) => level !== "region" || hasOutlines()) : [];
+      round = new FormatRound(mode.value as Mode, actual, questions);
+      chosen.length = 0;
+      const country = zooming ? countryCode(target, countries) : undefined;
+      solution = { country, continent: country && countries.get(country), region: target.province, regionNames: target.regionNames };
+      if (pin && round.current) under = placeOf(pin);
       ask();
+      view?.refresh();
       if (+timer.value) {
         (document.querySelector(".round-info") ?? panel).append(clock.root);
         deadline = Date.now() + Number(timer.value) * 1000;
@@ -184,7 +258,16 @@ export function createFormats() {
     apply.onclick = () => {
       prepareClock();
       dispose();
-      start();
+      const own = turn;
+      loading = true;
+      panel.append(status);
+      renderStatus();
+      view?.refresh();
+      void prepare().then(() => {
+        if (turn !== own) return;
+        loading = false;
+        start();
+      });
     };
     settings.append(apply);
     // Optional extra above the practice map, so it starts collapsed there.
@@ -192,7 +275,7 @@ export function createFormats() {
     panel.prepend(settings);
   }
 
-  function submit(pin: Point) {
+  function submit(point: Point) {
     if (deadline && Date.now() >= deadline) tick();
     if (!round || expired) return false;
     if (settings.parentElement === panel) {
@@ -203,10 +286,10 @@ export function createFormats() {
       settings.remove();
     }
     if (round.current) {
-      zoom.querySelector<HTMLElement>("input,select")?.focus();
+      if (ready()) answerStage();
       return false;
     }
-    const done = round.submit(pin);
+    const done = round.submit(point);
     if (!done) renderStatus();
     return done;
   }
@@ -217,19 +300,18 @@ export function createFormats() {
     const timedOut = expired;
     dispose();
     rows.push(result);
-    const target = place;
+    const target = spot;
     const region = target?.regionNames;
+    const guesses = chosen.slice();
     const report = () => {
       const parts = timedOut ? [label("expired")] : [];
       if (played.mode === "temperature" && played.guesses.length) parts.push(label("temperature") + " · " + played.guesses.map(guess => km(guess)).join(" → "));
       if (played.questions.length) {
         parts.push(label("zoom") + " " + played.correct + "/" + played.questions.length);
         played.questions.forEach(({ level, answer }, i) => {
-          const choice = played.choices[i];
-          // A typed region stays as the player wrote it.
-          const correct = level !== "region" ? name(answer)
-            : regionName(region) ?? t(answer);
-          parts.push(label(level === "region" ? regionLabel(countryCode(target!, countries)) : level) + " · " + (choice ? level === "region" ? choice : name(choice) : "—") + " → " + correct);
+          const correct = level !== "region" ? name(answer) : regionName(region) ?? t(answer);
+          parts.push(label(level === "region" ? regionLabel(countryCode(target!, countries)) : level) + " · "
+            + (guesses[i] ? placeName(level, guesses[i]) : "—") + " → " + correct);
         });
       }
       return parts.join(" · ");
@@ -273,8 +355,15 @@ export function createFormats() {
   }
 
   // The choices that differ from an ordinary game.
-  const chosen = () => ({ format: mode.value as Mode, timer: +timer.value || undefined, budget: budgetKm() || undefined });
+  const settingsChosen = () => ({ format: mode.value as Mode, timer: +timer.value || undefined, budget: budgetKm() || undefined });
   const stages = (): [number, number] | undefined => round?.questions.length ? [round.correct, round.questions.length] : undefined;
 
-  return { setup, scale, prepareClock, begin, submit, finish, dispose, chosen, stages };
+  // The button names the place it locks in, or says where the pin has to go.
+  function action() {
+    if (loading || !round?.current) return;
+    const { level } = round.current;
+    return ready() ? label("confirm", placeName(level, under)) : prompt(level);
+  }
+
+  return { setup, scale, prepare, prepareClock, begin, place, ready, action, submit, finish, dispose, chosen: settingsChosen, stages };
 }

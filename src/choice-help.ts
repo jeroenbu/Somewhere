@@ -14,7 +14,7 @@ const help = {
   still: "Raad de plek met alleen het eerste beeld. Je kunt niet draaien, zoomen of lopen.",
   classic: "Zet je speld op de kaart. Je kunt die verplaatsen tot je je gok bevestigt.",
   temperature: "Vanaf je tweede gok zie je of je dichterbij komt. Je hebt maximaal {attempts} pogingen. Alleen de laatste telt.",
-  zoom: "Raad stap voor stap het werelddeel, het land en zo mogelijk de regio. Wat je kaart al verraadt, wordt overgeslagen. Zet daarna je speld op de kaart.",
+  zoom: "Zet je speld eerst in het juiste werelddeel, dan in het juiste land en zo mogelijk in de juiste regio. Na elke stap zie je of het klopt en zoomt de kaart in. Tot slot wijs je de exacte plek aan.",
   timer: "Als de tijd om is, telt je laatste speld. Zonder speld krijg je nul punten.",
   budget: "Elke kilometer die je ernaast zit, gaat van je budget af. Zit je er {miss} naast, dan blijft van {budget} nog {left} over voor de volgende rondes. Ook als je eroverheen gaat, speel je verder.",
   large: "Open de kaart bij de start van een solospel in groot formaat. Je kunt tijdens het spelen wisselen met de kaartknop of de M-toets.",

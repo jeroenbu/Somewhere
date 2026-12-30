@@ -75,6 +75,7 @@ window.google = {
           listener({ latLng: { toJSON: () => window.testMapClick ?? { lat: 0, lng: 0 } } }),
         );
       }
+      getBounds() { return window.testView && { toJSON: () => window.testView }; }
       setCenter() {}
       setZoom() {}
       fitBounds(bounds) { window.calls.fits++; window.calls.fitted = [this.element.clientWidth, this.element.clientHeight]; window.calls.bounds = bounds.points ?? bounds; }

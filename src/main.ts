@@ -249,9 +249,14 @@ function viewerFailed(error: StreetError) {
 function place(p: Point) {
   if (phase !== "guess") return;
   pin = p;
-  guess.disabled = false;
-  translatedText(guess, () => t("Bevestig mijn gok"));
   map.mark(p);
+  formats.place(p);
+  refreshGuess();
+}
+function refreshGuess() {
+  if (phase !== "guess") return;
+  guess.disabled = !pin || !formats.ready();
+  translatedText(guess, () => formats.action() ?? t(guess.disabled ? "Kies een plek op de kaart" : "Bevestig mijn gok"));
 }
 async function next() {
   phase = "loading";
@@ -266,6 +271,7 @@ async function next() {
     : select("region") === weakest ? (tried: WorldArea[]) => pick(tried, focus)
     : continentAreas(select("region")) ? (tried: WorldArea[]) => pick(tried, continentAreas(select("region")))
     : select("region") === everywhere ? pick : curated;
+  if (!daily && !shared) await formats.prepare();
   const start = useStreet ? await prepareStreet(target, true, random, daily || !!shared, undefined, separationOf(halfScore)) : undefined;
   // Keep the previous answer and its inputs intact until the next lookup succeeds.
   pin = undefined;
@@ -308,7 +314,16 @@ async function next() {
   phase = "guess";
   if (!daily && !shared) formats.begin(targets[round] ?? {
     ...texel, country: "Nederland", province: "Noord-Holland", title: "Texel", clue: "",
-  }, actual, () => submit(true), known);
+  }, actual, () => submit(true), known, {
+    refresh: refreshGuess,
+    zoom(area, keepPin) {
+      if (!keepPin) {
+        pin = undefined;
+        map.mark(undefined);
+      }
+      if (area) map.zoom(area);
+    },
+  });
 }
 play.onclick = async () => {
   formats.prepareClock();

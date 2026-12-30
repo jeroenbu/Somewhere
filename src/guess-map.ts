@@ -6,6 +6,8 @@ import { t, translatedText, localize, locale } from "./i18n/i18n.ts";
 type Bounds = { west: number; east: number; north: number; south: number };
 export interface GuessMap {
   start(bounds?: Bounds): void;
+  // Closer in on a part of the map, unless the player already looks closer.
+  zoom(bounds: Bounds): void;
   mark(pin: Point | undefined): void;
   reveal(actual: Point, pin?: Point, overview?: boolean): void;
 }
@@ -37,6 +39,13 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
       if (bounds) map.fitBounds(bounds, 28);
       else centreGuessMap(map);
     },
+    zoom(bounds) {
+      const view = map.getBounds()?.toJSON();
+      const span = ({ west, east }: Bounds) => (east - west + 360) % 360;
+      const inside = view && view.south >= bounds.south && view.north <= bounds.north
+        && (view.west - bounds.west + 360) % 360 + span(view) <= span(bounds);
+      if (!inside) map.fitBounds(bounds, 28);
+    },
     mark(pin) {
       marker?.setMap(null);
       marker = pin ? new google.maps.Marker({ map, position: pin, label: "?" }) : undefined;
@@ -63,6 +72,7 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
 export function illustratedGuessMap(root: HTMLElement, place: (point: Point) => void): GuessMap {
   return {
     start() { renderMap(root, place); },
+    zoom() { /* This map always shows the whole world. */ },
     mark(pin) { renderMap(root, place, pin); },
     reveal(actual, pin) { renderMap(root, place, pin, actual); },
   };

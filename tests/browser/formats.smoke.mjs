@@ -30,46 +30,50 @@ try {
       AudioBufferSourceNode.prototype.start = function () {
         window.ticks.push(this.buffer.getChannelData(0).slice(0, 30).join(","));
       };
+      await formats.prepare();
+      // Pins in Amsterdam, Zeeland, Paris, Berlin and at sea.
+      window.pins = { NH: { lat: 52.37, lng: 4.9 }, ZE: { lat: 51.5, lng: 3.85 }, FR: { lat: 48.86, lng: 2.35 }, DE: { lat: 52.52, lng: 13.4 }, sea: { lat: 30, lng: -40 } };
+      window.zooms = [];
+      window.stage = pin => { formats.place(pins[pin]); return [formats.ready(), formats.action(), formats.submit(pins[pin])]; };
       window.begin = () => formats.begin({ country: "NL", province: "Noord-Holland" },
-        { lat: 0, lng: 0 }, () => expirations++);
+        { lat: 0, lng: 0 }, () => expirations++, "world", { refresh() {}, zoom: (bounds, keep) => zooms.push(!!bounds && keep) });
       window.finish = last => formats.finish({ title: "Test", km: 53, hints: 2, steps: 3, last });
+    });
+    await page.evaluate(async () => {
+      document.querySelector("#format-mode").value = "zoom";
+      await formats.prepare();
     });
     await page.selectOption("#format-mode", "zoom");
     await page.selectOption("#format-budget", "100");
     await page.evaluate(() => begin());
-    for (const value of ["Europe", "NL", "Noord-Holland"]) {
-      assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), false);
-      if (value === "Noord-Holland") await page.fill(".format-round input", value);
-      else await page.selectOption(".format-round select", value);
-      await page.click(".format-round button");
-    }
+    // One pin can answer every stage. Each step names what it locks in.
+    assert.deepEqual(await page.evaluate(() => stage("sea")), [false, "Zet je speld in het juiste werelddeel", false]);
+    assert.match(await page.innerText(".zoom-stage"), /Werelddeel\s+Zet je speld in het juiste werelddeel/);
+    for (const name of ["Europa", "Nederland", "Noord-Holland"])
+      assert.deepEqual(await page.evaluate(() => stage("NH")), [true, "Bevestig " + name, false]);
+    assert.deepEqual(await page.evaluate(() => zooms.splice(0)), [true, true, true]);
+    assert.match(await page.innerText(".format-round"), /✓ Werelddeel: Europa · ✓ Land: Nederland · ✓ Provincie: Noord-Holland · Kies nu de exacte plek/);
     assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
     await page.evaluate(() => finish(false));
     assert.match(await page.innerText(".format-results"), /3\/3.*47 km/);
     // A map that gives everything away leaves only the pin and no count.
     await page.evaluate(() => formats.begin({ country: "NL", province: "Zeeland" }, { lat: 0, lng: 0 }, () => {}, "region"));
-    assert.equal(await page.locator(".format-round select, .format-round input").count(), 0);
+    assert.equal(await page.locator(".zoom-stage *").count(), 0);
     assert.match(await page.innerText(".format-round"), /Kies nu de exacte plek/);
     assert.equal(await page.evaluate(() => formats.submit({ lat: 0, lng: 1 })), true);
     await page.evaluate(() => { finish(true); });
     assert.doesNotMatch(await page.innerText(".format-results"), /Inzoomen 0/);
-    // The question names the level of the chosen country and never hints at the right one.
-    for (const [chosen, caption] of [["FR", "Departement"], ["DE", "Regio of provincie"]]) {
-      await page.evaluate(() => begin());
-      for (const value of ["Europe", chosen]) {
-        await page.selectOption(".format-round select", value);
-        await page.click(".format-round button");
-      }
-      assert.equal(await page.innerText(".format-round label span"), caption);
-    }
-    await page.evaluate(() => { begin(); });
-    for (const value of ["Europe", "NL"]) {
-      await page.selectOption(".format-round select", value);
-      await page.click(".format-round button");
-    }
-    await page.fill(".format-round input", "Zeeland");
-    await page.click(".format-round button");
+    // A wrong country shows the right one and drops the pin. The next stage then looks there.
+    await page.evaluate(() => { begin(); stage("FR"); stage("FR"); });
+    assert.deepEqual(await page.evaluate(() => zooms.splice(0)), [true, false]);
+    assert.match(await page.innerText(".format-round"), /✓ Werelddeel: Europa · ✗ Land: Nederland/);
+    assert.match(await page.innerText(".zoom-stage"), /Provincie\s+Zet je speld in de juiste streek/);
+    assert.deepEqual(await page.evaluate(() => stage("DE")), [false, "Zet je speld in Nederland", false]);
+    assert.match(await page.innerText(".zoom-stage"), /Zet je speld in Nederland/);
+    assert.deepEqual(await page.evaluate(() => stage("ZE")), [true, "Bevestig Zeeland", false]);
+    assert.match(await page.innerText(".format-round"), /✗ Provincie: Noord-Holland · Kies nu/);
     await page.evaluate(() => { formats.submit({ lat: 0, lng: 1 }); finish(false); });
+    assert.match(await page.innerText(".format-results"), /Inzoomen 1\/3 · Werelddeel · Europa → Europa · Land · Frankrijk → Nederland · Provincie · Zeeland → Noord-Holland/);
     await page.selectOption("#format-mode", "temperature");
     await page.selectOption("#format-timer", "30");
     await page.evaluate(() => {
