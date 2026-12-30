@@ -1,7 +1,7 @@
 import { startsKey } from "./settings/keys.ts";
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import { countryRoads, type ListArea, type Place, type WorldArea } from "./game/locations.ts";
-import { ahead, jump, worldRoadPoint, freshStart, historyLimit, separationMetres, listPoint, insideArea, distance, searchPoint, type Point } from "./game/game.ts";
+import { ahead, jump, worldRoadPoint, spacing, historyLimit, separationMetres, listPoint, insideArea, distance, searchPoint, type Point } from "./game/game.ts";
 import { locale, localize, t, translatedText } from "./i18n/i18n.ts";
 
 const key = import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim();
@@ -112,8 +112,9 @@ export function rememberStart(actual: Point) {
 }
 
 type CheckCountry = (country: string, actual: Point) => boolean;
-async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number, avoidRecent: boolean, checkCountry?: CheckCountry) {
-  let tooClose = false;
+async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number, avoidRecent: boolean, checkCountry?: CheckCountry, separation = separationMetres) {
+  // The start farthest from earlier ones, for when nothing new turns up.
+  let familiar: { pano: string; actual: Point; area?: WorldArea; place?: Place; metres: number } | undefined;
   configureMaps();
   await Promise.all([
     importLibrary("streetView"),
@@ -122,12 +123,14 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
   const service = new google.maps.StreetViewService();
   const tried: WorldArea[] = [];
   const attempts = Array.isArray(source) ? Math.min(3, source.length) : typeof source === "function" ? 3 : 1;
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  // Search a chosen area longer before settling for a familiar spot.
+  const more = () => familiar && Array.isArray(source) && "code" in source[0] ? 6 : attempts;
+  for (let attempt = 0; attempt < more(); attempt++) {
     signal.throwIfAborted();
     const area = typeof source === "function" ? source(tried) : undefined;
-    const place = Array.isArray(source) ? source[attempt] : undefined;
+    const place = Array.isArray(source) ? source[attempt % source.length] : undefined;
     const listed = place && "code" in place ? place as ListArea : undefined;
-    const target = listed ? listPoint(listed, random, starts) : Array.isArray(source) ? source[attempt]
+    const target = listed ? listPoint(listed, random, starts, separation) : Array.isArray(source) ? place!
       : area?.kind === "road" ? worldRoadPoint(area, await countryRoads(area.country), random)
       : typeof source === "function" ? searchPoint(area!, random) : source;
     signal.throwIfAborted();
@@ -151,8 +154,9 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
       if (area && checkCountry && !checkCountry(area.country, actual)) continue;
       if (listed && !insideArea(listed, actual)) continue;
       if (place && typeof target !== "string" && distance(target, actual) * 1000 > radius) continue;
-      if (avoidRecent && !freshStart(actual, starts)) {
-        tooClose = true;
+      const metres = avoidRecent ? spacing(actual, starts) : Infinity;
+      if (metres < separation) {
+        if (!familiar || metres > familiar.metres) familiar = { pano, actual, area, place, metres };
         continue;
       }
       return { pano, actual, area, place };
@@ -161,12 +165,12 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
       if ((!area && !place) || !/\bZERO_RESULTS\b/.test(String(code))) throw error;
     }
   }
-  if (tooClose) throw new StreetError(t("Geen nieuwe plek op minstens {n} m afstand gevonden. Kies een groter gebied.", { n: separationMetres }));
+  if (familiar) return familiar;
   throw new StreetError(t("Geen buitenbeelden gevonden. Probeer opnieuw."));
 }
 
 // Each player must reserve locally, even when looking up a shared panorama ID.
-export async function prepareStreet(target: Target, withMap = false, random = Math.random, daily = false, checkCountry?: CheckCountry) {
+export async function prepareStreet(target: Target, withMap = false, random = Math.random, daily = false, checkCountry?: CheckCountry, separation?: number) {
   if (!hasStreet) throw new StreetError(t("Deze speler heeft geen lokale Street View-sleutel."));
   const quota = await checkQuota(true);
   const indicator = document.getElementById("quota-remaining");
@@ -183,7 +187,7 @@ export async function prepareStreet(target: Target, withMap = false, random = Ma
   try {
     // Daily starts and guests must load the same place regardless of local history.
     const avoidRecent = !daily && (Array.isArray(target) || typeof target === "function");
-    return await Promise.race([lookup(target, withMap, controller.signal, random, avoidRecent, checkCountry), failure]);
+    return await Promise.race([lookup(target, withMap, controller.signal, random, avoidRecent, checkCountry, separation), failure]);
   } catch (error) {
     if (error instanceof StreetError) throw error;
     throw new StreetError(t("Street View kon het startbeeld niet laden. Controleer je verbinding en Maps-sleutel."));

@@ -133,9 +133,12 @@ export class Ballot {
 export type Difficulty = "mixed" | "easy" | "hard";
 export const historyLimit = 200;
 export const separationMetres = 500;
-export function freshStart(point: Point, recent: Point[]) {
-  return recent.every(p => distance(p, point) * 1000 >= separationMetres);
-}
+// Within a village 500 m is far, so starts may lie closer together on maps with a
+// diagonal under 100 km.
+export const separationOf = (halfScore: number) => Math.min(separationMetres, Math.max(100, halfScore * 100));
+// The distance to the closest recent start.
+export const spacing = (point: Point, recent: Point[]) => Math.min(...recent.map(p => distance(p, point) * 1000));
+export const freshStart = (point: Point, recent: Point[], metres = separationMetres) => spacing(point, recent) >= metres;
 
 type WorldIndex = {
   eligible: WorldArea[];
@@ -395,9 +398,9 @@ export function worldRoadPoint(area: WorldArea, pack: Record<string, Road[]>, ra
   return distance(area, point) <= 2.5 ? point : { lng: road[0] / 1e5, lat: road[1] / 1e5 };
 }
 
-export function listPoint(area: ListArea, random = Math.random, recent: Point[] = []): Point {
+export function listPoint(area: ListArea, random = Math.random, recent: Point[] = [], metres = separationMetres): Point {
   const first = samplePoint(area, random);
-  if (freshStart(first, recent)) return first;
+  if (freshStart(first, recent, metres)) return first;
   // Try the full neighbourhood when its usual centre or road has already been used.
   const box = area.foreign ? undefined : listBounds([{ ...area, constraint: undefined }]);
   for (let i = 0; i < 32; i++) {
@@ -405,7 +408,7 @@ export function listPoint(area: ListArea, random = Math.random, recent: Point[] 
       lat: box.south + random() * (box.north - box.south),
       lng: box.west + random() * (box.east - box.west),
     } : samplePoint(area, random);
-    if (insideArea(area, point) && freshStart(point, recent)) return point;
+    if (insideArea(area, point) && freshStart(point, recent, metres)) return point;
   }
   // An offset panorama may still qualify. Always check its actual position.
   return first;
@@ -467,7 +470,25 @@ export function listCandidates(pool: ListArea[], recent: string[], random = Math
   return candidates;
 }
 
-export function listBounds(areas: ListArea[]) {
+// The outlines without small islands far off: Valparaíso includes Easter Island, but
+// that says nothing about how close a guess on the mainland is.
+export function mainland(shape: number[][]) {
+  const size = (ring: number[]) => {
+    let sum = 0;
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) sum += ring[j] * ring[i + 1] - ring[i] * ring[j + 1];
+    return Math.abs(sum);
+  };
+  const rings = shape.map(ring => ({ ring, size: size(ring) })).sort((a, b) => b.size - a.size);
+  const total = rings.reduce((sum, row) => sum + row.size, 0);
+  let covered = 0;
+  return rings.filter(row => {
+    const needed = covered < total * .97;
+    covered += row.size;
+    return needed;
+  }).map(row => row.ring);
+}
+
+export function listBounds(areas: Pick<ListArea, "boundary" | "constraint">[]) {
   let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
   // Also measure around the date line, where Alaska continues past 180 degrees.
   const turn = 360e5;

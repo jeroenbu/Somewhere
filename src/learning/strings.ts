@@ -9,10 +9,10 @@ export const learningStrings: Record<string, [string, string, string]> = {
   "Dit onderdeel kon niet laden. Probeer het opnieuw.": ["This section could not load. Try again.", "Dieser Bereich konnte nicht geladen werden. Versuche es erneut.", "Cette section n’a pas pu se charger. Réessaie."],
 
   // Map
-  "Elke kleur laat zien hoe je in dat land scoorde. Kies een land voor de details en aanwijzingen. Alleen individuele Street View-rondes tellen mee.": [
-    "Each colour shows how you scored in that country. Choose a country for details and clues. Only individual Street View rounds count.",
-    "Jede Farbe zeigt, wie du in diesem Land abgeschnitten hast. Wähle ein Land für Details und Hinweise. Nur einzelne Street-View-Runden zählen.",
-    "Chaque couleur montre ton résultat dans ce pays. Choisis un pays pour voir les détails et les indices. Seules les manches individuelles Street View comptent."],
+  "Elke kleur laat zien hoe je in dat land scoorde. Kies een land voor de details en aanwijzingen. Alleen individuele Street View-rondes tellen mee. Alle scores staan hier op de schaal van de wereldkaart, ook van een kleinere kaart.": [
+    "Each colour shows how you scored in that country. Choose a country for details and clues. Only individual Street View rounds count. All scores here use the scale of the World map, even those from a smaller map.",
+    "Jede Farbe zeigt, wie du in diesem Land abgeschnitten hast. Wähle ein Land für Details und Hinweise. Nur einzelne Street-View-Runden zählen. Alle Punkte gelten hier im Maßstab der Weltkarte, auch die von einer kleineren Karte.",
+    "Chaque couleur montre ton résultat dans ce pays. Choisis un pays pour voir les détails et les indices. Seules les manches individuelles Street View comptent. Tous les scores suivent ici l’échelle de la carte du monde, même ceux d’une carte plus petite."],
   "Speel Street View-rondes en deze kaart kleurt in per land. Je kunt nu al een land kiezen om de aanwijzingen te lezen.": [
     "Play Street View rounds and this map fills in per country. You can already choose a country to read its clues.",
     "Spiele Street-View-Runden, und diese Karte füllt sich Land für Land. Du kannst schon jetzt ein Land wählen und seine Hinweise lesen.",

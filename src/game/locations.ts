@@ -1,5 +1,5 @@
 import catalogue from "../../data/world.json" with { type: "json" };
-import { descriptions, listBounds, settlement, sampleRoad, selectAreas, type Difficulty, type Point } from "./game.ts";
+import { descriptions, settlement, sampleRoad, selectAreas, type Difficulty, type Point } from "./game.ts";
 
 export type Place = Point & {
   title: string; country: string; province?: string; clue: string;
@@ -204,9 +204,13 @@ export const countryRoads = boundedLoader(3, async country => {
   return readShapes<Record<string, Road[]>>(url);
 });
 
-export function loadRegions() {
-  return readShapes<Region[]>(new URL("../../data/regions.bin", import.meta.url));
-}
+// Editing an area asks for these outlines again after every change.
+const once = <T>(load: () => Promise<T>) => {
+  const get = boundedLoader(1, load);
+  return () => get("");
+};
+export const loadRegions = once(() => readShapes<Region[]>(new URL("../../data/regions.bin", import.meta.url)));
+const loadLocalities = once(() => readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)));
 
 export type Catalogue = {
   neighbourhoods: ListArea[]; localities: Locality[]; regions: Region[]; worldAreas: WorldArea[];
@@ -232,16 +236,16 @@ async function selectionData(keys: Set<string>) {
   const abroad = [...keys].some(key => /^(C:(?!NL$)|R:|NE:|CITY:)/.test(key));
   const [neighbourhoods, localities, regions] = await Promise.all([
     isDomestic(keys) ? loadNetherlands() : [],
-    local ? readShapes<Locality[]>(new URL("../../data/localities.bin", import.meta.url)) : [],
+    local ? loadLocalities() : [],
     abroad ? loadRegions() : [],
   ]);
   return { neighbourhoods, localities, regions, worldAreas };
 }
 
-// The frame around a selection on every level, without its roads.
-export async function selectionBounds(selection: Set<string>) {
+// The starting areas of a selection on every level, without their roads.
+export async function selectionAreas(selection: Set<string>) {
   const keys = new Set(selection);
-  return listBounds(selectAreas(await selectionData(keys), keys, "mixed"));
+  return selectAreas(await selectionData(keys), keys, "mixed");
 }
 
 // The starting areas on this level, and those on every level: what the

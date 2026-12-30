@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { interiorPoint, outline } from "../../scripts/neighbourhood.mjs";
-import { Bullseye, countryGuess, worldRoadPoint, sampleRoad, freshStart, selectAreas, cityKey, regionKey, halfScoreOf, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
+import { Bullseye, countryGuess, worldRoadPoint, sampleRoad, freshStart, selectAreas, cityKey, regionKey, halfScoreOf, separationOf, listBounds, insideArea, listPoint, selectDutch, listCandidates, curatedOrder, points, progress, nearbyCity, dailyRandom, pickWorld, searchPoint, historyLimit, Ballot, addScore, scoreAnswer, validAnswer, dailyIndex, distance, draw, withinRadius } from "../../src/game/game.ts";
 import { boundedLoader, worldAreas, dutchAreas, pools } from "../../src/game/locations.ts";
 
 for (const [region, pool] of Object.entries(pools)) {
@@ -318,6 +318,10 @@ test("The exclusion radius applies to every recent start, including across the d
   assert.equal(freshStart({ lat: 51.00449, lng: 4 }, recent), false);
   assert.equal(freshStart({ lat: 51.00450, lng: 4 }, recent), true);
   assert.equal(freshStart({ lat: 0, lng: -179.999 }, recent), false);
+  assert.equal(freshStart({ lat: 51.00100, lng: 4 }, recent, 100), true);
+  assert.equal(freshStart({ lat: 51, lng: 4 }, []), true);
+  // A village, a small region, the Netherlands and the World.
+  assert.deepEqual([1, 2.5, 17.4, 250].map(separationOf), [100, 250, 500, 500]);
 });
 
 test("Walking costs one point per step, including in progress, without negative scores", () => {

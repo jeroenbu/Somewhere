@@ -1,4 +1,5 @@
 import { continents, worldAreas, themes, weakest, type ListArea, type WorldArea } from "../game/locations.ts";
+import { listBounds, mainland } from "../game/game.ts";
 import type { List } from "../lists.ts";
 
 // A map choice is one string: "Wereld", "K:<continent>", an area key such as
@@ -52,6 +53,20 @@ export function choiceBounds(choice: string) {
   if (areas.length < 3) return;
   const lat = areas.map(area => area.lat), lng = areas.map(area => area.lng);
   return { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) };
+}
+
+// The frame that sets the scale of points and budgets. It leaves out remote islands,
+// and a country counts the same on its own as within a saved area.
+export function scaleBounds(choice: string, keys: Iterable<string> = [], areas: ListArea[] = []) {
+  const bounds = choiceBounds(choice);
+  if (bounds) return bounds;
+  const boxes = new Map([...keys].filter(key => key.startsWith("C:")).map(key => [key, choiceBounds(key)]));
+  const rest = areas.filter(area => !boxes.get("C:" + (area.foreign?.country ?? "NL")));
+  const shapes = [...new Set(rest.map(area => area.constraint ?? area.boundary))].map(mainland);
+  for (const box of boxes.values()) {
+    if (box) shapes.push([[box.west, box.south, box.east, box.north].map(degrees => degrees * 1e5)]);
+  }
+  return shapes.length ? listBounds(shapes.map(boundary => ({ boundary }))) : undefined;
 }
 
 export function validFavourites(value: unknown): value is string[] {

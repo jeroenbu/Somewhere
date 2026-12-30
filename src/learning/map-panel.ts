@@ -45,7 +45,7 @@ export function mapPanel(host: HTMLElement, rounds: Round[], focus?: string) {
     host.replaceChildren();
     const sorted = [...playable].sort((a, b) => areaName(a).localeCompare(areaName(b), locale));
     const intro = h("p", { class: "learn-intro" }, stats.size
-      ? lt("Elke kleur laat zien hoe je in dat land scoorde. Kies een land voor de details en aanwijzingen. Alleen individuele Street View-rondes tellen mee.")
+      ? lt("Elke kleur laat zien hoe je in dat land scoorde. Kies een land voor de details en aanwijzingen. Alleen individuele Street View-rondes tellen mee. Alle scores staan hier op de schaal van de wereldkaart, ook van een kleinere kaart.")
       : lt("Speel Street View-rondes en deze kaart kleurt in per land. Je kunt nu al een land kiezen om de aanwijzingen te lezen."));
     const toggle = h("div", { class: "learn-metrics", role: "group", "aria-label": lt("Kleur op basis van") });
     for (const [id, text] of [["score", "Gemiddelde score"], ["country", "Pin in het juiste land"]] as const) {

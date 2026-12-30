@@ -1,6 +1,6 @@
 import { soloOptions } from "./solo-setup.ts";
 import { savedLists } from "./map-choice/index.ts";
-import { areaKeys, choiceBounds, continentAreas, everywhere, isTheme, knownLevel, myAreas, type Level } from "./map-choice/choice.ts";
+import { areaKeys, choiceBounds, scaleBounds, continentAreas, everywhere, isTheme, knownLevel, myAreas, type Level } from "./map-choice/choice.ts";
 import { menuGuide } from "./menu-guide.ts";
 import { showUpdates } from "./updates.ts";
 import { scoreLabel } from "./score.ts";
@@ -8,9 +8,9 @@ import { hideRecap, showRecap, type RecapRound } from "./recap.ts";
 import { loadStartHistory, rememberStart, showStreet, checkQuota, hasStreet, prepareStreet, StreetError } from "./panorama.ts";
 import { curatedKey } from "./game/version.ts";
 import { startHints } from "./hints.ts";
-import { dailyRandom, seededRandom, pickWorld, distance, curatedOrder, halfScoreOf, listBounds, historyLimit, listCandidates, worldHalfScore, type Difficulty, type Point } from "./game/game.ts";
+import { dailyRandom, seededRandom, pickWorld, distance, curatedOrder, halfScoreOf, separationOf, listBounds, historyLimit, listCandidates, worldHalfScore, type Difficulty, type Point } from "./game/game.ts";
 import { remember, worldPicker, worldTitle } from "./game/world.ts";
-import { resolveRoads, type ListArea, loadSelection, pools, selectionBounds, weakest, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
+import { resolveRoads, type ListArea, loadSelection, pools, selectionAreas, weakest, worldAreas, type Place, type WorldArea } from "./game/locations.ts";
 import { texel } from "./practice.ts";
 import { openAtlas, previousVisits, saveVisit } from "./atlas.ts";
 import { locale, t, localize, translatedText } from "./i18n/i18n.ts";
@@ -80,7 +80,7 @@ async function rescale() {
   const keys = region === myAreas ? ownKeys.size ? ownKeys : undefined : areaKeys(region, savedLists());
   // Without the catalogue the previous distances stay. Starting a game reports the problem.
   try {
-    const frame = choiceBounds(region) ?? (keys && await selectionBounds(keys));
+    const frame = scaleBounds(region) ?? (keys && scaleBounds(region, keys, await selectionAreas(keys)));
     if (turn === scaling) formats.scale(halfScoreOf(frame));
   } catch { /* Not available yet. */ }
 }
@@ -91,8 +91,9 @@ function loadLists() {
     root.textContent = t("Gebieden laden…");
     lists = import("./areas.ts").then(module => module.areaLists(root,
       el("difficulty").querySelector("select")!, el("rounds") as HTMLSelectElement, manage, keys => {
+        if (manage || keys.size === ownKeys.size && [...keys].every(key => ownKeys.has(key))) return;
         ownKeys = new Set(keys);
-        if (!manage) void rescale();
+        void rescale();
       }))
       .catch(() => {
         lists = undefined;
@@ -267,7 +268,7 @@ async function next() {
     : select("region") === weakest ? (tried: WorldArea[]) => pick(tried, focus)
     : continentAreas(select("region")) ? (tried: WorldArea[]) => pick(tried, continentAreas(select("region")))
     : select("region") === everywhere ? pick : curated;
-  const start = useStreet ? await prepareStreet(target, true, random, daily || !!shared) : undefined;
+  const start = useStreet ? await prepareStreet(target, true, random, daily || !!shared, undefined, separationOf(halfScore)) : undefined;
   // Keep the previous answer and its inputs intact until the next lookup succeeds.
   pin = undefined;
   hideRecap();
@@ -343,14 +344,14 @@ play.onclick = async () => {
       // Frame the whole choice: places missing on this level would give away the rest.
       bounds = choiceBounds(region) ?? (selection && listBounds(selection.all));
       scaling++;
-      halfScore = halfScoreOf(bounds);
+      halfScore = halfScoreOf(scaleBounds(region, region === myAreas ? ownKeys : keys, selection?.all));
       formats.scale(halfScore);
       targets = new Array(count);
       const movement = select("movement") as GameSettings["movement"];
       game = { id: crypto.randomUUID(), kind: shared ? "shared" : daily ? "daily" : "solo", rounds: count, movement,
         ...!shared && !daily && {
           map: region, mapName: selection?.name || el("region").textContent || region,
-          level: isTheme(region) ? undefined : level, ...formats.chosen(), halfScore: bounds && halfScore,
+          level: isTheme(region) ? undefined : level, ...formats.chosen(), halfScore: halfScore === worldHalfScore ? undefined : halfScore,
         } };
       if (listPool || isTheme(region)) recent = recentTitles();
       if (isTheme(region)) curated = curatedOrder(pools[region], recent);

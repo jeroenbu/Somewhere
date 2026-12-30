@@ -1,4 +1,4 @@
-import { separationMetres, cityKey, regionKey, selectAreas, type Difficulty } from "./game/game.ts";
+import { cityKey, regionKey, selectAreas, type Difficulty } from "./game/game.ts";
 import { areaName } from "./game/world.ts";
 import { loadSelection, listCatalogue } from "./game/locations.ts";
 import { language, localize, t, translateMarkup } from "./i18n/i18n.ts";
@@ -99,7 +99,7 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
     label.textContent = count === 1 ? t("1 startgebied op dit niveau") : t("{n} startgebieden op dit niveau", { n: count });
     if (!count) label.textContent += " · " + t("Kies een ander niveau of voeg gebieden toe.");
     else if (count < Number(rounds.value)) label.textContent += " · " +
-      t("Gebieden kunnen terugkomen. Startplekken liggen minstens {n} m uit elkaar.", { n: separationMetres });
+      t("Gebieden kunnen terugkomen, liefst op een andere plek.");
     label.classList.toggle("short", !count);
   }
   const nameIndex = () => ["nl", "en", "de", "fr"].indexOf(language) + 1;

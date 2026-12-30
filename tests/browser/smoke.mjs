@@ -175,7 +175,7 @@ async function loenen(server) {
   await editAreas(page);
   await page.fill(".search", "Loenen");
   await page.click('.matches [data-key="BAG:2251"]');
-  assert.match(await page.innerText(".coverage"), /3 startgebieden.*500 m/);
+  assert.match(await page.innerText(".coverage"), /3 startgebieden.*andere plek/);
   await page.evaluate(async () => {
     Math.random = (await import("/src/game/game.ts")).dailyRandom(new Date("2026-03-01"));
   });
@@ -259,10 +259,12 @@ async function walking(server) {
   await page.reload();
   await page.selectOption("#movement", "still");
   await page.click("#play");
-  await page.waitForSelector("#error:not(:empty)");
-  assert.match(await page.innerText("#error"), /500 m/);
-  assert.equal(await page.evaluate(() => window.calls.panoramas), 3);
-  assert.equal(await page.evaluate(() => window.calls.viewers), 0);
+  // Three searches only find the previous start. The game then uses it again.
+  await page.waitForSelector("#game:not([hidden])");
+  assert.equal(await page.innerText("#error"), "");
+  assert.deepEqual(await page.evaluate(() => [window.calls.panoramas, window.calls.viewers]), [3, 1]);
+  await page.reload();
+  await page.selectOption("#movement", "still");
   const other = await newPage(server, undefined, undefined, context);
   await other.evaluate(async () => (await import("/src/panorama.ts")).clearStartHistory());
   await other.close();
@@ -745,6 +747,37 @@ async function worldGame(server) {
   await page.close();
 }
 
+async function smallAreas(server) {
+  const page = await newPage(server, { width: 390, height: 844 }, route =>
+    route.fulfill({ json: { allowed: true, remaining: 50, limit: 60 } }));
+  const result = await page.evaluate(async () => {
+    const { clearStartHistory, prepareStreet, rememberStart } = await import("/src/panorama.ts");
+    const { spacing } = await import("/src/game/game.ts");
+    const square = (code, metres) => {
+      const half = metres / 2 / 111320 * 1e5, lat = 52e5, lng = 5e5, wide = half / Math.cos(52 * Math.PI / 180);
+      return [{ code, title: code, country: "Nederland", province: "Utrecht", municipality: "Test", density: 1000, clue: "", lat: 52, lng: 5,
+        boundary: [[lng - wide, lat - half, lng + wide, lat - half, lng + wide, lat + half, lng - wide, lat + half]] }];
+    };
+    const centre = { lat: 52, lng: 5 };
+    async function start(area, separation) {
+      clearStartHistory();
+      rememberStart(centre);
+      window.calls.searches = [];
+      const { actual } = await prepareStreet(area, false, Math.random, false, undefined, separation);
+      const distances = window.calls.searches.map(({ location }) => spacing(location, [centre]));
+      return { chosen: spacing(actual, [centre]), distances };
+    }
+    return { village: await start(square("village", 600), 100), courtyard: await start(square("courtyard", 60), 100) };
+  });
+  // A village has room for a start 100 m away, a courtyard has not.
+  assert.ok(result.village.chosen >= 100 && result.village.distances.length === 1, JSON.stringify(result.village));
+  assert.equal(result.courtyard.distances.length, 6);
+  assert.equal(result.courtyard.chosen, Math.max(...result.courtyard.distances));
+  assert.ok(result.courtyard.chosen < 100);
+  await page.close();
+  console.log("Starts in small areas OK");
+}
+
 async function sharedStreet(server) {
   let reservations = 0;
   const page = await newPage(server, { width: 390, height: 844 }, (route) => {
@@ -824,6 +857,7 @@ try {
     await discovery(mock);
     await worldGame(mock);
     await sharedStreet(mock);
+    await smallAreas(mock);
     await internationalRoads(mock);
     await mixedSelection(mock);
     await areaSelection(mock);
