@@ -1,11 +1,14 @@
 import { distance, points, validAnswer, type Point } from "../game/game.ts";
 import type { Place } from "../game/locations.ts";
+import { inEveryLanguage } from "../i18n/i18n.ts";
+import { normalize } from "../lists.ts";
 import { levels, type Level as Known } from "../map-choice/choice.ts";
 
 export type Mode = "classic" | "temperature" | "zoom";
 export const attempts = 4;
 type Level = Exclude<Known, "world">;
-type Question = { level: Level; answer: string };
+// Regions are typed, so every name the interface may show counts.
+type Question = { level: Level; answer: string; names?: string[] };
 export type Result = { title: string; km: number; hints: number; steps: number; jumpCost?: number; last: boolean; missed?: boolean };
 
 export function countryCode(place: Place, countries: Map<string, string>) {
@@ -20,12 +23,15 @@ export function zoomQuestions(place: Place, countries: Map<string, string>, know
   if (country) {
     questions.push({ level: "continent", answer: countries.get(country)! }, { level: "country", answer: country });
   }
-  if (place.province) questions.push({ level: "region", answer: place.province });
+  if (place.province) questions.push({ level: "region", answer: place.province,
+    names: [place.province, ...place.regionNames ?? inEveryLanguage(place.province)] });
   return questions.filter(question => levels.indexOf(question.level) > levels.indexOf(known));
 }
 
-function normalize(name: string) {
-  return name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+// "Cork (city)" is also answered by "Cork".
+const spellings = (name: string) => [normalize(name), normalize(name.replace(/\(.*\)/, ""))];
+export function rightAnswer({ answer, names }: Question, choice: string) {
+  return names ? names.flatMap(spellings).includes(normalize(choice)) : choice === answer;
 }
 
 export class FormatRound {
@@ -52,7 +58,7 @@ export class FormatRound {
   }
 
   get correct() {
-    return this.choices.filter((choice, i) => normalize(choice) === normalize(this.questions[i].answer)).length;
+    return this.choices.filter((choice, i) => rightAnswer(this.questions[i], choice)).length;
   }
 
   submit(pin: Point) {

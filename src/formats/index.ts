@@ -3,7 +3,7 @@ import { explainChoice } from "../choice-help.ts";
 import { continents, worldAreas, type Place } from "../game/locations.ts";
 import type { Point } from "../game/game.ts";
 import { areaName } from "../game/world.ts";
-import { locale, localize, t, translatedText } from "../i18n/i18n.ts";
+import { language, locale, localize, t, translatedText } from "../i18n/i18n.ts";
 import { hintCount, scoreLabel } from "../score.ts";
 import { label, type Label } from "./labels.ts";
 import type { Level } from "../map-choice/choice.ts";
@@ -67,6 +67,7 @@ export function createFormats() {
   const rows: Result[] = [];
   const details: (() => string)[] = [];
   let round: FormatRound | undefined;
+  let place: Place | undefined;
   let interval: number | undefined;
   let deadline = 0;
   let expired = false;
@@ -130,6 +131,7 @@ export function createFormats() {
   }
 
   function begin(target: Place, actual: Point, timeout: () => void, known: Level = "world") {
+    place = target;
     if (!panel.isConnected) setup(document.getElementById("settings")!);
     dispose();
     expired = false;
@@ -202,6 +204,7 @@ export function createFormats() {
     const timedOut = expired;
     dispose();
     rows.push(result);
+    const region = place?.regionNames;
     const report = () => {
       const parts = timedOut ? [label("expired")] : [];
       if (played.mode === "temperature" && played.guesses.length) parts.push(label("temperature") + " · " + played.guesses.map(km).join(" → "));
@@ -209,8 +212,10 @@ export function createFormats() {
         parts.push(label("zoom") + " " + played.correct + "/" + played.questions.length);
         played.questions.forEach(({ level, answer }, i) => {
           const choice = played.choices[i];
-          const display = level === "region" ? t : name;
-          parts.push(label(level) + " · " + (choice ? display(choice) : "—") + " → " + display(answer));
+          // A typed region stays as the player wrote it.
+          const correct = level !== "region" ? name(answer)
+            : region?.[["nl", "en", "de", "fr"].indexOf(language) + 1] ?? t(answer);
+          parts.push(label(level) + " · " + (choice ? level === "region" ? choice : name(choice) : "—") + " → " + correct);
         });
       }
       return parts.join(" · ");

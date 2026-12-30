@@ -42,7 +42,7 @@ export const parentNames: Record<string, string[]> = {
   Walloon: ["Walloon", "Wallonië", "Wallonia", "Wallonien", "Wallonie"],
 };
 
-const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+export const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export function searchIndex(title: string, context: string, country: string, alias?: string, names?: string[]) {

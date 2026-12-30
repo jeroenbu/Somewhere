@@ -57,6 +57,21 @@ test("zoom skips the stages that the chosen map gives away", () => {
   assert.equal(round.submit(pin(1)), true);
 });
 
+test("zoom accepts a region under every name the interface shows", () => {
+  const place = { country: "HR", province: "Požeško-Slavonska",
+    regionNames: ["Požeško-Slavonska", "Požega-Slavonië", "Požega-Slavonia (county)", "Gespanschaft Požega-Slawonien", "Požega-Slavonie"] };
+  const right = (place, choice) => {
+    const round = new FormatRound("zoom", pin(0), zoomQuestions(place, countries, "country"));
+    round.choose(choice);
+    return round.correct === 1;
+  };
+  for (const name of [...place.regionNames, "pozega slavonie", " POŽEGA-SLAVONIA "]) assert.ok(right(place, name), name);
+  for (const name of ["Slavonia", "Brodsko-Posavska", "()", "county"]) assert.ok(!right(place, name), name);
+  const dutch = { country: "NL", province: "Noord-Holland" };
+  for (const name of ["Noord-Holland", "noord holland", "North Holland", "Hollande-Septentrionale"]) assert.ok(right(dutch, name), name);
+  assert.ok(!right(dutch, "Zuid-Holland"));
+});
+
 test("distance budget uses unrounded final distances and score includes steps", () => {
   const rows = [{ km: 55.25, steps: 2, hints: 1 }, { km: 45, steps: 1, hints: 3 }];
   assert.deepEqual(totals(rows, 100), {

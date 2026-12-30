@@ -550,7 +550,7 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
         // A region stands in for its roads until the round draws it.
         const foreign: WorldArea = { id: -1, title, country: region.country, continent: region.continent,
           lat: 0, lng: 0, kind: "road", clue: "weg" };
-        result.set(code, { ...foreign, code, foreign, province: title, group: whole,
+        result.set(code, { ...foreign, code, foreign, province: title, regionNames: region.names, group: whole,
           roadGroup: { id: region.id, rural, count },
           municipality: title, neighbourhood: title, density: -1, boundary: region.boundary });
       }
@@ -564,7 +564,7 @@ export function selectAreas(data: Catalogue, keys: Set<string>, level: Difficult
       for (const [i, point] of (zone?.anchors ?? [area]).entries()) {
         const code = "W:" + id + ":" + i;
         const candidate: ListArea = {
-          code, country: area.country, province: region.names[0], group,
+          code, country: area.country, province: region.names[0], regionNames: region.names, group,
           title: area.title, municipality: area.title, neighbourhood: area.title,
           lat: point.lat, lng: point.lng, clue: area.clue, density: -1, foreign: area,
           boundary: region.boundary, constraint: zone?.boundary,

@@ -1,7 +1,11 @@
 import catalogue from "../../data/world.json" with { type: "json" };
 import { descriptions, settlement, sampleRoad, selectAreas, type Difficulty, type Point } from "./game.ts";
 
-export type Place = Point & { title: string; country: string; province?: string; clue: string };
+export type Place = Point & {
+  title: string; country: string; province?: string; clue: string;
+  // The region's catalogue name, followed by its Dutch, English, German and French names.
+  regionNames?: string[];
+};
 function place(title: string, country: string, lat: number, lng: number, clue: string): Place {
   return { title, country, lat, lng, clue };
 }

@@ -30,6 +30,9 @@ export function t(text: string, values: Record<string, string | number> = {}): s
     Object.hasOwn(values, name) ? String(values[name]) : original);
 }
 
+// A term in all four languages, Dutch first.
+export const inEveryLanguage = (text: string) => [text, ...strings.get(text) ?? []];
+
 // Keep callbacks attached to their own nodes so discarded rounds can be collected.
 const translations = new WeakMap<Node, () => void>();
 
