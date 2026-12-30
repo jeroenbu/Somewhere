@@ -485,6 +485,8 @@ export function mainland(shape: number[][], places: Point[] = []) {
   const margin = .02;
   const inhabited = new Set(places.map(({ lat, lng }) => rings.find(({ box }) =>
     lat >= box.south - margin && lat <= box.north + margin && lng >= box.west - margin && lng <= box.east + margin)));
+  // A single place says too little about where the other starts are.
+  const known = places.length > 1;
   const total = rings.reduce((sum, row) => sum + row.size, 0);
   const kept: number[][] = [];
   let covered = 0;
@@ -493,7 +495,7 @@ export function mainland(shape: number[][], places: Point[] = []) {
     covered += row.size;
     if (!inhabited.has(row)) {
       const frame = kept.length ? listBounds([{ boundary: kept }]) : undefined;
-      if (small || frame && gap(frame, row.box) > diagonal(frame)) continue;
+      if (small || known && frame && gap(frame, row.box) > diagonal(frame)) continue;
     }
     kept.push(row.ring);
   }

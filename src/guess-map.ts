@@ -25,6 +25,10 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
     timer = window.setTimeout(() => { if (size() !== fitted) refit?.(); }, 150);
   }).observe(root);
   for (const event of ["pointerdown", "wheel"]) root.addEventListener(event, () => { refit = undefined; }, { capture: true, passive: true });
+  // Escape and M change the size of the map themselves.
+  root.addEventListener("keydown", event => {
+    if (/^(Arrow.*|[-+=]|Enter| )$/.test(event.key)) refit = undefined;
+  }, true);
   return {
     start(bounds) {
       refit = undefined;

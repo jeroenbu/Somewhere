@@ -111,12 +111,14 @@ export function rememberStart(actual: Point) {
   try { localStorage.setItem(startsKey, JSON.stringify(starts)); } catch { /* Session only. */ }
 }
 
+const lookupLimit = 20000;
 type CheckCountry = (country: string, actual: Point) => boolean;
 async function lookup(source: Target, withMap: boolean, signal: AbortSignal, random: () => number, avoidRecent: boolean, checkCountry?: CheckCountry, separation = separationMetres) {
   // The start farthest from earlier ones, for when nothing new turns up.
   let familiar: { pano: string; actual: Point; area?: WorldArea; place?: Place; metres: number } | undefined;
   // Once there is one, a slow or failing search is no reason to lose the round.
   let patience: Promise<never> | undefined;
+  const began = performance.now();
   configureMaps();
   await Promise.all([
     importLibrary("streetView"),
@@ -161,7 +163,7 @@ async function lookup(source: Target, withMap: boolean, signal: AbortSignal, ran
       if (metres < separation) {
         if (!familiar || metres > familiar.metres) familiar = { pano, actual, area, place, metres };
         if (!patience) {
-          patience = new Promise((_, reject) => window.setTimeout(reject, 5000));
+          patience = new Promise((_, reject) => window.setTimeout(reject, Math.min(5000, lookupLimit - 1500 - (performance.now() - began))));
           patience.catch(() => { /* The lookup may have ended by then. */ });
         }
         continue;
@@ -188,7 +190,7 @@ export async function prepareStreet(target: Target, withMap = false, random = Ma
   waitingError = undefined;
   pendingLookups.add(controller);
   const timer = window.setTimeout(
-    () => controller.abort(new StreetError(t("Street View reageert niet. Probeer het later opnieuw."))), 20000,
+    () => controller.abort(new StreetError(t("Street View reageert niet. Probeer het later opnieuw."))), lookupLimit,
   );
   const failure = new Promise<never>((_, reject) => {
     controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });

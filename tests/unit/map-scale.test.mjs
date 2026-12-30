@@ -15,7 +15,9 @@ const scale = (choice, ...keys) => halfScoreOf(scaleBounds(choice, keys, selectA
 const region = name => regions.find(row => row.names.includes(name)).id;
 
 test("small islands far off do not stretch the scale of a map", () => {
-  for (const [name, low, high] of [["Valparaíso", 5, 25], ["Western Cape", 25, 50], ["Hawaii", 20, 50], ["Tokyo", 3, 15], ["Colima", 5, 10], ["Baleares", 12, 18]]) {
+  for (const [name, low, high] of [["Valparaíso", 5, 25], ["Western Cape", 25, 50], ["Hawaii", 20, 50], ["Tokyo", 3, 15], ["Colima", 5, 10], ["Baleares", 12, 18],
+    // Its one catalogued place lies on the other coast than its roads.
+    ["Puducherry", 25, 60]]) {
     const half = scale(region(name), region(name));
     assert.ok(half >= low && half <= high, name + " " + half);
   }
@@ -23,9 +25,9 @@ test("small islands far off do not stretch the scale of a map", () => {
   assert.deepEqual(mainland([square(9000, 10), square(0, 100)]), [square(0, 100)]);
   // Two islands next to each other are both the map. Far away, only a place to find keeps one.
   assert.equal(mainland([square(0, 100), square(150, 100)]).length, 2);
-  assert.equal(mainland([square(0, 100), square(9000, 100)]).length, 1);
-  assert.equal(mainland([square(0, 100), square(9000, 100)], [{ lat: .0005, lng: .0905 }]).length, 2);
-  assert.equal(mainland([square(0, 1000), square(90000, 1000)], [{ lat: .005, lng: .005 }, { lat: .005, lng: .905 }]).length, 2);
+  const [near, far] = [{ lat: .005, lng: .005 }, { lat: .005, lng: .905 }];
+  assert.equal(mainland([square(0, 1000), square(90000, 1000)], [near, near]).length, 1);
+  assert.equal(mainland([square(0, 1000), square(90000, 1000)], [near, far]).length, 2);
 });
 
 test("a country has one scale, chosen on its own or within a saved area", () => {
