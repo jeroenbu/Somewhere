@@ -427,11 +427,13 @@ function submit(expired: boolean) {
     ...game && { game: { ...game, round }, pano, clue: target?.clue, province: target?.province, regionNames: target?.regionNames, stages: formats.stages() },
   });
   unfold();
-  map.reveal(actual, pin, expired);
   played.push({ title: () => t(title()), actual, pin, km: pin && km, ...help, halfScore });
+  // The last round of a longer game shows the whole game on the map.
+  const select = round === targets.length && round > 1 ? map.overview(played) : undefined;
+  if (!select) map.reveal(actual, pin, expired);
   const current = round;
   showRecap(played, targets.length, () => !useStreet ? t("Oefenronde") : daily ? t("De plek van vandaag")
-    : t("Ronde {round} / {total}", { round: current, total: targets.length }));
+    : t("Ronde {round} / {total}", { round: current, total: targets.length }), select);
   const last = round === targets.length;
   const result = { title: title(), km, hints: help.hints, steps: help.steps, jumpCost: help.jumpCost, halfScore, last, missed: !pin };
   if (!daily && !shared) formats.finish(result);

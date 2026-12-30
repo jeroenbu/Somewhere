@@ -78,14 +78,22 @@
 .recap-total b { font-size: 24px; font-variant-numeric: tabular-nums; }
 .recap-total.final b { font: normal 44px/1.1 Georgia, serif; font-variant-numeric: lining-nums tabular-nums; color: #ffc09f; }
 .recap-rounds { list-style: none; margin: 12px 0 0; padding: 0; text-align: left; font-size: 15px; }
-.recap-rounds li {
+.recap-rounds li { border-top: 1px solid #fff8e92e; }
+.recap-rounds button {
+  width: 100%;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 3.2em;
   align-items: baseline;
   gap: 10px;
-  padding: 6px 0;
-  border-top: 1px solid #fff8e92e;
+  padding: 7px 8px;
 }
+.recap-rounds button:hover { background: #ffffff1a; }
+.recap-rounds [aria-pressed=true] { background: #ffffff2e; font-weight: 600; }
+.recap-legend { font-size: 13px; }
 .recap-rounds b { text-align: right; font-variant-numeric: tabular-nums; }
 .recap-sparks { position: absolute; top: 50%; left: 50%; }
 .recap-sparks i {
@@ -143,7 +151,7 @@
   .recap-bars:has(~ .recap-rounds) { display: none; }
   .recap-total.final b { font-size: 30px; }
   .recap-rounds { margin-top: 6px; font-size: 14px; }
-  .recap-rounds li { padding: 3px 0; }
+  .recap-rounds button { padding: 5px 8px; }
 }
 /* A small phone held sideways leaves about 250 by 210 pixels. */
 @media (max-height: 400px) {

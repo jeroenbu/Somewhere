@@ -3,6 +3,7 @@ import { createGuessMap, centreGuessMap } from "./panorama.ts";
 import { renderMap } from "./practice.ts";
 import { t, translatedText, localize, locale } from "./i18n/i18n.ts";
 
+export type MapRound = { title: () => string; actual: Point; pin?: Point };
 type Bounds = { west: number; east: number; north: number; south: number };
 export interface GuessMap {
   start(bounds?: Bounds): void;
@@ -10,12 +11,15 @@ export interface GuessMap {
   zoom(bounds: Bounds, keep: boolean): void;
   mark(pin: Point | undefined): void;
   reveal(actual: Point, pin?: Point, overview?: boolean): void;
+  // Every round of a game at once. The result shows one round, or all of them again.
+  overview(rounds: MapRound[]): (round?: number) => void;
 }
 
 export function googleGuessMap(root: HTMLElement, place: (point: Point) => void): GuessMap {
   const map = createGuessMap(root, place);
   let marker: google.maps.Marker | undefined;
   let answer: google.maps.Marker | undefined;
+  let journey: (google.maps.Marker | google.maps.Polyline)[] = [];
   // The round summary takes some room from the map, so fit the pins again at the new
   // size. Google Maps notices that size a moment later. Players who move the map keep their view.
   let refit: (() => void) | undefined;
@@ -31,11 +35,34 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
   root.addEventListener("keydown", event => {
     if (/^(Arrow.*|[-+=]|Enter| )$/.test(event.key)) refit = undefined;
   }, true);
+  function clear() {
+    refit = undefined;
+    marker?.setMap(null);
+    answer?.setMap(null);
+    for (const part of journey) part.setMap(null);
+    journey = [];
+  }
+  function show(rounds: Pick<MapRound, "actual" | "pin">[], wide = false) {
+    const bounds = new google.maps.LatLngBounds();
+    for (const { actual, pin } of rounds) {
+      bounds.extend(actual);
+      if (pin) bounds.extend(pin);
+      // A single point or two nearby pins would otherwise zoom down to street level.
+      if (wide || !pin) {
+        const margin = 1.5;
+        bounds.extend({ lat: Math.max(-90, actual.lat - margin), lng: actual.lng });
+        bounds.extend({ lat: Math.min(90, actual.lat + margin), lng: actual.lng });
+      }
+    }
+    refit = () => {
+      fitted = size();
+      map.fitBounds(bounds, 45);
+    };
+    refit();
+  }
   return {
     start(bounds) {
-      refit = undefined;
-      marker?.setMap(null);
-      answer?.setMap(null);
+      clear();
       if (bounds) map.fitBounds(bounds, 28);
       else centreGuessMap(map);
     },
@@ -52,19 +79,26 @@ export function googleGuessMap(root: HTMLElement, place: (point: Point) => void)
     },
     reveal(actual, pin, overview) {
       answer = new google.maps.Marker({ map, position: actual, label: "!" });
-      const bounds = new google.maps.LatLngBounds().extend(actual);
-      if (pin) bounds.extend(pin);
-      // A single point or two nearby pins would otherwise zoom down to street level.
-      if (overview || !pin) {
-        const margin = 1.5;
-        bounds.extend({ lat: Math.max(-90, actual.lat - margin), lng: actual.lng });
-        bounds.extend({ lat: Math.min(90, actual.lat + margin), lng: actual.lng });
-      }
-      refit = () => {
-        fitted = size();
-        map.fitBounds(bounds, 45);
-      };
-      refit();
+      show([{ actual, pin }], overview);
+    },
+    overview(rounds) {
+      clear();
+      rounds.forEach(({ title, actual, pin }, i) => {
+        const text = String(i + 1);
+        // The pin marks the place, the round dot the guess. The numbers tell the rounds apart.
+        journey.push(new google.maps.Marker({ map, position: actual, label: text, title: text + ". " + title(), zIndex: 2 }));
+        if (!pin) return;
+        journey.push(
+          new google.maps.Polyline({ map, path: [pin, actual], geodesic: true, clickable: false,
+            strokeColor: "#0f3f3c", strokeOpacity: .85, strokeWeight: 3 }),
+          new google.maps.Marker({ map, position: pin, title: text + ". " + t("Jouw gok"), zIndex: 1,
+            label: { text, color: "#fff8e9", fontSize: "12px", fontWeight: "600" },
+            icon: { path: google.maps.SymbolPath.CIRCLE, scale: 10, fillColor: "#0f3f3c", fillOpacity: 1, strokeColor: "#fff8e9", strokeWeight: 2 } }),
+        );
+      });
+      const select = (round?: number) => show(round === undefined ? rounds : [rounds[round]]);
+      select();
+      return select;
     },
   };
 }
@@ -75,6 +109,8 @@ export function illustratedGuessMap(root: HTMLElement, place: (point: Point) => 
     zoom() { /* This map always shows the whole world. */ },
     mark(pin) { renderMap(root, place, pin); },
     reveal(actual, pin) { renderMap(root, place, pin, actual); },
+    // Practice is a single round.
+    overview: () => () => {},
   };
 }
 

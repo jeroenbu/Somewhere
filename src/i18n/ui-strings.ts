@@ -110,6 +110,8 @@ export const uiStrings: Record<string, [string, string, string]> = {
   "ernaast": ["away", "daneben", "d’écart"],
   "Eindscore": ["Final score", "Endstand", "Score final"],
   "Tussenstand": ["Score so far", "Zwischenstand", "Score provisoire"],
+  "Alle rondes op de kaart": ["All rounds on the map", "Alle Runden auf der Karte", "Toutes les manches sur la carte"],
+  "Speld: de juiste plek. Rondje: jouw gok.": ["Pin: the right place. Dot: your guess.", "Markierung: der richtige Ort. Punkt: dein Tipp.", "Repère : le bon endroit. Point : ta réponse."],
   "Samenvatting van je ronde": ["Summary of your round", "Zusammenfassung deiner Runde", "Résumé de ta manche"],
   "Reeks voorbij": ["Streak over","Serie beendet","Série terminée"],
   "Goed geraden": ["Correct","Richtig geraten","Bien joué"],

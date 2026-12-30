@@ -131,7 +131,7 @@ function bars(scores: number[], planned: number) {
   return strip;
 }
 
-export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => string) {
+export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => string, select: (round?: number) => void = () => {}) {
   const round = rounds.at(-1)!;
   const { km, pin, actual } = round;
   const scores = rounds.map(score);
@@ -152,13 +152,24 @@ export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => 
     content.push(bars(scores, planned), sum);
     if (rounds.length === planned) {
       sum.classList.add("final");
-      const list = make("ol", "recap-rounds");
-      rounds.forEach((row, i) => {
-        const item = make("li"), points = make("b", "", () => number(scores[i]));
-        item.append(make("span", "", row.title), make("small", "", () => row.km === undefined ? t("Tijd voorbij") : distance(row.km)), points);
+      // Each row shows its round on the map, the first one all of them.
+      const list = make("ul", "recap-rounds");
+      const row = (round: number | undefined, ...parts: Node[]) => {
+        const item = make("li"), button = make("button");
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(round === undefined));
+        button.append(...parts);
+        button.onclick = () => {
+          for (const other of list.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
+          select(round);
+        };
+        item.append(button);
         list.append(item);
-      });
-      content.push(list);
+      };
+      row(undefined, make("span", "", () => t("Alle rondes op de kaart")));
+      rounds.forEach(({ title, km }, i) => row(i, make("span", "", () => i + 1 + ". " + title()),
+        make("small", "", () => km === undefined ? t("Tijd voorbij") : distance(km)), make("b", "", () => number(scores[i]))));
+      content.push(list, make("p", "recap-legend", () => t("Speld: de juiste plek. Rondje: jouw gok.")));
     }
   }
   open(() => t(cheer), eyebrow, ["Voltreffer!", "Heel dichtbij!"].includes(cheer), content);

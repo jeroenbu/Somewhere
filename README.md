@@ -43,7 +43,7 @@ Click the map and select **Confirm my guess**.
 
 **Jump ahead** is the translucent button at the top of Street View. It looks for a panorama about 500 m away in the direction you are facing, for 10 points. Each attempt makes a Street View lookup. The distance is approximate and the destination can be on another road. Only a successful jump costs points. It replaces the usual one-point step charge.
 
-The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After each guess in solo play, a card over Street View counts up your points and distance, shows the place and adds the round to your total. The last round lists all rounds. Close the card with **×** or Escape to look around. It stands still when your system asks for reduced motion. After several rounds, you see the total distance. The atlas and scoreboard keep the location of that panorama.
+The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After each guess in solo play, a card over Street View counts up your points and distance, shows the place and adds the round to your total. After the last round, the map shows every guess with a line to the right place, and the card lists all rounds. Select a round to zoom in on it, or **All rounds on the map** to go back. Close the card with **×** or Escape to look around. It stands still when your system asks for reduced motion. After several rounds, you see the total distance. The atlas and scoreboard keep the location of that panorama.
 
 ## Hints and progress
 

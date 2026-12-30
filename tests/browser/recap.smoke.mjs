@@ -79,9 +79,27 @@ try {
       assert.match(text, i < 2 ? /Tussenstand/ : /Eindscore/);
       assert.ok(text.includes(total), text);
       assert.equal(await page.locator(".recap-bars i").count(), 3);
-      assert.equal(await page.locator(".recap-rounds li").count(), i < 2 ? 0 : 3);
+      assert.equal(await page.locator(".recap-rounds li").count(), i < 2 ? 0 : 4);
       if (i < 2) await page.click("#guess");
     }
+    // The map ends with every guess, its line and the right place.
+    const drawn = () => page.evaluate(() => ({ markers: [...window.calls.markers.values()], lines: [...window.calls.lines.values()], bounds: window.calls.bounds }));
+    const points = guesses.flat();
+    const all = await drawn();
+    const same = (a, b) => assert.deepEqual(a.map(p => p.lat + "," + p.lng).sort(), b.map(p => p.lat + "," + p.lng).sort());
+    same(all.markers, points);
+    same(all.bounds, points);
+    assert.deepEqual(all.lines, guesses.map(([actual, guess]) => [guess, actual]));
+    // A row zooms in on its round, the first row goes back.
+    const rows = page.locator(".recap-rounds button");
+    assert.match(await rows.nth(2).innerText(), /^2\. /);
+    await rows.nth(2).click();
+    same((await drawn()).bounds, guesses[1]);
+    assert.deepEqual(await rows.evaluateAll(all => all.map(row => row.getAttribute("aria-pressed"))), ["false", "false", "true", "false"]);
+    await shot("round");
+    await rows.first().click();
+    same((await drawn()).bounds, points);
+    await clear();
     await page.selectOption("#language", "en");
     assert.match(await card.innerText(), /Final score[\s\S]*of 3,000 points/);
     await page.selectOption("#language", "nl");

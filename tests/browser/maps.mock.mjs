@@ -81,8 +81,15 @@ window.google = {
       fitBounds(bounds) { window.calls.fits++; window.calls.fitted = [this.element.clientWidth, this.element.clientHeight]; window.calls.bounds = bounds.points ?? bounds; }
     },
     Marker: class {
-      constructor({ label }) { window.calls.labels.push(label); }
-      setMap() {}
+      constructor({ label, position }) {
+        window.calls.labels.push(label?.text ?? label);
+        (window.calls.markers ??= new Map()).set(this, position);
+      }
+      setMap(map) { if (!map) window.calls.markers.delete(this); }
+    },
+    Polyline: class {
+      constructor({ path }) { (window.calls.lines ??= new Map()).set(this, path); }
+      setMap(map) { if (!map) window.calls.lines.delete(this); }
     },
     Circle: class {
       constructor({ radius }) { window.calls.radius = radius; }
