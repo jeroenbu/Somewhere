@@ -1,10 +1,15 @@
 import { points } from "./game/game.ts";
 import { locale, t } from "./i18n/i18n.ts";
 
-// A cheer for a share of the maximum score.
-export function verdict(share: number) {
-  return share >= .95 ? "Voltreffer!" : share >= .75 ? "Heel dichtbij!" : share >= .5 ? "Goed gezien!"
-    : share >= .25 ? "Op de goede weg" : "Ver van huis";
+// Each cheer reaches up to a share of the chosen map, so 77 km counts as near on the
+// World map but not within the Netherlands. Larger maps share the limits of the World.
+const cheers = [
+  ["Voltreffer!", .01, 15], ["Heel dichtbij!", .04, 80], ["Goed gezien!", .12, 250], ["Op de goede weg", .3, 750],
+] as const;
+// The size is the diagonal of the map in kilometres.
+export function verdict(km: number, size = Infinity) {
+  // Even in one neighbourhood, a pin within a few hundred metres hits the spot.
+  return cheers.find(([, share, limit]) => km <= Math.min(limit, share * Math.max(size, 25)))?.[0] ?? "Ver van huis";
 }
 
 export function hintCount(count: number) {

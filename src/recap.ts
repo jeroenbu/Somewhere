@@ -122,7 +122,8 @@ function bars(scores: number[], planned: number) {
   return strip;
 }
 
-export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => string) {
+// The size of the chosen map in kilometres sets what counts as near.
+export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => string, size?: number) {
   const round = rounds.at(-1)!;
   const { km, pin, actual } = round;
   const scores = rounds.map(score);
@@ -134,9 +135,7 @@ export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => 
     [t("ernaast"), pin && km >= 1 && directions[compass(actual, pin)]()].filter(Boolean).join(" · ")));
   const costs = make("p", "recap-costs", () => [round.hints && hintCount(round.hints),
     (round.steps || round.jumpCost) && stepLabel(round.steps, round.jumpCost)].filter(Boolean).join(" · "));
-  // Cheer for the guess itself. Walking only costs points.
-  const accuracy = km === undefined ? 0 : points(km) / best;
-  const heading = () => t(km === undefined ? "Tijd voorbij" : verdict(accuracy));
+  const cheer = km === undefined ? "Tijd voorbij" : verdict(km, size);
   const content: Node[] = [place, figures, costs];
   if (planned > 1) {
     const sum = make("p", "recap-total");
@@ -154,7 +153,7 @@ export function showRecap(rounds: RecapRound[], planned: number, eyebrow: () => 
       content.push(list);
     }
   }
-  open(heading, eyebrow, accuracy >= .75, content);
+  open(() => t(cheer), eyebrow, ["Voltreffer!", "Heel dichtbij!"].includes(cheer), content);
 }
 
 export function showStreakRecap(title: () => string, correct: boolean, length: number, answer: () => string) {

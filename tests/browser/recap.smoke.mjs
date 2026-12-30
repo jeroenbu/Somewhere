@@ -89,6 +89,25 @@ try {
     assert.equal(await card.count(), 0);
     assert.match(await page.innerText("#answer"), /km ernaast/);
 
+    if (width > 760) {
+      // Within the Netherlands, some 80 km is not close at all.
+      await page.goto("about:blank");
+      await page.goto(url + "#waar");
+      await page.click("#region");
+      for (const key of ["K:Europe", "C:NL", "C:NL"]) await page.click(`.map-choice .pick[data-key="${key}"]`);
+      await page.waitForSelector(".map-choice[open]", { state: "detached" });
+      await page.selectOption("#rounds", "1");
+      await page.evaluate(() => { window.useSearch = true; });
+      await page.click("#play");
+      await page.waitForFunction(() => !document.querySelector("#hints").hidden && !document.querySelector("#game").hidden);
+      const start = await page.evaluate(() => window.calls.searches.at(-1).location);
+      await page.evaluate(point => { window.testMapClick = point; }, { lat: start.lat - .7, lng: start.lng });
+      await page.click("#map");
+      await page.click("#guess");
+      await card.waitFor();
+      assert.match(await card.innerText(), /Op de goede weg/);
+    }
+
     await page.goto("about:blank");
     await page.goto(url + "#reeks");
     await page.waitForSelector("#play");

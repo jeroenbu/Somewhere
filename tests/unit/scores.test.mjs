@@ -91,9 +91,14 @@ test("the nearest catalogued place skips roads and gives the direction from that
   assert.ok(Math.abs(near.km - 111) < 1);
 });
 
-test("the round summary cheers by share of the maximum score", () => {
-  assert.deepEqual([1, .95, .94, .75, .74, .5, .49, .25, .24, 0].map(verdict), ["Voltreffer!", "Voltreffer!", "Heel dichtbij!", "Heel dichtbij!",
-    "Goed gezien!", "Goed gezien!", "Op de goede weg", "Op de goede weg", "Ver van huis", "Ver van huis"]);
+test("the round summary cheers on the scale of the chosen map", () => {
+  const cheers = ["Voltreffer!", "Heel dichtbij!", "Goed gezien!", "Op de goede weg", "Ver van huis"];
+  assert.deepEqual([0, 77, 200, 700, 751].map(km => verdict(km)), cheers);
+  const netherlands = 380;
+  assert.deepEqual([3, 15, 40, 77, 120].map(km => verdict(km, netherlands)), cheers);
+  // A continent is as wide as the World here, and a neighbourhood keeps a little margin.
+  assert.deepEqual([15, 16, 80, 81].map(km => verdict(km, 5000)), [15, 16, 80, 81].map(km => verdict(km)));
+  assert.equal(verdict(.2, 1), "Voltreffer!");
   // The texts pass through a variable, so check their translations here.
-  for (const share of [1, .8, .6, .3, 0]) assert.equal(inEveryLanguage(verdict(share)).length, 4);
+  for (const cheer of cheers) assert.equal(inEveryLanguage(cheer).length, 4);
 });

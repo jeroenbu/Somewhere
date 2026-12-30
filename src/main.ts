@@ -372,7 +372,8 @@ function submit(expired: boolean) {
   played.push({ title: () => t(title()), actual, pin, km: pin && km, ...help });
   const current = round;
   showRecap(played, targets.length, () => !useStreet ? t("Oefenronde") : daily ? t("De plek van vandaag")
-    : t("Ronde {round} / {total}", { round: current, total: targets.length }));
+    : t("Ronde {round} / {total}", { round: current, total: targets.length }),
+    bounds && distance({ lat: bounds.south, lng: bounds.west }, { lat: bounds.north, lng: bounds.east }));
   const last = round === targets.length;
   const result = { title: title(), km, hints: help.hints, steps: help.steps, jumpCost: help.jumpCost, last, missed: !pin };
   if (!daily && !shared) formats.finish(result);
