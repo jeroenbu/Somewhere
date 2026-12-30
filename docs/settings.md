@@ -30,7 +30,7 @@ atlas visits, place notes, quiz results, area lists, favourite maps, best streak
 starts and current catalogue selection history. Other origin data and the
 temporary recovery record are excluded. Unknown versions, keys and malformed
 records are rejected before writes. A version from before favourite maps therefore
-refuses a backup that contains them. When damaged entries exist, you can explicitly opt into a partial download of readable entries. A partial backup still replaces all managed data on import. An import can
+refuses a backup that contains them. The same applies to atlas visits with scoreboard details. When damaged entries exist, you can explicitly opt into a partial download of readable entries. A partial backup still replaces all managed data on import. An import can
 still replace damaged records; the preview counts unreadable entries separately.
 
 Immediately before replacement, the browser saves and reads back a recovery

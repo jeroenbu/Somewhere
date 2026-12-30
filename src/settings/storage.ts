@@ -2,6 +2,7 @@ import { curatedKey } from "../game/version.ts";
 import { languageKey } from "../i18n/i18n.ts";
 import { listStorage, readLists } from "../lists.ts";
 import { validFavourites } from "../map-choice/choice.ts";
+import { validGame } from "../scores/games.ts";
 import { atlasPrefix, favouritesKey, journalKey, journalLimit, quizKey, recordKey, recoveryKey, settingsKey, startsKey, worldKey } from "./keys.ts";
 
 export const choices = {
@@ -37,14 +38,18 @@ function point(p: unknown) {
 }
 
 function visit(v: unknown) {
-  const flags = ["favorite", "wishlist", "photo", "individual", "meta"];
+  const flags = ["favorite", "wishlist", "photo", "individual", "meta", "correct"];
+  const texts = ["note", "pano", "clue", "province"];
   const counts = ["hints", "steps", "jumpCost"];
   const numbers = ["year", "guessedYear", "km"];
-  return fields(v, ["title", "played", "world", "note", "actual", "guess", ...flags, ...counts, ...numbers])
+  return fields(v, ["title", "played", "world", "actual", "guess", "game", "stages", "answer", ...texts, ...flags, ...counts, ...numbers])
     && string(v.title) && string(v.played) && Number.isFinite(Date.parse(v.played))
     && (v.world === undefined || (fields(v.world, ["place", "country"]) && string(v.world.place)
       && string(v.world.country) && /^[A-Z]{2}$/.test(v.world.country)))
-    && (v.note === undefined || string(v.note))
+    && texts.every(key => v[key] === undefined || string(v[key]))
+    && (v.game === undefined || validGame(v.game))
+    && (v.answer === undefined || (string(v.answer) && /^[A-Z]{2}$/.test(String(v.answer))))
+    && (v.stages === undefined || (Array.isArray(v.stages) && v.stages.length === 2 && v.stages.every(natural) && v.stages[0] <= v.stages[1]))
     && [v.actual, v.guess].every(p => p === undefined || point(p))
     && flags.every(key => v[key] === undefined || typeof v[key] === "boolean")
     && counts.every(key => v[key] === undefined || natural(v[key]))

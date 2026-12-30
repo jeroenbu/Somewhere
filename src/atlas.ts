@@ -9,6 +9,7 @@ import { geoPath } from "d3-geo";
 import { scoreLabel } from "./score.ts";
 import { progress, type Point } from "./game/game.ts";
 import { outline, projection } from "./practice.ts";
+import { missed, validGame, type GameInfo } from "./scores/games.ts";
 import "./atlas.css";
 
 type Visit = {
@@ -18,6 +19,14 @@ type Visit = {
   guess?: Point;
   photo?: boolean;
   individual?: boolean;
+  // The game and the scene, for the scoreboard. See scores/games.ts.
+  game?: GameInfo;
+  pano?: string;
+  clue?: string;
+  province?: string;
+  stages?: [correct: number, asked: number];
+  correct?: boolean;
+  answer?: string;
   hints?: number;
   steps?: number;
   jumpCost?: number;
@@ -28,7 +37,7 @@ type Visit = {
   km?: number;
   note?: string;
 };
-type Entry = Visit & {
+export type Entry = Visit & {
   played: string;
   favorite: boolean;
   wishlist: boolean;
@@ -75,25 +84,32 @@ function readEntry(key: string): Entry {
     (entry.note !== undefined && typeof entry.note !== "string") ||
     [entry.km, entry.year, entry.guessedYear].some((n) => n !== undefined && !Number.isFinite(n))
   ) throw Error("Unreadable round");
+  // A damaged game record only takes the round off its scoreboard entry.
+  if (entry.game !== undefined && !validGame(entry.game)) delete entry.game;
   return entry;
 }
 
-// Seed the first regional draw after upgrading from versions without start history.
-function visitTitle(entry: Entry) {
+export function readRounds() {
+  const entries: Entry[] = [];
+  let unreadable = 0, blocked = false;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(prefix)) continue;
+      try { entries.push(readEntry(key)); } catch { unreadable++; }
+    }
+  } catch { blocked = true; }
+  return { entries, unreadable, blocked };
+}
+
+export function visitTitle(entry: Entry) {
   const world = entry.world;
   return world && typeof world.place === "string" && /^[A-Z]{2}$/.test(world.country)
     ? worldTitle({ title: world.place, country: world.country }) : t(entry.title);
 }
 
+// Seed the first regional draw after upgrading from versions without start history.
 export function previousVisits() {
-  const visits: Entry[] = [];
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(prefix)) continue;
-      try { visits.push(readEntry(key)); } catch { /* Skip malformed visits. */ }
-    }
-  } catch { /* Storage is optional. */ }
-  return visits.sort((a, b) => b.played.localeCompare(a.played)).map(entry => entry.title);
+  return readRounds().entries.sort((a, b) => b.played.localeCompare(a.played)).map(entry => entry.title);
 }
 
 export function openAtlas(root: HTMLElement): void {
@@ -307,6 +323,8 @@ export function openAtlas(root: HTMLElement): void {
       void show("journal", placeKey({ title: entry.title, place: valid ? world.place : undefined, country: valid ? world.country : undefined }));
     };
     find(".log-result").textContent = [
+      entry.correct !== undefined && t(entry.correct ? "Goed geraden" : "Fout geraden"),
+      missed(entry) && t("Geen gok · 0 punten"),
       km !== undefined && entry.hints !== undefined && scoreLabel(km, entry.hints, !!entry.meta, entry.steps, entry.jumpCost),
       km !== undefined && t("{km} km ernaast", { km: km.toLocaleString(locale, { maximumFractionDigits: 1 }) }),
     ].filter(Boolean).join(" · ");
@@ -344,7 +362,7 @@ export function openAtlas(root: HTMLElement): void {
     } catch { status.textContent = t("Niet alle startplekken konden worden gewist."); }
   };
   clear.onclick = () => {
-    if (!confirm(t("Alle rondes, ook onleesbare, en favorieten uit deze atlas definitief wissen?"))) return;
+    if (!confirm(t("Alle rondes, ook onleesbare, en favorieten uit deze atlas definitief wissen? Je scorebord wordt dan ook leeg."))) return;
     try {
       for (const key of unreadable) localStorage.removeItem(key);
       unreadable.length = 0;

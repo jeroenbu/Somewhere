@@ -19,6 +19,7 @@ import { focusPool } from "./game/journeys.ts";
 import { initSettings, openSettings, preferences } from "./settings/index.ts";
 import { createFormats } from "./formats/index.ts";
 import { decodeChallenge } from "./challenges/codes.ts";
+import type { GameSettings } from "./scores/games.ts";
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const register = () => {
@@ -102,6 +103,9 @@ let targets: Place[] = [],
   round = 0,
   total = 0;
 let actual: Point, pin: Point | undefined;
+// Street View games go on the scoreboard, together with their settings.
+let game: GameSettings | undefined;
+let pano: string | undefined;
 let usage: ReturnType<typeof startHints>;
 let phase: "loading" | "guess" | "answer" = "loading";
 let street: ReturnType<typeof showStreet> | undefined;
@@ -166,6 +170,7 @@ async function openPage() {
     case "uitdaging": return (await import("./challenges/index.ts")).openChallenges(root);
     case "metagids": return (await import("./learning/index.ts")).openGuide(root);
     case "atlas": return openAtlas(root);
+    case "scores": return (await import("./scores/index.ts")).openScores(root);
     case "groep": return (await import("./group/group.ts")).openGroup(root);
     default:
       root.hidden = true;
@@ -260,6 +265,7 @@ async function next() {
   } else {
     map ??= googleGuessMap(el("map"), place);
     actual = start.actual;
+    pano = start.pano;
     rememberStart(actual);
     if (start.area) {
       targets[round] = start.area;
@@ -297,7 +303,7 @@ play.onclick = async () => {
       const keys = areaKeys(region, savedLists());
       if (!keys && region.startsWith("L:")) throw new StreetError(t("Gebied niet beschikbaar"));
       const level = el("difficulty").querySelector("select")!.value as Difficulty;
-      const selection = await (region === myAreas ? loadLists().then(lists => lists.selection())
+      const selection: Awaited<ReturnType<typeof loadSelection>> & { name?: string } | undefined = await (region === myAreas ? loadLists().then(lists => lists.selection())
         : keys ? loadSelection(keys, level) : undefined)?.catch(() => {
         throw new StreetError(t("De gebieden konden niet laden."));
       });
@@ -315,6 +321,12 @@ play.onclick = async () => {
       // Frame the whole choice: places missing on this level would give away the rest.
       bounds = choiceBounds(region) ?? (selection && listBounds(selection.all));
       targets = new Array(count);
+      const movement = select("movement") as GameSettings["movement"];
+      game = { id: crypto.randomUUID(), kind: shared ? "shared" : daily ? "daily" : "solo", rounds: count, movement,
+        ...!shared && !daily && {
+          map: region, mapName: selection?.name || el("region").textContent || region,
+          level: isTheme(region) ? undefined : level, ...formats.chosen(),
+        } };
       if (listPool || isTheme(region)) recent = recentTitles();
       if (isTheme(region)) curated = curatedOrder(pools[region], recent);
     }
@@ -345,10 +357,12 @@ function submit(expired: boolean) {
   const title = () => world ? worldTitle(world)
     : target?.title ?? "Vuurtoren van Texel";
   const help = usage();
-  if (pin) saveVisit({
+  // A Street View round without a guess still counts on the scoreboard.
+  if (pin || game) saveVisit({
     world: world && { place: world.title, country: world.country },
     title: title(), actual: { lat: actual.lat, lng: actual.lng },
-    guess: pin, km, ...help, individual: useStreet,
+    guess: pin, km: pin && km, ...help, individual: useStreet,
+    ...game && { game: { ...game, round }, pano, clue: target?.clue, province: target?.province, stages: formats.stages() },
   });
   unfold();
   map.reveal(actual, pin, expired);

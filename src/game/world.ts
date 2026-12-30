@@ -52,7 +52,7 @@ export function areaName(name: string) {
   return names.get(locale)!.of(name)!;
 }
 let details: Map<WorldArea, AreaDetail> | undefined;
-const directions: Record<CompassPoint, () => string> = {
+export const directions: Record<CompassPoint, () => string> = {
   noorden: () => t("ten noorden"), noordoosten: () => t("ten noordoosten"), oosten: () => t("ten oosten"),
   zuidoosten: () => t("ten zuidoosten"), zuiden: () => t("ten zuiden"), zuidwesten: () => t("ten zuidwesten"),
   westen: () => t("ten westen"), noordwesten: () => t("ten noordwesten"),

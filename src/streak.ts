@@ -6,6 +6,8 @@ import { hasStreet, prepareStreet, rememberStart, showStreet, StreetError } from
 import { googleGuessMap, mapControls, type GuessMap } from "./guess-map.ts";
 import { explainChoice, movementHelp } from "./choice-help.ts";
 import { recordKey } from "./settings/keys.ts";
+import { saveVisit } from "./atlas.ts";
+import type { GameSettings } from "./scores/games.ts";
 
 export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boolean) {
   const el = (id: string) => document.getElementById(id)!;
@@ -52,6 +54,8 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
 
   let target: WorldArea;
   let actual: Point;
+  let pano: string;
+  let game: GameSettings;
   let pin: Point | undefined;
   let map: GuessMap;
   let viewer: ReturnType<typeof showStreet> | undefined;
@@ -132,6 +136,10 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
       else viewer = showStreet(el("street"), scene.pano, undefined, el("hints"), reason => setup(reason.message), movement.value);
       target = scene.area!;
       actual = scene.actual;
+      pano = scene.pano;
+      // A streak that continues after an interruption stays one game.
+      if (!run) game = { id: crypto.randomUUID(), kind: "streak", movement: movement.value as GameSettings["movement"],
+        level: el("difficulty").querySelector("select")!.value as GameSettings["level"] };
       remember(target);
       rememberStart(actual);
       phase = "guess";
@@ -149,6 +157,10 @@ export function openStreak(pick: (tried: WorldArea[]) => WorldArea, large: boole
     }
     if (phase !== "guess" || !country.value) return;
     const result = countryGuess(run, best, country.value, target.country);
+    saveVisit({
+      title: worldTitle(target), world: { place: target.title, country: target.country }, actual, guess: pin,
+      correct: result.correct, answer: country.value, pano, clue: target.clue, game: { ...game, round: run + 1 },
+    });
     run = result.length;
     best = result.best;
     try {

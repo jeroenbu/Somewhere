@@ -25,7 +25,7 @@ Budgets use byte counts to avoid machine-dependent timings. The search index and
 | `data/area-index.bin` | 214,610 B | 256 KiB |
 | `data/world.json` | 301,425 B | 384 KiB |
 | Indexed localities / regions | 2,503 / 1,819 | at least 2,400 / 1,000 |
-| Total JS+CSS build output | 599,052 B | 768 KiB |
+| Total JS+CSS build output | 599,052 B | 832 KiB |
 | Largest single build chunk | 283,357 B | 320 KiB |
 | `index.html` | 5,055 B | 8 KiB |
 

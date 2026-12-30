@@ -31,6 +31,10 @@ const guides: Record<string, string[]> = {
   metagids: [
     "Metagids", "Kies een land en leer het herkennen aan de rijrichting, het schrift en het landschap.",
   ],
+  scores: [
+    "Scorebord",
+    "Zie wat je scoorde, wanneer en met welke instellingen. Open een spel om de plekken terug te zien, met een link naar Street View.",
+  ],
   atlas: [
     "Mijn atlas",
     "Bekijk waar je bent geweest en vergelijk je gok met de startplek. Je ziet ook hoe je scores en hintgebruik veranderen.",

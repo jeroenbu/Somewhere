@@ -1,0 +1,69 @@
+.score-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+.scoreboard ol { list-style: none; margin: 0; padding: 0; }
+.scoreboard details {
+  width: auto;
+  max-width: none;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 1px solid #153e3d2e;
+}
+.scoreboard summary {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 16px;
+  gap: 18px;
+  align-items: center;
+  padding: 14px 18px;
+  border-radius: 12px;
+}
+.scoreboard summary::-webkit-details-marker { display: none; }
+.scoreboard summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.scoreboard [open] > summary::after { transform: rotate(225deg); }
+.scoreboard summary:hover { background: #124a4612; }
+.score-total b {
+  display: block;
+  font: normal 34px/1.1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
+.score-about strong { font-size: 16px; }
+.score-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 4px 18px 0;
+  padding: 14px 0;
+  border-block: 1px solid #153e3d2e;
+}
+.score-settings dt { font-size: 13px; }
+.score-settings dd { margin: 0; font-size: 15px; font-weight: 600; }
+.scoreboard details > p { margin: 4px 18px 0; }
+.scoreboard .score-rounds { list-style: decimal; margin: 14px 18px 6px 38px; }
+.score-rounds li { padding: 0 0 14px 4px; }
+.score-rounds strong { font-size: 16px; }
+.travel-log .score-rounds p { max-width: none; margin: 2px 0; }
+.travel-log .score-place { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.score-place code { font-size: 14px; user-select: all; }
+.score-place a {
+  padding: 4px 0;
+  color: inherit;
+  font-weight: 600;
+}
+.score-more { padding: 10px 16px; border: 1px solid currentColor; border-radius: 22px; }
+@media (max-width: 600px) {
+  .scoreboard summary { grid-template-columns: minmax(0, 1fr) 16px; gap: 6px 12px; }
+  .score-about { grid-row: 2; grid-column: 1; }
+  .score-total { display: flex; align-items: baseline; gap: 8px; }
+}
+[data-theme=dark] :is(.scoreboard details, .score-settings) { border-color: #fff8e947; }
+[data-theme=dark] .scoreboard summary:hover { background: #366360; }

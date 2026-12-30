@@ -31,8 +31,6 @@ export const learningStrings: Record<string, [string, string, string]> = {
   "Lichter: minder dan 3 rondes": ["Paler: fewer than 3 rounds", "Blasser: weniger als 3 Runden", "Plus pâle : moins de 3 manches"],
   "{points} punten": ["{points} points", "{points} Punkte", "{points} points"],
   "{share}% juiste land": ["{share}% right country", "{share} % richtiges Land", "{share} % bon pays"],
-  "1 ronde": ["1 round", "1 Runde", "1 manche"],
-  "{n} rondes": ["{n} rounds", "{n} Runden", "{n} manches"],
   "weinig rondes": ["few rounds", "wenige Runden", "peu de manches"],
   "Je landen, zwakste eerst": ["Your countries, weakest first", "Deine Länder, die schwächsten zuerst", "Tes pays, les plus faibles d’abord"],
   "Nog geen rondes om te tonen.": ["No rounds to show yet.", "Noch keine Runden zum Anzeigen.", "Aucune manche à afficher pour l’instant."],

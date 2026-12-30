@@ -245,6 +245,21 @@ export function nearbyCity(area: WorldArea, pool: WorldArea[]) {
   if (nearest) return { city: nearest.title, radius: Math.ceil((km + 4) / 50) * 50 };
 }
 
+// Say where a point lies in relation to the closest catalogued city or town.
+export function nearestPlace(point: Point, pool: WorldArea[]) {
+  let area = pool[0];
+  let km = Infinity;
+  for (const place of pool) {
+    if (place.kind !== "city" && place.kind !== "town") continue;
+    const d = distance(place, point);
+    if (d < km) {
+      area = place;
+      km = d;
+    }
+  }
+  return { area, km, direction: compass(area, point) };
+}
+
 export const compassPoints = ["noorden", "noordoosten", "oosten", "zuidoosten", "zuiden", "zuidwesten", "westen", "noordwesten"] as const;
 export type CompassPoint = typeof compassPoints[number];
 

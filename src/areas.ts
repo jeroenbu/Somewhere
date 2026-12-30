@@ -87,7 +87,8 @@ export async function areaLists(root: HTMLElement, difficulty: HTMLSelectElement
 
   const level = () => difficulty.value as Difficulty;
   // An empty selection would stand for all of the Netherlands.
-  const selection = async () => chosen.size ? loadSelection(chosen, level()) : { pool: [], all: [] };
+  const selection = async () => ({ name: name.value.trim(),
+    ...chosen.size ? await loadSelection(chosen, level()) : { pool: [], all: [] } });
   function coverage() {
     if (manage) return;
     // Show exact counts without downloading road geometry while editing a list.

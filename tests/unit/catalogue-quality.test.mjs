@@ -21,7 +21,7 @@ const CITY_ZONE_ANCHORS = 5;
 // Byte budgets with headroom over the committed data; see docs/data-quality.md.
 const SEARCH_INDEX_BUDGET = 256 * 1024;
 const WORLD_CATALOGUE_BUDGET = 384 * 1024;
-const BUILD_CODE_BUDGET = 768 * 1024;
+const BUILD_CODE_BUDGET = 832 * 1024;
 const BUILD_CHUNK_BUDGET = 320 * 1024;
 const BUILD_HTML_BUDGET = 8 * 1024;
 

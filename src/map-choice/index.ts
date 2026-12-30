@@ -14,40 +14,42 @@ export function savedLists(): List[] {
 const continentKeys = Object.keys(continents).map(key => "K:" + key);
 const languages = ["nl", "en", "de", "fr"];
 
+const translated = (names: string[] | undefined) => names?.[languages.indexOf(language) + 1];
+
+type Regions = Map<string, Region>;
+// Regions abroad only have a name once the area index has been loaded.
+function choiceName(key: string, regions?: Regions): string | undefined {
+  if (!knownChoice(key)) return;
+  const [type, a, b] = key.split(":");
+  switch (type) {
+    case "K": return t(continents[a as keyof typeof continents]);
+    case "C": return areaName(a);
+    case "P": return t(a);
+    case "R": return translated(parentNames[b]) || b;
+    case "NE": return translated(regions?.get(key)?.names) || regions?.get(key)?.names[0];
+    case "L": return savedLists().find(list => list.id === key.slice(2))?.name;
+    default: return t(key);
+  }
+}
+// A region needs its country when it stands on its own.
+export function choiceTitle(key: string, regions?: Regions) {
+  const [type, a] = key.split(":");
+  const own = type === "P" ? "NL" : type === "R" ? a : type === "NE" ? regions?.get(key)?.country : undefined;
+  return [choiceName(key, regions), own && areaName(own)].filter(Boolean).join(" · ");
+}
+
 // A button that opens one window to walk down from continent to country to
 // region. It keeps the choice in its value and fires change like a select.
 export function mapChoice(button: HTMLButtonElement) {
-  let regions: Map<string, Region> | undefined;
+  let regions: Regions | undefined;
   let loading: Promise<unknown> | undefined;
   function load() {
     return loading ??= regionIndex().then(rows => { regions = new Map(rows.map(row => [row.id, row])); })
       .catch(error => { loading = undefined; throw error; });
   }
   let favourites: string[] = [];
-  const translated = (names: string[] | undefined) => names?.[languages.indexOf(language) + 1];
-
-  function name(key: string): string | undefined {
-    if (!knownChoice(key)) return;
-    const [type, a, b] = key.split(":");
-    switch (type) {
-      case "K": return t(continents[a as keyof typeof continents]);
-      case "C": return areaName(a);
-      case "P": return t(a);
-      case "R": return translated(parentNames[b]) || b;
-      case "NE": return translated(regions?.get(key)?.names) || regions?.get(key)?.names[0];
-      case "L": return savedLists().find(list => list.id === key.slice(2))?.name;
-      default: return t(key);
-    }
-  }
-  function country(key: string) {
-    const [type, a] = key.split(":");
-    return type === "P" ? "NL" : type === "R" ? a : type === "NE" ? regions?.get(key)?.country : undefined;
-  }
-  // A region needs its country when it stands on its own.
-  const fullName = (key: string) => {
-    const own = country(key);
-    return [name(key), own && areaName(own)].filter(Boolean).join(" · ");
-  };
+  const name = (key: string) => choiceName(key, regions);
+  const fullName = (key: string) => choiceTitle(key, regions);
   localize(button, () => { button.textContent = fullName(button.value); });
 
   const dialog = document.createElement("dialog");

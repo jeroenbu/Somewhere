@@ -1,8 +1,9 @@
 import { countdown } from "../countdown.ts";
 import { explainChoice } from "../choice-help.ts";
 import { scoreLabel } from "../score.ts";
-import { circleRadii, validCircle, type SearchCircle, addScore, scoreAnswer, validAnswer, type Answer, type Score, type Point } from "../game/game.ts";
+import { circleRadii, validCircle, type SearchCircle, addScore, scoreAnswer, validAnswer, type Answer, type Difficulty, type Score, type Point } from "../game/game.ts";
 import { saveVisit } from "../atlas.ts";
+import type { GameSettings } from "../scores/games.ts";
 import { groupMap } from "./group-map.ts";
 import { areaName, remember, worldPicker, worldTitle } from "../game/world.ts";
 import { worldAreas } from "../game/locations.ts";
@@ -22,6 +23,8 @@ type Mode = "practice" | "street";
 type Round = {
   mode: Mode; coop: boolean; bullseye: boolean; teams: boolean; guide: boolean; relay: number;
   players: number[]; away: number[]; lineup: [number, Team][]; index: number; count: number; scene: number; serial: number;
+  // For the scoreboard. Absent for a place chosen by the guide and from older versions.
+  level?: Difficulty;
 };
 type Seat = { name: string; role: Role; team: Team; away: boolean };
 type Packet = Request | Update
@@ -69,6 +72,7 @@ function validRound(r: Round) {
     && Array.isArray(r.away) && r.away.every(id => r.players.includes(id))
     && Array.isArray(r.lineup) && r.lineup.every(row => Array.isArray(row) && r.players.includes(row[0]) && (row[1] === 1 || row[1] === 2))
     && Number.isSafeInteger(r.scene) && Number.isSafeInteger(r.serial)
+    && [undefined, "mixed", "easy", "hard"].includes(r.level)
     && [1, 3, 5].includes(r.count) && Number.isInteger(r.index) && r.index >= 1 && r.index <= r.count;
 }
 
@@ -183,6 +187,8 @@ export function openGroup(root: HTMLElement) {
   let usage: ReturnType<typeof startHints>;
   let phase: "lobby" | "loading" | "play" | "done" = "lobby";
   let round: Round;
+  // Groups the rounds of one game on this player's scoreboard.
+  let record: GameSettings | undefined;
   let serial = 0;
   let session: HostRound | undefined;
   let submitted: Point | undefined;
@@ -473,7 +479,8 @@ export function openGroup(root: HTMLElement) {
     const count = type === "practice" ? 1 : Number((el("count") as HTMLSelectElement).value);
     begin({ mode: type, count, index: 1, scene: 0, serial: ++serial, away: [], coop: styleSelect.value !== "versus",
       bullseye: styleSelect.value === "bullseye", teams, guide, ...seated,
-      relay: type === "street" ? Number(relaySelect.value) : 0 });
+      relay: type === "street" ? Number(relaySelect.value) : 0,
+      level: type === "street" && !(guide && chosenArea()) ? el("difficulty").querySelector("select")!.value as Difficulty : undefined });
   }
   function begin(next: Round) {
     broadcast({ kind: "start", round: next });
@@ -487,6 +494,7 @@ export function openGroup(root: HTMLElement) {
     begin({ ...round, ...seated, away: [], serial: ++serial, index: round.index + 1, scene: 0 });
   };
   function close() {
+    record = undefined;
     messages.clear();
     link.close();
     peers.clear();
@@ -648,6 +656,8 @@ export function openGroup(root: HTMLElement) {
     watching = 0;
     round = next;
     if (round.index === 1) totals.clear();
+    if (round.index === 1 || !record) record = { id: crypto.randomUUID(), kind: "group", rounds: round.count, level: round.level,
+      style: round.teams ? "teams" : round.bullseye ? "bullseye" : round.coop ? "coop" : "versus", relay: round.relay || undefined };
     lineup = new Map(round.lineup);
     playing = round.players.includes(me) && !round.away.includes(me);
     el("standings").hidden = true;
@@ -906,8 +916,8 @@ export function openGroup(root: HTMLElement) {
     const score = mine && scoreAnswer(mine, actual);
     const help = mine && usage();
     if (mine && score && help) saveVisit({ ...help, world: target ? { place: target.title, country: target.country } : undefined,
-      individual: !!prepared && !round.coop, title, actual: target ? { lat: target.lat, lng: target.lng } : actual,
-      guess: mine.pin, km: score.km });
+      individual: !!prepared && !round.coop, title, actual, guess: mine.pin, km: score.km,
+      ...prepared && record && { game: { ...record, round: round.index }, pano: prepared.pano, clue: target?.clue } });
     results.sort(([a], [b]) => a - b);
     // One row per team or for the whole group in cooperative styles.
     const sides = round.teams ? [...new Map(results.map(([id, answer]) => [lineup.get(id)!, answer]))].sort(([a], [b]) => a - b) : [];

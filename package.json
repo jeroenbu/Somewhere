@@ -7,7 +7,7 @@
     "demo": "vite --mode demo --port 5174",
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/unit/*.test.mjs",
-    "smoke": "node tests/browser/smoke.mjs && node tests/browser/header.smoke.mjs && node tests/browser/contrast.smoke.mjs && node tests/browser/atlas.smoke.mjs && node tests/browser/chat.smoke.mjs && node tests/browser/connections.smoke.mjs && node tests/browser/group.smoke.mjs && node tests/browser/language.smoke.mjs && node tests/browser/lists.smoke.mjs && node tests/browser/map-choice.smoke.mjs && node tests/browser/learning.smoke.mjs && node tests/browser/settings.smoke.mjs && node tests/browser/formats.smoke.mjs && node tests/browser/challenges.smoke.mjs && node tests/browser/pwa.smoke.mjs"
+    "smoke": "node tests/browser/smoke.mjs && node tests/browser/header.smoke.mjs && node tests/browser/contrast.smoke.mjs && node tests/browser/atlas.smoke.mjs && node tests/browser/scores.smoke.mjs && node tests/browser/chat.smoke.mjs && node tests/browser/connections.smoke.mjs && node tests/browser/group.smoke.mjs && node tests/browser/language.smoke.mjs && node tests/browser/lists.smoke.mjs && node tests/browser/map-choice.smoke.mjs && node tests/browser/learning.smoke.mjs && node tests/browser/settings.smoke.mjs && node tests/browser/formats.smoke.mjs && node tests/browser/challenges.smoke.mjs && node tests/browser/pwa.smoke.mjs"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",

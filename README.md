@@ -30,7 +30,8 @@ Select **Practice round** to make your first guess. You can practise alone or wi
 - **Country Streak** asks for the starting country in consecutive World rounds. Choose a difficulty, then click a country on the zoomable map or use the list. Check the selected name before confirming. A miss ends the streak. Your best streak stays in this browser. Each start uses one Street View reservation. The game checks the returned panorama against local boundaries before showing it. Walking and jumping are free in this mode and there are no hints or distance scores.
 - **Place of the day** uses the same World search coordinates for everyone on the same game version. They change at midnight UTC. The search ignores local history and uses the same fallback sequence if imagery is missing. Google may return different panoramas. Starting consumes one Street View reservation.
 - **Play together** connects local installations via WebRTC. Cooperate, test shared search circles in **Bullseye**, play in teams or compete individually. Try a guided round, take turns exploring or watch as a spectator. Discuss clues in the group chat and explore the same Street View panorama. Learn [how to invite players](./docs/groep.md) and [how short codes work](./docs/koppelen.md).
-- **My atlas** stores your rounds and notes in this browser, separately for each web address and port. Mark favourites and places you want to visit, export your data as JSON or clear your atlas. Clearing the atlas retains recent starts. Use **Clear start history** separately to reset location selection without deleting notes or visits.
+- **Scoreboard** lists every Street View game played in this browser with its score, date and settings. Sort by date or score and filter by game. Open a game to see its rounds: a description of each place, the coordinates of the start and a link that opens the scene in Google Maps.
+- **My atlas** stores your rounds and notes in this browser, separately for each web address and port. Mark favourites and places you want to visit, export your data as JSON or clear your atlas. Clearing the atlas also empties the scoreboard and retains recent starts. Use **Clear start history** separately to reset location selection without deleting notes or visits.
 
 ## Guessing a location
 
@@ -42,7 +43,7 @@ Click the map and select **Confirm my guess**.
 
 **Jump ahead** is the translucent button at the top of Street View. It looks for a panorama about 500 m away in the direction you are facing, for 10 points. Each attempt makes a Street View lookup. The distance is approximate and the destination can be on another road. Only a successful jump costs points. It replaces the usual one-point step charge.
 
-The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After several rounds, you see the total distance. The atlas marks the selected starting area, which may differ slightly from the actual panorama location.
+The game measures straight-line distance from the starting panorama, even if you have walked further down the street. After several rounds, you see the total distance. The atlas and scoreboard keep the location of that panorama.
 
 ## Hints and progress
 
@@ -51,6 +52,8 @@ Open **Meta guide** from the main menu to explore country clues and a short chec
 The result and **My atlas** show your hint count and accuracy score separately. A perfect guess earns 1,000 points, a 250 km miss earns 500 and a 750 km miss earns 250. See [the scoring formula](./src/game/game.ts). Group play keeps the distance totals and each player's hint count stays local.
 
 **My progress** in the atlas compares your latest individual Street View rounds with the preceding group of the same size, up to five rounds each. It shows average points and average hints. Solo, daily and versus rounds contribute. Practice, cooperative guesses and older records without hint counts are excluded. Your map and difficulty choices can affect the comparison.
+
+The **Scoreboard** adds up the accuracy scores of the rounds in one game. A round without a guess and a round left unplayed count as zero. **Best score first** compares the share of the maximum score, so games of different lengths can stand side by side. A country streak counts countries and follows after the other games in that order. In cooperative group styles the shared guess counts. Rounds from before the scoreboard appear separately, without settings.
 
 ## Exploring and learning
 

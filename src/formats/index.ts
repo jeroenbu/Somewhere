@@ -258,5 +258,9 @@ export function createFormats() {
     answer.after(results);
   }
 
-  return { setup, prepareClock, begin, submit, finish, dispose };
+  // The choices that differ from an ordinary game.
+  const chosen = () => ({ format: mode.value as Mode, timer: +timer.value || undefined, budget: +budget.value || undefined });
+  const stages = (): [number, number] | undefined => round?.questions.length ? [round.correct, round.questions.length] : undefined;
+
+  return { setup, prepareClock, begin, submit, finish, dispose, chosen, stages };
 }

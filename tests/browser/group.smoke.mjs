@@ -381,6 +381,16 @@ try {
   assert.match(await second.innerText("#g-result"), /Your score.*1 hint/);
   await second.selectOption("#language", "fr");
   assert.match(await second.innerText("#g-result"), /Ton score.*1 indice/);
+  const latest = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("somewhere.atlas.v1."))
+    .map(key => JSON.parse(localStorage.getItem(key))).sort((a, b) => b.played.localeCompare(a.played))[0]);
+  for (const page of [first, second]) {
+    const { game, pano, actual } = await latest(page);
+    const { id, ...rest } = game;
+    assert.ok(id);
+    assert.deepEqual(rest, { kind: "group", rounds: 3, level: "hard", style: "bullseye", round: 1 });
+    // The scoreboard links to the scene itself, not to the catalogued point.
+    assert.deepEqual([pano, actual], ["test", { lat: 52, lng: 4 }]);
+  }
   assert.equal(second.reserved, 2);
   for (const page of [first, second]) await page.evaluate(() => { window.testActual = { lat: 53, lng: 5 }; });
   await first.click("#g-next");
@@ -459,6 +469,8 @@ try {
   assert.equal(await first.locator("#g-result li").count(), 1);
   assert.match(await first.innerText("#g-status"), new RegExp(chosen.title));
   assert.equal(await first.evaluate(() => localStorage.length), atlas);
+  const guided = (await latest(second)).game;
+  assert.deepEqual([guided.style, guided.level, guided.round], ["versus", undefined, 1]);
   assert.deepEqual(errors, []);
   console.log("Group play and simulated Street View via WebRTC OK");
 } finally {
