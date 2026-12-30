@@ -131,6 +131,15 @@ Run commands from the repository root. Keep local settings in `.env.local` and r
 - `node tests/browser/smoke.mjs` starts a temporary server and tests the controls at desktop and phone sizes in Microsoft Edge. The tests simulate Google services and the daily counter responses when starting rounds.
 - `npm run smoke` runs the full browser test suite, including the daily location, atlas, chat, short codes and group rounds over WebRTC.
 
+## Licence
+
+The code and documentation are available under the [MIT licence](./LICENSE). It does not cover material from others:
+
+- The Dutch neighbourhood and boundary data from CBS and Kadaster is under CC BY 4.0, so credit them when you reuse it. The other geographic data follows the terms of its source. See [Search and saved areas](#search-and-saved-areas), [World selection](#world-selection) and [Sources](#sources).
+- The historical images in [data/history](./data/history) have their own rights, listed for each image in the [catalogue](./data/history/archive.ts).
+- The coastal illustration [coast.svg](./public/coast.svg) has no recorded source or licence.
+- Google Maps and Street View fall under Google's own terms.
+
 ## Sources
 
 The practice map uses public domain country boundaries from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) at a scale of 1:110 million, distributed via [world-atlas](https://github.com/topojson/world-atlas) under the [ISC licence](https://github.com/topojson/world-atlas/blob/master/LICENSE).
